@@ -1,0 +1,152 @@
+package com.gk.drawai.timing
+
+import com.gk.drawai.model.Cue
+import com.gk.drawai.model.Project
+import com.gk.drawai.model.Scene
+
+object Timing {
+    private val TS = Regex("""(\d+):(\d{1,2}):(\d{1,2})[,.](\d{1,3})""")
+
+    private fun ts(m: MatchResult): Long {
+        val (h, mi, s, frac) = m.destructured
+        val ms = frac.padEnd(3, '0').take(3).toLong()
+        return ((h.toLong() * 60 + mi.toLong()) * 60 + s.toLong()) * 1000 + ms
+    }
+
+    /** SRT (ya VTT) text ko cues mein badlo. */
+    fun parseSrt(text: String): List<Cue> {
+        val cues = ArrayList<Cue>()
+        val lines = text.replace("\r", "").replace("﻿", "").split("\n")
+        var i = 0
+        while (i < lines.size) {
+            val line = lines[i]
+            if (line.contains("-->")) {
+                val times = TS.findAll(line).toList()
+                if (times.size >= 2) {
+                    val start = ts(times[0])
+                    val end = ts(times[1])
+                    val sb = StringBuilder()
+                    i++
+                    while (i < lines.size && lines[i].isNotBlank()) {
+                        if (sb.isNotEmpty()) sb.append(' ')
+                        sb.append(lines[i].replace(Regex("<[^>]+>"), "").trim())
+                        i++
+                    }
+                    if (sb.isNotBlank()) cues.add(Cue(start, end, sb.toString()))
+                    continue
+                }
+            }
+            i++
+        }
+        return cues.sortedBy { it.startMs }
+    }
+
+    /** Script ko sentences mein todo (Hindi "।" bhi). */
+    fun splitSentences(script: String): List<String> {
+        val out = ArrayList<String>()
+        script.replace("\r", "").split("\n").forEach { para ->
+            val sb = StringBuilder()
+            for (ch in para) {
+                sb.append(ch)
+                if (ch == '.' || ch == '!' || ch == '?' || ch == '।' || ch == '|') {
+                    val s = sb.toString().trim()
+                    if (s.length > 1) out.add(s)
+                    sb.clear()
+                }
+            }
+            val rest = sb.toString().trim()
+            if (rest.isNotEmpty()) out.add(rest)
+        }
+        return out.filter { it.any(Char::isLetterOrDigit) }
+    }
+
+    /**
+     * Bina SRT ke: har sentence ko voiceover ki lambai mein uske akshar (characters)
+     * ke hisaab se time do. Beech ke chhote pause bhi count hote hain.
+     */
+    fun estimateCues(sentences: List<String>, totalMs: Long): List<Cue> {
+        if (sentences.isEmpty()) return emptyList()
+        val weights = sentences.map { it.length.coerceAtLeast(8).toDouble() + 6.0 }
+        val total = if (totalMs > 0) totalMs.toDouble() else weights.sum() * 65.0
+        val sum = weights.sum()
+        var t = 0.0
+        return sentences.mapIndexed { i, s ->
+            val d = total * weights[i] / sum
+            val c = Cue(t.toLong(), (t + d).toLong(), s)
+            t += d
+            c
+        }
+    }
+
+    /** Cues ko jod kar scenes banao, har scene lagbhag secondsPerImage ka. */
+    fun groupIntoScenes(cues: List<Cue>, secondsPerImage: Int, totalMs: Long): List<Scene> {
+        if (cues.isEmpty()) return emptyList()
+        val target = secondsPerImage * 1000L
+        val groups = ArrayList<MutableList<Cue>>()
+        var cur = ArrayList<Cue>()
+        for (c in cues) {
+            cur.add(c)
+            if (c.endMs - cur.first().startMs >= target) {
+                groups.add(cur); cur = ArrayList()
+            }
+        }
+        if (cur.isNotEmpty()) {
+            // Bahut chhota aakhri group pichhle mein mila do.
+            val len = cur.last().endMs - cur.first().startMs
+            if (groups.isNotEmpty() && len < target / 3) groups.last().addAll(cur) else groups.add(cur)
+        }
+        val end = maxOf(totalMs, cues.last().endMs)
+        return groups.mapIndexed { i, g ->
+            val start = if (i == 0) 0L else g.first().startMs
+            val stop = if (i == groups.lastIndex) end else groups[i + 1].first().startMs
+            Scene(text = g.joinToString(" ") { it.text }, startMs = start, endMs = stop)
+        }
+    }
+
+    /** Project ke liye cues + scenes taiyaar karo. */
+    fun build(project: Project): Project {
+        val cues = if (project.hasSrt && project.cues.isNotEmpty()) project.cues
+        else estimateCues(splitSentences(project.script), project.audioDurationMs)
+        val scenes = groupIntoScenes(cues, project.secondsPerImage, project.audioDurationMs)
+        return project.copy(cues = cues, scenes = scenes)
+    }
+
+    /** AI sync ke baad sentence start times se cues. */
+    fun cuesFromStarts(sentences: List<String>, startsMs: List<Long>, totalMs: Long): List<Cue> {
+        val fixed = ArrayList<Long>()
+        var last = 0L
+        startsMs.forEach { s -> val v = maxOf(s, last); fixed.add(v); last = v }
+        return sentences.mapIndexed { i, s ->
+            val st = fixed[i]
+            val en = if (i < sentences.lastIndex) fixed[i + 1] else maxOf(totalMs, st + 1500)
+            Cue(st, maxOf(en, st + 200), s)
+        }
+    }
+
+    fun cueAt(cues: List<Cue>, t: Long): Cue? {
+        var lo = 0
+        var hi = cues.lastIndex
+        while (lo <= hi) {
+            val mid = (lo + hi) ushr 1
+            val c = cues[mid]
+            when {
+                t < c.startMs -> hi = mid - 1
+                t >= c.endMs -> lo = mid + 1
+                else -> return c
+            }
+        }
+        return null
+    }
+
+    fun sceneIndexAt(scenes: List<Scene>, t: Long): Int {
+        if (scenes.isEmpty()) return -1
+        var lo = 0
+        var hi = scenes.lastIndex
+        var ans = 0
+        while (lo <= hi) {
+            val mid = (lo + hi) ushr 1
+            if (scenes[mid].startMs <= t) { ans = mid; lo = mid + 1 } else hi = mid - 1
+        }
+        return ans
+    }
+}

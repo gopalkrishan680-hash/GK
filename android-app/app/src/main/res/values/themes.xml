@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.AIDrawStudio" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#FF6A3DE8</item>
+    </style>
+</resources>
