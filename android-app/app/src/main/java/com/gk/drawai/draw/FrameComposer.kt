@@ -17,6 +17,7 @@ import com.gk.drawai.model.BoardMode
 import com.gk.drawai.model.BoardTransition
 import com.gk.drawai.model.Project
 import com.gk.drawai.model.VisualAnim
+import com.gk.drawai.draw.FillFamily
 import com.gk.drawai.timing.Timing
 import java.io.File
 import java.util.concurrent.Executors
@@ -102,6 +103,14 @@ class FrameComposer(private val project: Project, val outW: Int, val outH: Int) 
     private val boardOf = IntArray(sceneCount)
     private val itemOf = IntArray(sceneCount)
 
+    /** Colour-filling style of every scene: its own choice, the project's single style, or the mix. */
+    private val fills: IntArray = FillStyles.forProject(project)
+
+    fun fillOf(scene: Int): FillStyle = FillStyles.get(fills.getOrElse(scene) { 0 })
+
+    private val textPainter = TextPainter()
+    private val textRect = RectF()
+
     init {
         boards.forEachIndexed { bi, b -> b.items.forEachIndexed { k, it -> boardOf[it.scene] = bi; itemOf[it.scene] = k } }
     }
@@ -175,7 +184,6 @@ class FrameComposer(private val project: Project, val outW: Int, val outH: Int) 
         rendererPool[key(w, h)]?.removeLastOrNull() ?: (newRenderer(w, h) to Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888))
 
     private fun newRenderer(w: Int, h: Int) = SceneRenderer(w, h).apply {
-        style = project.reveal
         sketchEnd = project.sketchPortion.coerceIn(0.2f, 0.8f)
         colorEnd = (sketchEnd + 0.38f).coerceAtMost(0.93f)
         transparent = free
@@ -263,7 +271,7 @@ class FrameComposer(private val project: Project, val outW: Int, val outH: Int) 
             val a = assets(item.scene)
             if (a == null) { complete = false; return@forEachIndexed }
             val slot = slots[k]
-            if (!prepare(slot, a)) {
+            if (!prepare(slot, a, item.scene)) {
                 drawPlaceholder(item)
                 return@forEachIndexed
             }
@@ -281,6 +289,22 @@ class FrameComposer(private val project: Project, val outW: Int, val outH: Int) 
             }
             if (hidden[k]) return@forEachIndexed
             drawEntering(item, slot.bmp!!, local, sc.durationMs.toFloat(), spec)
+        }
+        // On-screen texts, each a moment after its visual starts
+        spec.items.forEachIndexed { k, item ->
+            val tx = item.text ?: return@forEachIndexed
+            if (item.scene > idx || hidden[k]) return@forEachIndexed
+            val sc = scenes[item.scene]
+            val dur = sc.durationMs.toFloat()
+            val delay = min(450f, dur * 0.15f)
+            val animMs = when (tx.anim) {
+                com.gk.drawai.model.TextAnim.DRAW -> min(1800f, dur * 0.55f)
+                com.gk.drawai.model.TextAnim.TYPE, com.gk.drawai.model.TextAnim.BOUNCE, com.gk.drawai.model.TextAnim.WAVE -> min(1400f, dur * 0.5f)
+                else -> min(800f, dur * 0.35f)
+            }.coerceAtLeast(1f)
+            val tt = if (item.scene < idx) 1f else ((tMs - sc.startMs - delay) / animMs).coerceIn(0f, 1f)
+            textRect.set(tx.rect.x * outW, tx.rect.y * outH, tx.rect.right * outW, tx.rect.bottom * outH)
+            textPainter.draw(curCanvas, tx, textRect, tt)
         }
         curCanvas.restore()
 
@@ -315,14 +339,20 @@ class FrameComposer(private val project: Project, val outW: Int, val outH: Int) 
         }
 
         if (project.showCaptions) {
-            val text = Timing.cueAt(project.cues, tMs)?.text ?: if (project.cues.isEmpty()) scenes[idx].text else null
-            captions.draw(canvas, text)
+            val cue = Timing.cueAt(project.cues, tMs)
+            val (text, a, b) = when {
+                cue != null -> Triple(cue.text, cue.startMs, cue.endMs)
+                project.cues.isEmpty() -> Triple(scenes[idx].text, scenes[idx].startMs, scenes[idx].endMs)
+                else -> Triple(null, 0L, 1L)
+            }
+            val prog = if (project.karaoke) ((tMs - a).toFloat() / (b - a).coerceAtLeast(1)).coerceIn(0f, 1f) else -1f
+            captions.draw(canvas, text, prog)
         }
         return complete
     }
 
     /** Makes sure the slot has a renderer for this asset. @return false if the scene has no image. */
-    private fun prepare(slot: Slot, a: SceneAsset): Boolean {
+    private fun prepare(slot: Slot, a: SceneAsset, scene: Int): Boolean {
         val bmp = a.bitmap ?: return false
         if (slot.asset !== a) {
             if (slot.renderer == null || slot.renderer!!.outW != bmp.width || slot.renderer!!.outH != bmp.height) {
@@ -330,6 +360,7 @@ class FrameComposer(private val project: Project, val outW: Int, val outH: Int) 
                 val (r, b) = obtain(bmp.width, bmp.height)
                 slot.renderer = r; slot.bmp = b; slot.canvas = Canvas(b)
             }
+            slot.renderer!!.fill = fillOf(scene)
             slot.renderer!!.setScene(bmp, a.plan)
             slot.asset = a
             slot.done = false

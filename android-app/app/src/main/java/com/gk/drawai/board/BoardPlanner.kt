@@ -3,6 +3,7 @@ package com.gk.drawai.board
 import com.gk.drawai.model.BoardMode
 import com.gk.drawai.model.BoardTransition
 import com.gk.drawai.model.Project
+import com.gk.drawai.model.TextAnim
 import com.gk.drawai.model.VisualAnim
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -29,6 +30,19 @@ data class NRect(val x: Float, val y: Float, val w: Float, val h: Float) {
     }
 }
 
+/** On-screen text that belongs to a visual. */
+data class TextItem(
+    val text: String,
+    val rect: NRect,
+    val anim: TextAnim,     // never AUTO here
+    val color: Int,
+    val font: Int,          // index into the text painter's fonts
+    val rotation: Float,
+    val underline: Boolean,
+    /** Draw on a paper "sticker" (full-screen images) instead of straight on the board. */
+    val sticker: Boolean,
+)
+
 /** One visual on a board. */
 data class BoardItem(
     val scene: Int,
@@ -38,6 +52,7 @@ data class BoardItem(
     val slideFrom: Int,         // 0 left, 1 top, 2 right, 3 bottom
     /** For MORPH: index (in this board's items) of the visual it turns into this one; -1 = previous board's last visual. */
     val morphFrom: Int = -2,
+    val text: TextItem? = null,
 )
 
 data class BoardSpec(
@@ -64,11 +79,12 @@ object BoardPlanner {
 
     fun plan(p: Project, boardAspect: Float): List<BoardSpec> {
         if (p.scenes.isEmpty()) return emptyList()
-        if (p.boardMode == BoardMode.SINGLE) return singlePlan(p)
+        val texts = TextPicker.plan(p)
+        if (p.boardMode == BoardMode.SINGLE) return singlePlan(p, texts)
         val rnd = Random(p.layoutSeed)
         val groups = group(p, rnd)
         return groups.mapIndexed { bi, range ->
-            val items = layout(p, range, boardAspect, Random(p.layoutSeed * 31 + bi * 7919L), bi)
+            val items = layout(p, range, boardAspect, Random(p.layoutSeed * 31 + bi * 7919L), bi, texts)
             val transition = when {
                 bi == 0 -> BoardTransition.CUT
                 items.first().anim == VisualAnim.MORPH -> BoardTransition.MORPH
@@ -77,12 +93,13 @@ object BoardPlanner {
                 p.boardTransition == BoardTransition.MORPH -> BoardTransition.FADE // no morph visual: fall back
                 else -> p.boardTransition
             }
-            BoardSpec(bi, range.first, range.last, items, transition, items.map { focusFor(it.rect, boardAspect, items.size, p.showCaptions) })
+            BoardSpec(bi, range.first, range.last, items, transition, items.map { focusFor(it.text?.let { t -> union(it.rect, t.rect) } ?: it.rect, boardAspect, items.size, p.showCaptions) })
         }
     }
 
-    private fun singlePlan(p: Project): List<BoardSpec> {
+    private fun singlePlan(p: Project, texts: Array<String?>): List<BoardSpec> {
         val rnd = Random(p.layoutSeed)
+        val spots = listOf(NRect(0.1f, 0.05f, 0.8f, 0.16f), NRect(0.04f, 0.05f, 0.56f, 0.16f), NRect(0.4f, 0.05f, 0.56f, 0.16f))
         return p.scenes.indices.map { i ->
             val t = when (p.boardTransition) {
                 BoardTransition.AUTO -> if (i == 0) BoardTransition.CUT else listOf(BoardTransition.SLIDE, BoardTransition.FADE, BoardTransition.ZOOM)[rnd.nextInt(3)]
@@ -90,7 +107,8 @@ object BoardPlanner {
                 else -> if (i == 0) BoardTransition.CUT else p.boardTransition
             }
             val anim = when (val a = p.scenes[i].anim) { VisualAnim.AUTO, VisualAnim.MORPH -> VisualAnim.DRAW; else -> a }
-            BoardSpec(i, i, i, listOf(BoardItem(i, NRect.FULL, 0f, anim, 0)), t, listOf(NRect.FULL))
+            val text = texts.getOrNull(i)?.let { textItem(p, i, it, spots[rnd.nextInt(spots.size)], rnd, sticker = true) }
+            BoardSpec(i, i, i, listOf(BoardItem(i, NRect.FULL, 0f, anim, 0, text = text)), t, listOf(NRect.FULL))
         }
     }
 
@@ -144,7 +162,7 @@ object BoardPlanner {
 
     private enum class Flow { ROWS, COLUMNS, CLOCKWISE, DIAGONAL, CENTER_OUT, ZIGZAG }
 
-    fun layout(p: Project, range: IntRange, aspect: Float, rnd: Random, boardIndex: Int): List<BoardItem> {
+    fun layout(p: Project, range: IntRange, aspect: Float, rnd: Random, boardIndex: Int, texts: Array<String?> = arrayOfNulls(p.scenes.size)): List<BoardItem> {
         val n = range.count()
         val top = 0.05f
         val bottom = if (p.showCaptions) 0.80f else 0.95f
@@ -154,7 +172,9 @@ object BoardPlanner {
         val regionH = bottom - top
 
         // Sizes (as squares in pixel space): one "hero" sometimes, the rest varied
-        val coverage = when (n) { 1 -> 0.62f; 2 -> 0.60f; 3 -> 0.58f; else -> 0.55f } * (0.9f + rnd.nextFloat() * 0.2f)
+        val textCount = range.count { texts.getOrNull(it) != null }
+        val coverage = when (n) { 1 -> 0.62f; 2 -> 0.60f; 3 -> 0.58f; else -> 0.55f } * (0.9f + rnd.nextFloat() * 0.2f) *
+            (1f - 0.35f * textCount / (n + textCount).toFloat())
         val regionAreaPx = regionW * aspect * regionH // in units of H^2
         val weights = FloatArray(n) { 0.75f + rnd.nextFloat() * 0.5f }
         if (n >= 3 && rnd.nextFloat() < 0.5f) weights[rnd.nextInt(n)] *= 1.7f
@@ -198,7 +218,14 @@ object BoardPlanner {
             val from = dists.indices.minBy { dists[it] }
             items.add(BoardItem(si, r, if (n == 1) rot / 2 else rot, finalAnim, from, morphFrom))
         }
-        return items
+        // Texts go into free space next to their visual
+        val taken = ArrayList<NRect>(ordered)
+        return items.map { item ->
+            val t = texts.getOrNull(item.scene) ?: return@map item
+            val box = placeText(t, item.rect, taken, aspect, left, top, right, bottom, rnd) ?: return@map item
+            taken.add(box)
+            item.copy(text = textItem(p, item.scene, t, box, rnd, sticker = false))
+        }
     }
 
     private fun autoAnim(rnd: Random, k: Int): VisualAnim {
@@ -271,6 +298,63 @@ object BoardPlanner {
             val row = (r.cy * 2.5f).toInt()
             row * 10 + if (row % 2 == 0) r.cx else 1 - r.cx
         }
+    }
+
+    // ---------------- text ----------------
+
+    private val INKS = longArrayOf(0xFF222226, 0xFFD63031, 0xFF0984E3, 0xFF00A050, 0xFFE67E22, 0xFF6C3483, 0xFF222226)
+        .map { it.toInt() }
+
+    private fun textItem(p: Project, scene: Int, text: String, rect: NRect, rnd: Random, sticker: Boolean): TextItem {
+        val own = p.scenes[scene].textAnim
+        val anim = when {
+            own != TextAnim.AUTO -> own
+            p.textAnim != TextAnim.AUTO -> p.textAnim
+            else -> {
+                val pool = TextAnim.entries.filter { it != TextAnim.AUTO }
+                pool[rnd.nextInt(pool.size)]
+            }
+        }
+        return TextItem(
+            text = text, rect = rect, anim = anim,
+            color = INKS[rnd.nextInt(INKS.size)], font = rnd.nextInt(4),
+            rotation = if (rnd.nextFloat() < 0.4f) (rnd.nextFloat() - 0.5f) * 6f else 0f,
+            underline = anim != TextAnim.HIGHLIGHT && rnd.nextFloat() < 0.35f, sticker = sticker,
+        )
+    }
+
+    /** Size of a text box (board space) for [text]: one line if it fits, else two. */
+    fun textSize(text: String, aspect: Float, rnd: Random): Pair<Float, Float> {
+        var h = 0.11f + rnd.nextFloat() * 0.04f
+        var w = text.length * 0.43f * h / aspect + 0.03f
+        if (w > 0.6f) { w = (w / 2f * 1.15f).coerceAtMost(0.62f); h *= 1.75f }
+        return w.coerceIn(0.14f, 0.62f) to h
+    }
+
+    private fun placeText(
+        text: String, near: NRect, taken: List<NRect>, aspect: Float,
+        left: Float, top: Float, right: Float, bottom: Float, rnd: Random,
+    ): NRect? {
+        var (w, h) = textSize(text, aspect, rnd)
+        repeat(2) {
+            var best: NRect? = null
+            var bestScore = -99f
+            if (w <= right - left && h <= bottom - top) repeat(300) {
+                val c = NRect(left + rnd.nextFloat() * (right - left - w), top + rnd.nextFloat() * (bottom - top - h), w, h)
+                if (taken.any { it.overlaps(c, 0.012f) }) return@repeat
+                val score = -dist(c, near, aspect) + rnd.nextFloat() * 0.12f
+                if (score > bestScore) { bestScore = score; best = c }
+            }
+            if (best != null) return best
+            w *= 0.78f; h *= 0.78f
+        }
+        return null
+    }
+
+    fun union(a: NRect, b: NRect): NRect {
+        val x = min(a.x, b.x)
+        val y = min(a.y, b.y)
+        return NRect(x, y, max(a.right, b.right) - x, max(a.bottom, b.bottom) - y)
     }
 
     // ---------------- camera ----------------

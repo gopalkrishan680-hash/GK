@@ -26,6 +26,26 @@ is sketched, then colour is painted in. Export as MP4.
 - Board transitions: Auto mix, Slide, Fade, Zoom, Morph, Cut.
 - "One scene per screen" mode keeps the classic full-screen drawing.
 
+## Colour filling (4,000+ styles)
+
+Every scene can be coloured in a different way. 17 families — brush rows, wavy brush, cross-hatch,
+loopy scribble, brush dabs, spiral out/in, rings, radial strokes, paint along lines, spot grow,
+multi spots, soft wipe, blinds, shape iris, tiles, fade/develop — each with directions or start
+points, brush sizes, speeds and a watercolour texture: 4,368 styles in total.
+Style → Colour filling: "Different every scene" (default; never the same family twice in a row,
+pick which families to use) or "Same style everywhere", with a live preview. Any scene can get its
+own style in the Scenes tab (🎲 Another style).
+
+## On-screen text
+
+Key bits of the script appear on screen next to their visual: numbers and amounts ("5 tips",
+"₹500", "100%"), quoted words, WORDS IN CAPS, short lines, and sometimes the main key word of a
+line (English, Hindi, Hinglish). Amount: only important / normal / lots. Animations: Handwrite
+(letters are traced, then filled), Pop up, Typewriter, Pan in, Bounce, Marker highlight, Zoom,
+Stamp, Wave — mixed automatically or one for all; 4 fonts, ink colours, scribble underlines.
+Every scene's text can be edited, removed or given its own animation. Subtitles can highlight the
+spoken word (karaoke).
+
 ## YouTube Kit
 
 - AI title ideas, description, tags and hashtags (English / Hindi / Hinglish); simple offline kit without a key.

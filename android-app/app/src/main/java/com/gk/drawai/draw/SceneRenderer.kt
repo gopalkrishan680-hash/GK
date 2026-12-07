@@ -13,7 +13,6 @@ import android.graphics.Shader
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
-import com.gk.drawai.model.RevealStyle
 import java.io.File
 import kotlin.math.hypot
 import kotlin.math.max
@@ -30,91 +29,48 @@ import kotlin.math.sin
  */
 class SceneRenderer(val outW: Int, val outH: Int) {
     var paperColor = Color.rgb(253, 251, 245)
-    var style = RevealStyle.SKETCH_BRUSH
+    /** Colour filling style (one of [FillStyles.all]); set before [setScene]. */
+    var fill: FillStyle = FillStyles.DEFAULT
     var sketchEnd = 0.5f
     var colorEnd = 0.9f
     /** Draw on a transparent layer (doodle-board objects) instead of paper. */
     var transparent = false
     /** Gentle zoom at the end (full-screen mode only; boards use the camera instead). */
     var kenBurns = true
+    /** Pen colour for the outline. */
+    var inkColor = Color.rgb(34, 34, 38)
 
     private var color: Bitmap? = null
     private var plan: DrawingPlan? = null
 
     private val sketch = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
     private val sketchCanvas = Canvas(sketch)
-    private val colorLayer = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
-    private val colorCanvas = Canvas(colorLayer)
-
+    private val painter = FillPainter(outW, outH)
     private var sketchDrawn = 0
-    private var followDrawn = 0
-    private var brushDrawn = 0f
 
     private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
-        color = Color.rgb(34, 34, 38)
     }
-    private val brush = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-    }
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
-
-    // Zig-zag brush ka raasta (painter jaise line-by-line rang bharta hai)
-    private val brushPath: FloatArray
-    private val brushCum: FloatArray
-    private val brushWidth = outH.coerceAtMost(outW) / 4.2f
-
-    init {
-        val pts = ArrayList<Float>()
-        val rowGap = brushWidth * 0.62f
-        val rows = ((outH + brushWidth) / rowGap).toInt() + 1
-        val seg = 24
-        for (r in 0 until rows) {
-            val baseY = -brushWidth * 0.2f + r * rowGap
-            for (k in 0..seg) {
-                val t = k / seg.toFloat()
-                val tt = if (r % 2 == 0) t else 1 - t
-                val x = -brushWidth * 0.4f + tt * (outW + brushWidth * 0.8f)
-                val y = baseY + tt * rowGap * 0.35f + sin(tt * 9f + r) * brushWidth * 0.08f
-                pts.add(x); pts.add(y)
-            }
-        }
-        brushPath = pts.toFloatArray()
-        brushCum = FloatArray(brushPath.size / 2)
-        for (i in 1 until brushCum.size) {
-            brushCum[i] = brushCum[i - 1] + hypot(
-                brushPath[2 * i] - brushPath[2 * i - 2], brushPath[2 * i + 1] - brushPath[2 * i - 1]
-            )
-        }
-    }
 
     fun setScene(colorBitmap: Bitmap?, drawingPlan: DrawingPlan?) {
         color = colorBitmap
         plan = drawingPlan
         sketch.eraseColor(Color.TRANSPARENT)
-        colorLayer.eraseColor(Color.TRANSPARENT)
-        sketchDrawn = 0; followDrawn = 0; brushDrawn = 0f
+        sketchDrawn = 0
         val sc = drawingPlan?.let { outW / it.w.toFloat() } ?: 1f
         pen.strokeWidth = max(1.6f, sc * 0.95f)
-        if (colorBitmap != null) {
-            val shader = BitmapShader(colorBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-            brush.shader = shader
-            fill.shader = shader
-        } else {
-            brush.shader = null; fill.shader = null
-        }
+        pen.color = inkColor
+        painter.setup(fill, colorBitmap, drawingPlan)
     }
 
     private fun smooth(x: Float) = x * x * (3 - 2 * x)
 
     fun render(canvas: Canvas, p: Float) {
         if (transparent) canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR) else canvas.drawColor(paperColor)
-        val c = color ?: return
+        color ?: return
         val pl = plan
         val sp = (p / sketchEnd).coerceIn(0f, 1f)
         val cp = ((p - sketchEnd) / (colorEnd - sketchEnd)).coerceIn(0f, 1f)
@@ -132,48 +88,8 @@ class SceneRenderer(val outW: Int, val outH: Int) {
         val zoom = if (kenBurns) 1f + 0.04f * smooth(hp) else 1f
         canvas.save()
         canvas.scale(zoom, zoom, outW / 2f, outH / 2f)
-
-        when (style) {
-            RevealStyle.SKETCH_BRUSH -> {
-                val total = brushCum.last()
-                val target = smooth(cp) * total
-                if (target < brushDrawn) { colorLayer.eraseColor(Color.TRANSPARENT); brushDrawn = 0f }
-                if (target > brushDrawn) {
-                    brush.strokeWidth = brushWidth
-                    drawBrush(brushDrawn, target)
-                    brushDrawn = target
-                }
-                if (cp > 0f) canvas.drawBitmap(colorLayer, 0f, 0f, bmpPaint)
-                if (cp >= 1f) canvas.drawBitmap(c, 0f, 0f, bmpPaint)
-            }
-            RevealStyle.SKETCH_FOLLOW -> {
-                if (pl != null) {
-                    brush.strokeWidth = min(outW, outH) / 9f
-                    val target = (min(1f, cp / 0.8f) * pl.totalPoints).toInt()
-                    if (target < followDrawn) { colorLayer.eraseColor(Color.TRANSPARENT); followDrawn = 0 }
-                    if (target > followDrawn) {
-                        drawPoints(pl, colorCanvas, brush, followDrawn, target)
-                        followDrawn = target
-                    }
-                }
-                if (cp > 0f) canvas.drawBitmap(colorLayer, 0f, 0f, bmpPaint)
-                // Aakhri hisse mein bachi jagah bhi bhar do
-                val a = ((cp - 0.6f) / 0.4f).coerceIn(0f, 1f)
-                if (a > 0f) { bmpPaint.alpha = (255 * smooth(a)).toInt(); canvas.drawBitmap(c, 0f, 0f, bmpPaint); bmpPaint.alpha = 255 }
-            }
-            RevealStyle.SKETCH_SPOT -> {
-                if (cp > 0f) {
-                    val r = smooth(cp) * hypot(outW / 2f, outH / 2f) * 1.02f
-                    fill.style = Paint.Style.FILL
-                    canvas.drawCircle(outW / 2f, outH / 2f, r, fill)
-                }
-            }
-            RevealStyle.SKETCH_FADE -> {
-                if (cp > 0f) { bmpPaint.alpha = (255 * smooth(cp)).toInt(); canvas.drawBitmap(c, 0f, 0f, bmpPaint); bmpPaint.alpha = 255 }
-            }
-        }
-
-        // Outline rang ke upar halki rehti hai (cartoon look), dheere-dheere soft hoti hai.
+        painter.draw(canvas, cp)
+        // Outline stays lightly on top of the colour (cartoon look) and softens over time.
         bmpPaint.alpha = (255 - 165 * smooth(cp)).toInt()
         canvas.drawBitmap(sketch, 0f, 0f, bmpPaint)
         bmpPaint.alpha = 255
@@ -194,51 +110,17 @@ class SceneRenderer(val outW: Int, val outH: Int) {
             val local = g - pl.starts[s]
             val count = stroke.size / 2
             if (local >= count) { s++; continue }
+            if (n + 4 > lineBuf.size) { cv.drawLines(lineBuf, 0, n, paint); n = 0 }
             if (local == 0) {
-                // stroke ka pehla point: ek chhota dot
-                if (n + 4 > lineBuf.size) { cv.drawLines(lineBuf, 0, n, paint); n = 0 }
                 val x = stroke[0] * sx; val y = stroke[1] * sy
                 lineBuf[n++] = x; lineBuf[n++] = y; lineBuf[n++] = x + 0.01f; lineBuf[n++] = y
             } else {
-                if (n + 4 > lineBuf.size) { cv.drawLines(lineBuf, 0, n, paint); n = 0 }
                 lineBuf[n++] = stroke[2 * local - 2] * sx; lineBuf[n++] = stroke[2 * local - 1] * sy
                 lineBuf[n++] = stroke[2 * local] * sx; lineBuf[n++] = stroke[2 * local + 1] * sy
             }
             g++
         }
         if (n > 0) cv.drawLines(lineBuf, 0, n, paint)
-    }
-
-    private fun pointAt(len: Float, out: FloatArray): Int {
-        var lo = 0
-        var hi = brushCum.lastIndex
-        while (lo < hi) {
-            val m = (lo + hi + 1) ushr 1
-            if (brushCum[m] <= len) lo = m else hi = m - 1
-        }
-        val i = lo
-        if (i >= brushCum.lastIndex) { out[0] = brushPath[2 * i]; out[1] = brushPath[2 * i + 1]; return i }
-        val segLen = brushCum[i + 1] - brushCum[i]
-        val t = if (segLen > 0) (len - brushCum[i]) / segLen else 0f
-        out[0] = brushPath[2 * i] + (brushPath[2 * i + 2] - brushPath[2 * i]) * t
-        out[1] = brushPath[2 * i + 1] + (brushPath[2 * i + 3] - brushPath[2 * i + 1]) * t
-        return i
-    }
-
-    private val tmpA = FloatArray(2)
-    private val tmpB = FloatArray(2)
-
-    private fun drawBrush(fromLen: Float, toLen: Float) {
-        val i0 = pointAt(fromLen, tmpA)
-        val i1 = pointAt(toLen, tmpB)
-        var px = tmpA[0]
-        var py = tmpA[1]
-        for (k in i0 + 1..i1) {
-            val x = brushPath[2 * k]; val y = brushPath[2 * k + 1]
-            colorCanvas.drawLine(px, py, x, y, brush)
-            px = x; py = y
-        }
-        colorCanvas.drawLine(px, py, tmpB[0], tmpB[1], brush)
     }
 }
 
@@ -252,19 +134,35 @@ class CaptionPainter(private val outW: Int, private val outH: Int) {
     }
     private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(165, 0, 0, 0) }
     private var lastText: String? = null
+    private var lastWord = -2
     private var layout: StaticLayout? = null
     private val rect = RectF()
 
-    fun draw(canvas: Canvas, text: String?) {
+    /** @param progress 0..1 through the line → the word being spoken is highlighted; -1 = no highlight. */
+    fun draw(canvas: Canvas, text: String?, progress: Float = -1f) {
         if (text.isNullOrBlank()) return
-        if (text != lastText) {
+        // which word is being spoken (by letters, like the offline sync)
+        val words = Regex("\\S+").findAll(text).toList()
+        var word = -1
+        if (progress >= 0f && words.isNotEmpty()) {
+            val total = words.sumOf { it.value.length }.toFloat()
+            var acc = 0f
+            word = words.lastIndex
+            for ((i, m) in words.withIndex()) { acc += m.value.length; if (acc / total >= progress) { word = i; break } }
+        }
+        if (text != lastText || word != lastWord) {
             val width = (outW * 0.86f).toInt()
-            layout = StaticLayout.Builder.obtain(text, 0, text.length, tp, width)
+            val styled: CharSequence = if (word >= 0) android.text.SpannableString(text).apply {
+                val r = words[word].range
+                setSpan(android.text.style.ForegroundColorSpan(Color.rgb(255, 214, 0)), r.first, r.last + 1, 0)
+            } else text
+            layout = StaticLayout.Builder.obtain(styled, 0, styled.length, tp, width)
                 .setAlignment(Layout.Alignment.ALIGN_CENTER)
                 .setMaxLines(3)
                 .setEllipsize(android.text.TextUtils.TruncateAt.END)
                 .build()
             lastText = text
+            lastWord = word
         }
         val l = layout ?: return
         val pad = tp.textSize * 0.45f

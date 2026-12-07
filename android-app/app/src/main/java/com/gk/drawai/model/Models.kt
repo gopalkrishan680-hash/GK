@@ -96,6 +96,11 @@ data class Scene(
     val boardBreak: Int = 0,
     /** Cut this visual out of its background on doodle boards. */
     val removeBg: Boolean = true,
+    /** On-screen text: null = automatic, "" = none, otherwise this text. */
+    val onText: String? = null,
+    val textAnim: TextAnim = TextAnim.AUTO,
+    /** Colour filling style id for this scene, -1 = from the project setting. */
+    val fillStyle: Int = -1,
 ) {
     val durationMs get() = (endMs - startMs).coerceAtLeast(1)
 
@@ -103,6 +108,7 @@ data class Scene(
         .put("id", id).put("text", text).put("s", startMs).put("e", endMs)
         .put("prompt", prompt).put("img", imageFile ?: JSONObject.NULL)
         .put("anim", anim.name).put("boardBreak", boardBreak).put("removeBg", removeBg)
+        .put("onText", onText ?: JSONObject.NULL).put("textAnim", textAnim.name).put("fill", fillStyle)
 
     companion object {
         fun fromJson(o: JSONObject) = Scene(
@@ -115,6 +121,9 @@ data class Scene(
             anim = runCatching { VisualAnim.valueOf(o.optString("anim")) }.getOrDefault(VisualAnim.AUTO),
             boardBreak = o.optInt("boardBreak", 0),
             removeBg = o.optBoolean("removeBg", true),
+            onText = if (!o.has("onText") || o.isNull("onText")) null else o.optString("onText"),
+            textAnim = runCatching { TextAnim.valueOf(o.optString("textAnim")) }.getOrDefault(TextAnim.AUTO),
+            fillStyle = o.optInt("fill", -1),
         )
     }
 }
@@ -156,6 +165,18 @@ data class Project(
     val cameraMoves: Boolean = true,
     /** Remove the plain background of AI images so they look like doodles on the board. */
     val cutout: Boolean = true,
+    /** A different colour-filling style for every scene (true) or [fillStyle] everywhere. */
+    val fillMix: Boolean = true,
+    val fillStyle: Int = 0,
+    /** Families allowed in the mix (names of FillFamily); empty = all. */
+    val fillFamilies: Set<String> = emptySet(),
+    /** Put key words / numbers from the script on screen automatically. */
+    val autoText: Boolean = true,
+    /** 0 = only important bits, 1 = normal, 2 = lots. */
+    val textAmount: Int = 1,
+    val textAnim: TextAnim = TextAnim.AUTO,
+    /** Captions highlight the word being spoken. */
+    val karaoke: Boolean = true,
     val yt: YtKit = YtKit(),
 ) {
     /** Doodle boards use cut-out objects → square images work best. */
@@ -187,6 +208,8 @@ data class Project(
         .put("showCaptions", showCaptions).put("hd1080", hd1080).put("fps", fps).put("seed", seed)
         .put("boardMode", boardMode.name).put("maxPerBoard", maxPerBoard).put("layoutSeed", layoutSeed)
         .put("boardTransition", boardTransition.name).put("cameraMoves", cameraMoves).put("cutout", cutout)
+        .put("fillMix", fillMix).put("fillStyle", fillStyle).put("fillFamilies", org.json.JSONArray(fillFamilies.toList()))
+        .put("autoText", autoText).put("textAmount", textAmount).put("textAnim", textAnim.name).put("karaoke", karaoke)
         .put("yt", yt.toJson())
 
     companion object {
@@ -224,6 +247,16 @@ data class Project(
                 boardTransition = runCatching { BoardTransition.valueOf(o.optString("boardTransition")) }.getOrDefault(BoardTransition.AUTO),
                 cameraMoves = o.optBoolean("cameraMoves", true),
                 cutout = o.optBoolean("cutout", true),
+                // Old projects keep their single reveal style
+                fillMix = o.optBoolean("fillMix", false),
+                fillStyle = if (o.has("fillStyle")) o.optInt("fillStyle") else com.gk.drawai.draw.FillStyles.legacy(
+                    runCatching { RevealStyle.valueOf(o.optString("reveal")) }.getOrDefault(RevealStyle.SKETCH_BRUSH)
+                ),
+                fillFamilies = o.optJSONArray("fillFamilies")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet(),
+                autoText = o.optBoolean("autoText", false),
+                textAmount = o.optInt("textAmount", 1),
+                textAnim = runCatching { TextAnim.valueOf(o.optString("textAnim")) }.getOrDefault(TextAnim.AUTO),
+                karaoke = o.optBoolean("karaoke", false),
                 yt = o.optJSONObject("yt")?.let { YtKit.fromJson(it) } ?: YtKit(),
             )
         }
@@ -243,6 +276,12 @@ enum class BoardTransition(val label: String) {
 enum class BoardMode(val label: String) {
     FREE("Doodle board (free placement)"),
     SINGLE("One scene per screen"),
+}
+
+/** How on-screen text appears. */
+enum class TextAnim(val label: String) {
+    AUTO("Auto mix"), DRAW("Handwrite"), POP("Pop up"), TYPE("Typewriter"), PAN("Pan in"),
+    BOUNCE("Bounce"), HIGHLIGHT("Marker"), ZOOM("Zoom"), STAMP("Stamp"), WAVE("Wave")
 }
 
 /** How a visual appears. MORPH = the previous visual smoothly turns into this one. */

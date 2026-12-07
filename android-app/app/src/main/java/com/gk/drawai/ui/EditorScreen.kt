@@ -85,7 +85,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.gk.drawai.model.ART_STYLES
 import com.gk.drawai.model.Aspect
-import com.gk.drawai.model.RevealStyle
 import com.gk.drawai.model.Scene
 import com.gk.drawai.model.formatMs
 import kotlinx.coroutines.Dispatchers
@@ -221,6 +220,8 @@ fun EditorScreen(vm: MainViewModel) {
             }
             2 -> {
             item { BoardSection(vm) }
+            item { FillSection(vm) }
+            item { TextSection(vm) }
             item {
                 Section("Look") {
                     Label("Video size")
@@ -242,12 +243,6 @@ fun EditorScreen(vm: MainViewModel) {
                         placeholder = { Text("Rohan: 12-year-old boy, blue t-shirt, short black hair. Mom: red saree…") },
                         minLines = 2, modifier = Modifier.fillMaxWidth()
                     )
-                    Label("Drawing animation")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        RevealStyle.entries.forEach { r ->
-                            FilterChip(p.reveal == r, { vm.update(true) { it.copy(reveal = r) } }, label = { Text(r.label) })
-                        }
-                    }
                     Label("Seconds per image: ${p.secondsPerImage}s")
                     Slider(
                         p.secondsPerImage.toFloat(), { v -> vm.update { it.copy(secondsPerImage = v.toInt()) } },
@@ -307,19 +302,21 @@ fun EditorScreen(vm: MainViewModel) {
                 }
             }
             val boardNo = boardNumbers(p)
+            val autoTexts = com.gk.drawai.board.TextPicker.plan(p.copy(scenes = p.scenes.map { it.copy(onText = null) }))
+            val fillIds = com.gk.drawai.draw.FillStyles.forProject(p)
             if (p.gridMode) {
                 for (g in 0 until vm.gridCount(p)) {
                     item(key = "grid_$g") { GridCard(vm, g, ctx, openGallery) }
                     val scenes = vm.gridScenes(p, g)
                     items(scenes, key = { it.id }) { s ->
                         val i = p.scenes.indexOf(s)
-                        SceneCard(vm, i, s, p.imageAspect, ctx, compact = true, openGallery, boardNo.getOrElse(i) { 0 })
+                        SceneCard(vm, i, s, p.imageAspect, ctx, compact = true, openGallery, boardNo.getOrElse(i) { 0 }, autoTexts.getOrNull(i), fillIds.getOrElse(i) { 0 })
                     }
                 }
             } else {
                 items(p.scenes, key = { it.id }) { s ->
                     val i = p.scenes.indexOf(s)
-                    SceneCard(vm, i, s, p.imageAspect, ctx, compact = false, openGallery, boardNo.getOrElse(i) { 0 })
+                    SceneCard(vm, i, s, p.imageAspect, ctx, compact = false, openGallery, boardNo.getOrElse(i) { 0 }, autoTexts.getOrNull(i), fillIds.getOrElse(i) { 0 })
                 }
             }
             nextButton(vm, "Next: Video")
@@ -647,6 +644,8 @@ private fun SceneCard(
     vm: MainViewModel, index: Int, s: Scene, aspect: Aspect, ctx: Context, compact: Boolean,
     openGallery: (ImageTarget) -> Unit,
     boardNo: Int = 0,
+    autoText: String? = null,
+    fillId: Int = 0,
 ) {
     val p = vm.project ?: return
     val free = p.boardMode == com.gk.drawai.model.BoardMode.FREE
@@ -705,6 +704,7 @@ private fun SceneCard(
                 IconButton(onClick = { vm.deleteScene(s.id) }) { Icon(Icons.Default.Delete, "Delete") }
             }
             if (showActions && free) SceneBoardOptions(vm, s)
+            SceneTextFill(vm, s, autoText, fillId)
             if (index > 0) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Move start:", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                 TextButton(onClick = { vm.shiftSceneStart(s.id, -250) }) { Text("◀ 0.25s") }
