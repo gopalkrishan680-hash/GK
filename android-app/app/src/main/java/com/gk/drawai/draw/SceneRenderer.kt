@@ -33,6 +33,10 @@ class SceneRenderer(val outW: Int, val outH: Int) {
     var style = RevealStyle.SKETCH_BRUSH
     var sketchEnd = 0.5f
     var colorEnd = 0.9f
+    /** Draw on a transparent layer (doodle-board objects) instead of paper. */
+    var transparent = false
+    /** Gentle zoom at the end (full-screen mode only; boards use the camera instead). */
+    var kenBurns = true
 
     private var color: Bitmap? = null
     private var plan: DrawingPlan? = null
@@ -109,7 +113,7 @@ class SceneRenderer(val outW: Int, val outH: Int) {
     private fun smooth(x: Float) = x * x * (3 - 2 * x)
 
     fun render(canvas: Canvas, p: Float) {
-        canvas.drawColor(paperColor)
+        if (transparent) canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR) else canvas.drawColor(paperColor)
         val c = color ?: return
         val pl = plan
         val sp = (p / sketchEnd).coerceIn(0f, 1f)
@@ -125,7 +129,7 @@ class SceneRenderer(val outW: Int, val outH: Int) {
             }
         }
 
-        val zoom = 1f + 0.04f * smooth(hp)
+        val zoom = if (kenBurns) 1f + 0.04f * smooth(hp) else 1f
         canvas.save()
         canvas.scale(zoom, zoom, outW / 2f, outH / 2f)
 

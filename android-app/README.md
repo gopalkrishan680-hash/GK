@@ -8,12 +8,23 @@ is sketched, then colour is painted in. Export as MP4.
 
 📝 Script · 🎙 Voice · 🎨 Style (board + look) · 🖼 Scenes · 🎬 Video · ▶ YouTube Kit
 
-## Boards
+## Doodle boards (VideoScribe style)
 
-A board holds 1–4 scenes. Each scene is drawn in its own spot exactly when its line is
-spoken, earlier scenes stay on the board, then the next board slides (or fades) in.
-Images are generated in the shape of the board spots. Default: 4 scenes per board (2x2),
-which matches the 2x2 grid image generation.
+- Visuals appear **anywhere on the board**, each exactly when its line is spoken — no grid.
+- The **number of visuals per board follows the script**: a new paragraph starts a new board,
+  long talk starts a new board, otherwise 1…max (set in Style → Board). Per scene you can force
+  "Start new board" or "Stay on board".
+- **Every board has a different layout** (size, spot, slight tilt, order): 1,00,000+ combinations.
+  "🔀 Shuffle layouts" gives a fresh set; previews show the first boards.
+- **Background removal (offline, default on):** the plain background of each AI image is removed
+  so only the subject sits on the paper, like a doodle; full scenes (sky, room) become neat rounded
+  cards instead. Can be turned off per project or per scene. Prompts ask the AI for one isolated
+  subject on a white background so the cut-out is clean.
+- **Animations** per visual: Draw (sketch → colour), Pop, Slide in, Fade, **Morph** (the previous
+  visual turns into the new one — also across boards). Auto mixes them.
+- **Camera** glides to each new visual and pulls back to show the whole board at the end.
+- Board transitions: Auto mix, Slide, Fade, Zoom, Morph, Cut.
+- "One scene per screen" mode keeps the classic full-screen drawing.
 
 ## YouTube Kit
 
@@ -51,6 +62,7 @@ which matches the 2x2 grid image generation.
   share-into-app, gallery, or per-scene images.
 - Image AI: Pollinations (free key), Google Gemini, OpenAI or any OpenAI-compatible API.
 - Smart prompts: AI writes an English visual prompt for every scene.
+- Doodle boards with free placement, background removal, camera moves and Draw/Pop/Slide/Fade/Morph.
 - Hand-free drawing: line art is extracted from the image (edges + ink lines, thinning,
   stroke tracing) and drawn in a natural order; 4 colour-reveal styles.
 - Subtitles, gentle Ken-Burns zoom, 720p / 1080p, 24 / 30 fps.

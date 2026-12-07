@@ -76,11 +76,19 @@ object Prompts {
     private fun sceneDesc(scene: Scene) = scene.prompt.ifBlank { scene.text }.trim().trimEnd('.', '।')
 
     /** Prompt for one scene image. */
+    /** Doodle boards: one cut-out-friendly subject (the app removes the plain background). */
+    private const val ISOLATED =
+        "Show only the main subject (character or object) as a single isolated sticker-like illustration, centered, " +
+            "fully visible with a little space around it, on a plain pure white background. " +
+            "No background scenery, no frame, no border, no shadow on the ground."
+
     fun imagePrompt(project: Project, scene: Scene): String {
         val sb = StringBuilder(sceneDesc(scene))
         sb.append(". Art style: ").append(project.style.prompt)
         if (project.characterNotes.isNotBlank()) sb.append(". Characters: ").append(project.characterNotes.trim())
-        sb.append(". Full color, clear main subject. ").append(NO_TEXT)
+        if (project.isolatedObjects) sb.append(". ").append(ISOLATED).append(" ")
+        else sb.append(". Full color, clear main subject. ")
+        sb.append(NO_TEXT)
         return sb.toString()
     }
 
@@ -96,6 +104,7 @@ object Prompts {
             append("Create ONE $orientation image laid out as a 2x2 grid of 4 equal panels (a storyboard), ")
             append("separated by thin plain white gutters. Each panel is a complete $orientation illustration of one moment of the story. ")
             append("Keep the same characters (same face, hair, clothes, colors) and the same art style in all 4 panels. ")
+            if (project.isolatedObjects) append("In EVERY panel: ").append(ISOLATED).append(" ")
             append(NO_TEXT).append(" No panel numbers.\n")
             append("Art style: ").append(project.style.prompt).append(".\n")
             if (project.characterNotes.isNotBlank()) append("Characters: ").append(project.characterNotes.trim()).append("\n")

@@ -94,7 +94,7 @@ class PlaybackClock(private val player: MediaPlayer?, private val durationMs: Lo
 class DrawPlayerView(context: Context, project: Project, store: com.gk.drawai.data.ProjectStore, val clock: PlaybackClock) : View(context) {
     private val size = project.aspect.previewSize()
     private val composer = FrameComposer(project, size.first, size.second)
-    val assets = AsyncAssets(store, project, composer.slotW, composer.slotH)
+    val assets = AsyncAssets(store, composer)
     private val frame = Bitmap.createBitmap(size.first, size.second, Bitmap.Config.ARGB_8888)
     private val frameCanvas = Canvas(frame)
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)

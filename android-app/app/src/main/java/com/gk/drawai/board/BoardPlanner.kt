@@ -1,0 +1,300 @@
+package com.gk.drawai.board
+
+import com.gk.drawai.model.BoardMode
+import com.gk.drawai.model.BoardTransition
+import com.gk.drawai.model.Project
+import com.gk.drawai.model.VisualAnim
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+import kotlin.random.Random
+
+/** Rectangle in board space, 0..1 on both axes. */
+data class NRect(val x: Float, val y: Float, val w: Float, val h: Float) {
+    val cx get() = x + w / 2
+    val cy get() = y + h / 2
+    val right get() = x + w
+    val bottom get() = y + h
+
+    fun overlaps(o: NRect, gap: Float) =
+        x < o.right + gap && o.x < right + gap && y < o.bottom + gap && o.y < bottom + gap
+
+    companion object {
+        val FULL = NRect(0f, 0f, 1f, 1f)
+        fun lerp(a: NRect, b: NRect, t: Float) = NRect(
+            a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.w + (b.w - a.w) * t, a.h + (b.h - a.h) * t
+        )
+    }
+}
+
+/** One visual on a board. */
+data class BoardItem(
+    val scene: Int,
+    val rect: NRect,
+    val rotation: Float,
+    val anim: VisualAnim,       // never AUTO here
+    val slideFrom: Int,         // 0 left, 1 top, 2 right, 3 bottom
+    /** For MORPH: index (in this board's items) of the visual it turns into this one; -1 = previous board's last visual. */
+    val morphFrom: Int = -2,
+)
+
+data class BoardSpec(
+    val index: Int,
+    val first: Int,
+    val last: Int,
+    val items: List<BoardItem>,
+    val transition: BoardTransition, // how this board comes in (never AUTO)
+    /** Camera frame for each item (board space, board aspect). */
+    val focus: List<NRect>,
+)
+
+/**
+ * Plans the boards like a whiteboard-animation tool:
+ *  - how many visuals each board gets (follows the script: new paragraph → new board,
+ *    long talk → new board, otherwise a random 1..max), so boards differ,
+ *  - where each visual goes: free placement with varied sizes, slight tilt, never overlapping,
+ *    in a varied reading flow — every board looks different,
+ *  - entrance animation per visual and the transition between boards.
+ * Everything comes from the project seed, so preview and export are identical,
+ * and "Shuffle layouts" gives a completely new set.
+ */
+object BoardPlanner {
+
+    fun plan(p: Project, boardAspect: Float): List<BoardSpec> {
+        if (p.scenes.isEmpty()) return emptyList()
+        if (p.boardMode == BoardMode.SINGLE) return singlePlan(p)
+        val rnd = Random(p.layoutSeed)
+        val groups = group(p, rnd)
+        return groups.mapIndexed { bi, range ->
+            val items = layout(p, range, boardAspect, Random(p.layoutSeed * 31 + bi * 7919L), bi)
+            val transition = when {
+                bi == 0 -> BoardTransition.CUT
+                items.first().anim == VisualAnim.MORPH -> BoardTransition.MORPH
+                p.boardTransition == BoardTransition.AUTO ->
+                    listOf(BoardTransition.SLIDE, BoardTransition.FADE, BoardTransition.ZOOM, BoardTransition.SLIDE)[rnd.nextInt(4)]
+                p.boardTransition == BoardTransition.MORPH -> BoardTransition.FADE // no morph visual: fall back
+                else -> p.boardTransition
+            }
+            BoardSpec(bi, range.first, range.last, items, transition, items.map { focusFor(it.rect, boardAspect, items.size, p.showCaptions) })
+        }
+    }
+
+    private fun singlePlan(p: Project): List<BoardSpec> {
+        val rnd = Random(p.layoutSeed)
+        return p.scenes.indices.map { i ->
+            val t = when (p.boardTransition) {
+                BoardTransition.AUTO -> if (i == 0) BoardTransition.CUT else listOf(BoardTransition.SLIDE, BoardTransition.FADE, BoardTransition.ZOOM)[rnd.nextInt(3)]
+                BoardTransition.MORPH -> BoardTransition.FADE
+                else -> if (i == 0) BoardTransition.CUT else p.boardTransition
+            }
+            val anim = when (val a = p.scenes[i].anim) { VisualAnim.AUTO, VisualAnim.MORPH -> VisualAnim.DRAW; else -> a }
+            BoardSpec(i, i, i, listOf(BoardItem(i, NRect.FULL, 0f, anim, 0)), t, listOf(NRect.FULL))
+        }
+    }
+
+    // ---------------- grouping ----------------
+
+    private fun norm(s: String) = s.trim().lowercase().replace(Regex("\\s+"), " ")
+
+    /** First sentence of every script paragraph (new paragraph = new board). */
+    private fun paragraphStarts(script: String): Set<String> =
+        script.replace("\r", "").split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+            .mapNotNull { para -> com.gk.drawai.timing.Timing.splitSentences(para).firstOrNull()?.let(::norm) }
+            .toSet()
+
+    private fun pickTarget(rnd: Random, max: Int): Int {
+        val weights = floatArrayOf(0.5f, 1.1f, 1.4f, 1.2f, 0.8f, 0.5f).take(max)
+        var r = rnd.nextFloat() * weights.sum()
+        weights.forEachIndexed { i, w -> r -= w; if (r <= 0) return i + 1 }
+        return max
+    }
+
+    fun group(p: Project, rnd: Random): List<IntRange> {
+        val scenes = p.scenes
+        val maxPer = p.maxPerBoard.coerceIn(1, 6)
+        val paras = paragraphStarts(p.script)
+        val paraCount = p.script.replace("\r", "").split("\n").count { it.isNotBlank() }
+        val useParas = paraCount in 2 until scenes.size // paragraphs only help if there are several
+        val out = ArrayList<IntRange>()
+        var start = 0
+        var target = pickTarget(rnd, maxPer)
+        for (i in 1 until scenes.size) {
+            val count = i - start
+            val dur = scenes[i].startMs - scenes[start].startMs
+            val s = scenes[i]
+            val isPara = useParas && paras.any { norm(s.text).startsWith(it) }
+            val breakNow = when (s.boardBreak) {
+                1 -> true
+                -1 -> count >= 8 // hard safety limit
+                else -> count >= maxPer || count >= target || dur >= 30_000 || (isPara && count >= 1)
+            }
+            if (breakNow) {
+                out.add(start until i)
+                start = i
+                target = pickTarget(rnd, maxPer)
+            }
+        }
+        out.add(start until scenes.size)
+        return out
+    }
+
+    // ---------------- layout ----------------
+
+    private enum class Flow { ROWS, COLUMNS, CLOCKWISE, DIAGONAL, CENTER_OUT, ZIGZAG }
+
+    fun layout(p: Project, range: IntRange, aspect: Float, rnd: Random, boardIndex: Int): List<BoardItem> {
+        val n = range.count()
+        val top = 0.05f
+        val bottom = if (p.showCaptions) 0.80f else 0.95f
+        val left = 0.04f
+        val right = 0.96f
+        val regionW = right - left
+        val regionH = bottom - top
+
+        // Sizes (as squares in pixel space): one "hero" sometimes, the rest varied
+        val coverage = when (n) { 1 -> 0.62f; 2 -> 0.60f; 3 -> 0.58f; else -> 0.55f } * (0.9f + rnd.nextFloat() * 0.2f)
+        val regionAreaPx = regionW * aspect * regionH // in units of H^2
+        val weights = FloatArray(n) { 0.75f + rnd.nextFloat() * 0.5f }
+        if (n >= 3 && rnd.nextFloat() < 0.5f) weights[rnd.nextInt(n)] *= 1.7f
+        val wsum = weights.sum()
+
+        var rects: List<NRect>? = null
+        var shrink = 1f
+        while (rects == null) {
+            val sizes = weights.map { w ->
+                val side = sqrt(regionAreaPx * coverage * w / wsum) * shrink   // in units of H
+                val maxSide = min(regionH * 0.95f, regionW * aspect * 0.95f)
+                min(side, maxSide)
+            }
+            rects = place(sizes, aspect, left, top, right, bottom, rnd)
+            shrink *= 0.9f
+            if (shrink < 0.3f && rects == null) rects = sizes.mapIndexed { i, s -> fallbackRect(i, n, s, aspect, left, top, regionW, regionH) }
+        }
+
+        // Order the spots in a reading flow (varies per board) and give them to scenes in order
+        val flow = Flow.entries[rnd.nextInt(Flow.entries.size)]
+        val ordered = sortByFlow(rects, flow, rnd)
+
+        val items = ArrayList<BoardItem>()
+        range.forEachIndexed { k, si ->
+            val scene = p.scenes[si]
+            val anim = when (scene.anim) {
+                VisualAnim.AUTO -> {
+                    // Now and then a new board starts by morphing the last visual into the first one
+                    val morphChance = when (p.boardTransition) { BoardTransition.MORPH -> 1f; BoardTransition.AUTO -> 0.22f; else -> 0f }
+                    if (k == 0 && boardIndex > 0 && rnd.nextFloat() < morphChance) VisualAnim.MORPH else autoAnim(rnd, k)
+                }
+                VisualAnim.MORPH -> VisualAnim.MORPH
+                else -> scene.anim
+            }
+            val morphFrom = if (anim == VisualAnim.MORPH) (if (k == 0) (if (boardIndex == 0) -2 else -1) else k - 1) else -2
+            val finalAnim = if (anim == VisualAnim.MORPH && morphFrom == -2) VisualAnim.DRAW else anim
+            val rot = if (rnd.nextFloat() < 0.45f) (rnd.nextFloat() - 0.5f) * 10f else 0f
+            // Slide in from the nearest board edge
+            val r = ordered[k]
+            val dists = floatArrayOf(r.cx, r.cy, 1 - r.cx, 1 - r.cy)
+            val from = dists.indices.minBy { dists[it] }
+            items.add(BoardItem(si, r, if (n == 1) rot / 2 else rot, finalAnim, from, morphFrom))
+        }
+        return items
+    }
+
+    private fun autoAnim(rnd: Random, k: Int): VisualAnim {
+        if (k == 0) return VisualAnim.DRAW
+        val r = rnd.nextFloat()
+        return when {
+            r < 0.62f -> VisualAnim.DRAW
+            r < 0.76f -> VisualAnim.POP
+            r < 0.88f -> VisualAnim.SLIDE
+            else -> VisualAnim.FADE
+        }
+    }
+
+    /** Random non-overlapping placement, biggest first, preferring spread-out spots. */
+    private fun place(sizes: List<Float>, aspect: Float, left: Float, top: Float, right: Float, bottom: Float, rnd: Random): List<NRect>? {
+        val order = sizes.indices.sortedByDescending { sizes[it] }
+        val placed = arrayOfNulls<NRect>(sizes.size)
+        val gap = 0.025f
+        for (i in order) {
+            val w = sizes[i] / aspect
+            val h = sizes[i]
+            if (w > right - left || h > bottom - top) return null
+            var best: NRect? = null
+            var bestScore = -1f
+            repeat(260) {
+                val x = left + rnd.nextFloat() * (right - left - w)
+                val y = top + rnd.nextFloat() * (bottom - top - h)
+                val c = NRect(x, y, w, h)
+                if (placed.any { it != null && it.overlaps(c, gap) }) return@repeat
+                var minD = 2f
+                placed.forEach { o -> if (o != null) minD = min(minD, dist(o, c, aspect)) }
+                // spread out, but keep some randomness so layouts differ
+                val edge = min(min(c.x - left, right - c.right), min(c.y - top, bottom - c.bottom))
+                val score = minD + rnd.nextFloat() * 0.35f + edge * 0.3f
+                if (score > bestScore) { bestScore = score; best = c }
+            }
+            placed[i] = best ?: return null
+        }
+        return placed.map { it!! }
+    }
+
+    private fun dist(a: NRect, b: NRect, aspect: Float): Float {
+        val dx = (a.cx - b.cx) * aspect
+        val dy = a.cy - b.cy
+        return sqrt(dx * dx + dy * dy)
+    }
+
+    private fun fallbackRect(i: Int, n: Int, side: Float, aspect: Float, left: Float, top: Float, rw: Float, rh: Float): NRect {
+        val cols = kotlin.math.ceil(sqrt(n.toDouble())).toInt()
+        val rows = (n + cols - 1) / cols
+        val cw = rw / cols
+        val ch = rh / rows
+        val w = min(side / aspect, cw * 0.9f)
+        val h = min(side, ch * 0.9f)
+        val c = i % cols
+        val r = i / cols
+        return NRect(left + c * cw + (cw - w) / 2, top + r * ch + (ch - h) / 2, w, h)
+    }
+
+    private fun sortByFlow(rects: List<NRect>, flow: Flow, rnd: Random): List<NRect> = when (flow) {
+        Flow.ROWS -> rects.sortedBy { (it.cy * 3).toInt() * 10 + it.cx }
+        Flow.COLUMNS -> rects.sortedBy { (it.cx * 3).toInt() * 10 + it.cy }
+        Flow.DIAGONAL -> rects.sortedBy { it.cx + it.cy }
+        Flow.CLOCKWISE -> {
+            val start = rnd.nextFloat() * 6.28f
+            rects.sortedBy { ((atan2(it.cy - 0.45f, it.cx - 0.5f) - start + 12.566f) % 6.283f) }
+        }
+        Flow.CENTER_OUT -> rects.sortedBy { abs(it.cx - 0.5f) + abs(it.cy - 0.45f) }
+        Flow.ZIGZAG -> rects.sortedBy { r ->
+            val row = (r.cy * 2.5f).toInt()
+            row * 10 + if (row % 2 == 0) r.cx else 1 - r.cx
+        }
+    }
+
+    // ---------------- camera ----------------
+
+    /** Camera frame around a visual: some context around it, never closer than ~55% of the board. */
+    fun focusFor(r: NRect, aspect: Float, itemsOnBoard: Int, captions: Boolean = false): NRect {
+        val minW = if (itemsOnBoard == 1) 0.82f else 0.58f
+        var w = max(r.w * 1.9f, minW)
+        var h = w // same fraction keeps board aspect
+        val needH = r.h * 1.9f
+        if (needH > h) { h = needH; w = h }
+        w = min(w, 1f); h = min(h, 1f)
+        val x = (r.cx - w / 2).coerceIn(0f, 1f - w)
+        // with captions the visual sits a bit higher on screen, clear of the subtitle bar
+        val y = (r.cy - h * (if (captions) 0.42f else 0.5f)).coerceIn(0f, 1f - h)
+        return NRect(x, y, w, h)
+    }
+
+    /** Rough number of different layouts the planner can make (for the UI). */
+    fun combinationsHint(): String = "1,00,000+"
+
+    /** Smoothstep easing. */
+    fun ease(t: Float): Float { val x = t.coerceIn(0f, 1f); return x * x * (3 - 2 * x) }
+
+    /** Ease-out with a small overshoot (for pop). */
+    fun backOut(t: Float): Float { val x = t.coerceIn(0f, 1f) - 1f; val s = 1.9f; return 1f + x * x * ((s + 1) * x + s) }
+}

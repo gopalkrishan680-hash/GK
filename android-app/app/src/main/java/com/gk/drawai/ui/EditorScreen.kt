@@ -52,6 +52,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Slider
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import kotlin.math.roundToInt
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
@@ -86,18 +93,29 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
-fun Thumb(file: File, version: Int, modifier: Modifier, scale: ContentScale = ContentScale.Crop) {
-    val bmp by produceState<android.graphics.Bitmap?>(null, file.path, version) {
+fun Thumb(file: File, version: Int, modifier: Modifier, scale: ContentScale = ContentScale.Crop, cutout: Boolean = false) {
+    val bmp by produceState<android.graphics.Bitmap?>(null, file.path, version, cutout) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val o = BitmapFactory.Options().apply { inSampleSize = 4 }
-                BitmapFactory.decodeFile(file.path, o)
+                val b = BitmapFactory.decodeFile(file.path, o)
+                // Show what the board will show: the subject cut out of its background
+                if (cutout && b != null) com.gk.drawai.draw.Cutout.process(b).bitmap else b
             }.getOrNull()
         }
     }
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
-        bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = scale) }
+    Box(modifier.background(if (cutout) androidx.compose.ui.graphics.Color(0xFFFDFBF5) else MaterialTheme.colorScheme.surfaceVariant)) {
+        bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = if (cutout) ContentScale.Fit else scale) }
     }
+}
+
+/** Board number (1-based) of every scene, as the board planner will place them. */
+fun boardNumbers(p: com.gk.drawai.model.Project): IntArray {
+    val out = IntArray(p.scenes.size)
+    com.gk.drawai.board.BoardPlanner.plan(p, p.aspect.widthOverHeight).forEach { b ->
+        b.items.forEach { out[it.scene] = b.index + 1 }
+    }
+    return out
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -288,17 +306,20 @@ fun EditorScreen(vm: MainViewModel) {
                     }
                 }
             }
+            val boardNo = boardNumbers(p)
             if (p.gridMode) {
                 for (g in 0 until vm.gridCount(p)) {
                     item(key = "grid_$g") { GridCard(vm, g, ctx, openGallery) }
                     val scenes = vm.gridScenes(p, g)
                     items(scenes, key = { it.id }) { s ->
-                        SceneCard(vm, p.scenes.indexOf(s), s, p.aspect, ctx, compact = true, openGallery)
+                        val i = p.scenes.indexOf(s)
+                        SceneCard(vm, i, s, p.imageAspect, ctx, compact = true, openGallery, boardNo.getOrElse(i) { 0 })
                     }
                 }
             } else {
                 items(p.scenes, key = { it.id }) { s ->
-                    SceneCard(vm, p.scenes.indexOf(s), s, p.aspect, ctx, compact = false, openGallery)
+                    val i = p.scenes.indexOf(s)
+                    SceneCard(vm, i, s, p.imageAspect, ctx, compact = false, openGallery, boardNo.getOrElse(i) { 0 })
                 }
             }
             nextButton(vm, "Next: Video")
@@ -325,7 +346,7 @@ fun EditorScreen(vm: MainViewModel) {
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "${p.scenes.size} scenes on ${(p.scenes.size + p.perBoard - 1) / p.perBoard} boards · ${formatMs(p.totalDurationMs)} · " +
+                        "${p.scenes.size} scenes on ${boardNumbers(p).maxOrNull() ?: 0} boards · ${formatMs(p.totalDurationMs)} · " +
                             "${p.aspect.videoSize(p.hd1080).let { "${it.first}x${it.second}" }} · ${p.fps} fps",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
                     )
@@ -371,68 +392,129 @@ fun shareFile(ctx: Context, file: java.io.File, mime: String, title: String) {
     ctx.startActivity(Intent.createChooser(i, title))
 }
 
-/** Board settings + a little picture of the board layout. */
+/** Board settings + little pictures of how the first boards will look. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BoardSection(vm: MainViewModel) {
     val p = vm.project ?: return
+    val free = p.boardMode == com.gk.drawai.model.BoardMode.FREE
     Section("Board") {
-        Text(
-            "A board holds several scenes. Each scene is drawn in its own spot exactly when its line is spoken, " +
-                "earlier scenes stay on the board, then the next board comes in.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
-        )
-        Label("Scenes per board")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            (1..4).forEach { n ->
-                FilterChip(p.perBoard == n, { vm.update(true) { it.copy(scenesPerBoard = n) } }, label = { Text(if (n == 1) "1 (full screen)" else "$n") })
+            com.gk.drawai.model.BoardMode.entries.forEach { m ->
+                FilterChip(p.boardMode == m, { vm.update(true) { it.copy(boardMode = m) } }, label = { Text(m.label) })
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            BoardPreview(p, Modifier.fillMaxWidth(if (p.aspect == Aspect.PORTRAIT) 0.4f else 0.8f))
-        }
         Text(
-            "Images are made in ${p.imageAspect.ratio} shape to fit the board spots.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline,
-            modifier = Modifier.padding(top = 6.dp)
+            if (free) "Like VideoScribe: visuals appear anywhere on the board, each exactly when its line is spoken. " +
+                "The number of visuals per board follows your script (a new paragraph starts a new board), " +
+                "and every board gets a different layout."
+            else "Every scene fills the whole screen.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
         )
+        if (free) {
+            Label("Most visuals on one board: ${p.maxPerBoard}")
+            Slider(
+                p.maxPerBoard.toFloat(), { v -> vm.update(true) { it.copy(maxPerBoard = v.roundToInt()) } },
+                valueRange = 1f..6f, steps = 4
+            )
+            SwitchRow("✂️ Remove image backgrounds (clean doodle look)", p.cutout) { v -> vm.update(true) { it.copy(cutout = v) } }
+            SwitchRow("🎥 Camera moves to each new visual", p.cameraMoves) { v -> vm.update(true) { it.copy(cameraMoves = v) } }
+        }
         Label("Next board comes in with")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             com.gk.drawai.model.BoardTransition.entries.forEach { t ->
                 FilterChip(p.boardTransition == t, { vm.update(true) { it.copy(boardTransition = t) } }, label = { Text(t.label) })
             }
         }
-        if (p.perBoard > 1) SwitchRow("Draw a frame around each scene", p.panelFrames) { v -> vm.update(true) { it.copy(panelFrames = v) } }
+        if (free) {
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Layouts", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                FilledTonalButton(onClick = {
+                    vm.update(true) { it.copy(layoutSeed = kotlin.random.Random.nextLong(1, 1_000_000_000_000)) }
+                }) { Text("🔀 Shuffle layouts") }
+            }
+            BoardPreviews(p)
+            Text(
+                "${com.gk.drawai.board.BoardPlanner.combinationsHint()} different layouts · sizes, spots, tilt, order and " +
+                    "animations change on every board. Numbers = order the visuals appear.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
     }
 }
 
+/** Planned layouts of the first boards (uses sample scenes if none exist yet). */
 @Composable
-private fun BoardPreview(p: com.gk.drawai.model.Project, modifier: Modifier) {
-    val (w, h) = p.aspect.videoSize(false)
-    val slots = com.gk.drawai.model.BoardLayout.slots(p.perBoard, w, h)
+private fun BoardPreviews(p: com.gk.drawai.model.Project) {
+    val demo = remember(p) {
+        if (p.scenes.isNotEmpty()) p else p.copy(
+            script = "",
+            scenes = List(14) { i -> Scene(text = "Sample line ${i + 1}", startMs = i * 4000L, endMs = (i + 1) * 4000L) }
+        )
+    }
+    val plans = remember(demo) { com.gk.drawai.board.BoardPlanner.plan(demo, demo.aspect.widthOverHeight).take(4) }
     val paper = androidx.compose.ui.graphics.Color(0xFFFDFBF5)
     val box = MaterialTheme.colorScheme.primary
-    Box(modifier.aspectRatio(p.aspect.widthOverHeight).clip(RoundedCornerShape(8.dp)).background(paper)) {
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            slots.forEach { sl ->
-                drawRoundRect(
-                    box.copy(alpha = 0.18f),
-                    topLeft = androidx.compose.ui.geometry.Offset(sl.x * size.width, sl.y * size.height),
-                    size = androidx.compose.ui.geometry.Size(sl.w * size.width, sl.h * size.height),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f, 8f)
+    val ink = MaterialTheme.colorScheme.onSurface
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(plans.size) { bi ->
+            val b = plans[bi]
+            Column {
+                Box(
+                    Modifier.width(if (p.aspect == Aspect.PORTRAIT) 90.dp else 160.dp)
+                        .aspectRatio(p.aspect.widthOverHeight).clip(RoundedCornerShape(8.dp)).background(paper)
+                        .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), RoundedCornerShape(8.dp))
+                ) {
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        b.items.forEachIndexed { k, it ->
+                            val r = it.rect
+                            rotate(it.rotation, androidx.compose.ui.geometry.Offset(r.cx * size.width, r.cy * size.height)) {
+                                drawRoundRect(
+                                    box.copy(alpha = 0.22f),
+                                    topLeft = androidx.compose.ui.geometry.Offset(r.x * size.width, r.y * size.height),
+                                    size = androidx.compose.ui.geometry.Size(r.w * size.width, r.h * size.height),
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(10f, 10f)
+                                )
+                            }
+                            drawContext.canvas.nativeCanvas.drawText(
+                                "${k + 1}", r.cx * size.width, r.cy * size.height + 12f,
+                                android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                                    textSize = 30f; textAlign = android.graphics.Paint.Align.CENTER
+                                    color = ink.toArgb(); isFakeBoldText = true
+                                }
+                            )
+                        }
+                    }
+                }
+                Text(
+                    "Board ${bi + 1} · ${b.items.size} visual${if (b.items.size > 1) "s" else ""}",
+                    style = MaterialTheme.typography.labelSmall
                 )
             }
         }
-        slots.forEachIndexed { i, sl ->
-            Box(
-                Modifier.fillMaxSize(),
-                contentAlignment = androidx.compose.ui.BiasAlignment(sl.x * 2 + sl.w - 1, sl.y * 2 + sl.h - 1)
-            ) {
-                Text("${i + 1}", fontWeight = FontWeight.Bold, color = box)
-            }
+    }
+}
+
+/** Per scene on a doodle board: how it appears, board breaks, background removal. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SceneBoardOptions(vm: MainViewModel, s: Scene) {
+    val p = vm.project ?: return
+    Text("Appears with", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        com.gk.drawai.model.VisualAnim.entries.forEach { a ->
+            FilterChip(s.anim == a, { vm.updateScene(s.id) { it.copy(anim = a) } }, label = { Text(a.label) })
         }
     }
+    Text("Board", style = MaterialTheme.typography.labelMedium)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf(0 to "Auto", 1 to "Start new board", -1 to "Stay on board").forEach { (v, l) ->
+            FilterChip(s.boardBreak == v, { vm.updateScene(s.id) { it.copy(boardBreak = v) } }, label = { Text(l) })
+        }
+    }
+    if (p.cutout) SwitchRow("Remove background", s.removeBg) { v -> vm.updateScene(s.id) { it.copy(removeBg = v) } }
 }
 
 private fun openUrl(ctx: Context, url: String) {
@@ -527,7 +609,7 @@ private fun GridCard(vm: MainViewModel, g: Int, ctx: Context, openGallery: (Imag
             )
             Spacer(Modifier.height(6.dp))
             Box(
-                Modifier.fillMaxWidth(if (p.aspect == Aspect.PORTRAIT) 0.6f else 1f).align(Alignment.CenterHorizontally),
+                Modifier.fillMaxWidth(when (p.imageAspect) { Aspect.PORTRAIT -> 0.6f; Aspect.SQUARE -> 0.75f; else -> 1f }).align(Alignment.CenterHorizontally),
                 contentAlignment = Alignment.Center
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -535,11 +617,14 @@ private fun GridCard(vm: MainViewModel, g: Int, ctx: Context, openGallery: (Imag
                         for (c in 0..1) {
                             val s = scenes.getOrNull(r * 2 + c)
                             Box(
-                                Modifier.weight(1f).aspectRatio(p.aspect.widthOverHeight).clip(RoundedCornerShape(6.dp))
+                                Modifier.weight(1f).aspectRatio(p.imageAspect.widthOverHeight).clip(RoundedCornerShape(6.dp))
                                     .background(MaterialTheme.colorScheme.surfaceVariant),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (s?.imageFile != null) Thumb(vm.store.file(p, s.imageFile), vm.imageVersion, Modifier.fillMaxSize())
+                                if (s?.imageFile != null) Thumb(
+                                    vm.store.file(p, s.imageFile), vm.imageVersion, Modifier.fillMaxSize(),
+                                    cutout = p.isolatedObjects && s.removeBg
+                                )
                                 else Text(if (s == null) "—" else "${r * 2 + c + 1}", color = MaterialTheme.colorScheme.outline)
                             }
                         }
@@ -561,8 +646,10 @@ private fun GridCard(vm: MainViewModel, g: Int, ctx: Context, openGallery: (Imag
 private fun SceneCard(
     vm: MainViewModel, index: Int, s: Scene, aspect: Aspect, ctx: Context, compact: Boolean,
     openGallery: (ImageTarget) -> Unit,
+    boardNo: Int = 0,
 ) {
     val p = vm.project ?: return
+    val free = p.boardMode == com.gk.drawai.model.BoardMode.FREE
     val status = vm.sceneStatus[s.id]
     val generating = status != null && !status.startsWith("Error")
     var showPrompt by remember { mutableStateOf(false) }
@@ -570,7 +657,11 @@ private fun SceneCard(
     Card(Modifier.fillMaxWidth().padding(start = if (compact) 12.dp else 0.dp), shape = RoundedCornerShape(14.dp)) {
         Column(Modifier.padding(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Scene ${index + 1}", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("Scene ${index + 1}", fontWeight = FontWeight.Bold)
+                if (free && boardNo > 0) Text(
+                    "  · Board $boardNo", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.weight(1f))
                 Text("${formatMs(s.startMs)} – ${formatMs(s.endMs)}", style = MaterialTheme.typography.bodySmall)
             }
             Spacer(Modifier.height(6.dp))
@@ -581,7 +672,10 @@ private fun SceneCard(
                         .clip(RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (s.imageFile != null) Thumb(vm.store.file(p, s.imageFile), vm.imageVersion, Modifier.fillMaxSize())
+                    if (s.imageFile != null) Thumb(
+                        vm.store.file(p, s.imageFile), vm.imageVersion, Modifier.fillMaxSize(),
+                        cutout = free && p.cutout && s.removeBg
+                    )
                     else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                         Text("No image", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
                     }
@@ -610,6 +704,7 @@ private fun SceneCard(
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = { vm.deleteScene(s.id) }) { Icon(Icons.Default.Delete, "Delete") }
             }
+            if (showActions && free) SceneBoardOptions(vm, s)
             if (index > 0) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Move start:", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                 TextButton(onClick = { vm.shiftSceneStart(s.id, -250) }) { Text("◀ 0.25s") }

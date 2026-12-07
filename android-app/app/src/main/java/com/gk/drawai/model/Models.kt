@@ -90,12 +90,19 @@ data class Scene(
     val endMs: Long,
     val prompt: String = "",
     val imageFile: String? = null,
+    /** How this visual comes onto the board. */
+    val anim: VisualAnim = VisualAnim.AUTO,
+    /** 0 = auto, 1 = always start a new board here, -1 = keep on the same board. */
+    val boardBreak: Int = 0,
+    /** Cut this visual out of its background on doodle boards. */
+    val removeBg: Boolean = true,
 ) {
     val durationMs get() = (endMs - startMs).coerceAtLeast(1)
 
     fun toJson() = JSONObject()
         .put("id", id).put("text", text).put("s", startMs).put("e", endMs)
         .put("prompt", prompt).put("img", imageFile ?: JSONObject.NULL)
+        .put("anim", anim.name).put("boardBreak", boardBreak).put("removeBg", removeBg)
 
     companion object {
         fun fromJson(o: JSONObject) = Scene(
@@ -105,6 +112,9 @@ data class Scene(
             endMs = o.getLong("e"),
             prompt = o.optString("prompt"),
             imageFile = if (o.isNull("img")) null else o.optString("img"),
+            anim = runCatching { VisualAnim.valueOf(o.optString("anim")) }.getOrDefault(VisualAnim.AUTO),
+            boardBreak = o.optInt("boardBreak", 0),
+            removeBg = o.optBoolean("removeBg", true),
         )
     }
 }
@@ -126,7 +136,7 @@ data class Project(
     val gridMode: Boolean = true,
     val scenes: List<Scene> = emptyList(),
     val aspect: Aspect = Aspect.LANDSCAPE,
-    val styleIndex: Int = 0,
+    val styleIndex: Int = 1,
     val characterNotes: String = "",
     val secondsPerImage: Int = 6,
     val reveal: RevealStyle = RevealStyle.SKETCH_BRUSH,
@@ -135,27 +145,24 @@ data class Project(
     val hd1080: Boolean = false,
     val fps: Int = 30,
     val seed: Long = (Math.random() * 1_000_000).toLong(),
-    /** How many scenes share one board (1-4). Each is drawn in its own spot when its line is spoken. */
-    val scenesPerBoard: Int = 4,
-    val boardTransition: BoardTransition = BoardTransition.SLIDE,
-    /** Draw a sketched frame around each scene on a board. */
-    val panelFrames: Boolean = true,
+    /** Doodle board (free placement, VideoScribe style) or one full-screen scene at a time. */
+    val boardMode: BoardMode = BoardMode.FREE,
+    /** Most visuals on one board (the real number varies with the script). */
+    val maxPerBoard: Int = 5,
+    /** Seed for board layouts; "Shuffle layouts" changes it. */
+    val layoutSeed: Long = (Math.random() * 1_000_000_000).toLong(),
+    val boardTransition: BoardTransition = BoardTransition.AUTO,
+    /** Camera zooms to the visual being drawn, then shows the whole board. */
+    val cameraMoves: Boolean = true,
+    /** Remove the plain background of AI images so they look like doodles on the board. */
+    val cutout: Boolean = true,
     val yt: YtKit = YtKit(),
 ) {
-    val perBoard: Int get() = scenesPerBoard.coerceIn(1, 4)
-
-    /** Shape of one scene's spot on the board → the shape images should be generated in. */
+    /** Doodle boards use cut-out objects → square images work best. */
     val imageAspect: Aspect
-        get() {
-            val (w, h) = aspect.videoSize(false)
-            val r = BoardLayout.slots(perBoard, w, h)[0]
-            val ratio = (r.w * w) / (r.h * h)
-            return when {
-                ratio > 1.3f -> Aspect.LANDSCAPE
-                ratio < 0.77f -> Aspect.PORTRAIT
-                else -> Aspect.SQUARE
-            }
-        }
+        get() = if (boardMode == BoardMode.FREE) Aspect.SQUARE else aspect
+
+    val isolatedObjects: Boolean get() = boardMode == BoardMode.FREE && cutout
 
     val style: ArtStyle get() = ART_STYLES[styleIndex.coerceIn(0, ART_STYLES.lastIndex)]
 
@@ -178,8 +185,9 @@ data class Project(
         .put("characterNotes", characterNotes).put("secondsPerImage", secondsPerImage)
         .put("reveal", reveal.name).put("sketchPortion", sketchPortion.toDouble())
         .put("showCaptions", showCaptions).put("hd1080", hd1080).put("fps", fps).put("seed", seed)
-        .put("scenesPerBoard", scenesPerBoard).put("boardTransition", boardTransition.name)
-        .put("panelFrames", panelFrames).put("yt", yt.toJson())
+        .put("boardMode", boardMode.name).put("maxPerBoard", maxPerBoard).put("layoutSeed", layoutSeed)
+        .put("boardTransition", boardTransition.name).put("cameraMoves", cameraMoves).put("cutout", cutout)
+        .put("yt", yt.toJson())
 
     companion object {
         fun fromJson(o: JSONObject): Project {
@@ -209,10 +217,13 @@ data class Project(
                 hd1080 = o.optBoolean("hd1080"),
                 fps = o.optInt("fps", 30),
                 seed = o.optLong("seed", 42),
-                // Old projects (before boards) keep one scene per screen
-                scenesPerBoard = o.optInt("scenesPerBoard", 1),
-                boardTransition = runCatching { BoardTransition.valueOf(o.optString("boardTransition")) }.getOrDefault(BoardTransition.SLIDE),
-                panelFrames = o.optBoolean("panelFrames", true),
+                // Old projects (before doodle boards) keep one scene per screen
+                boardMode = runCatching { BoardMode.valueOf(o.optString("boardMode")) }.getOrDefault(BoardMode.SINGLE),
+                maxPerBoard = o.optInt("maxPerBoard", 5),
+                layoutSeed = o.optLong("layoutSeed", o.optLong("seed", 42) * 7 + 3),
+                boardTransition = runCatching { BoardTransition.valueOf(o.optString("boardTransition")) }.getOrDefault(BoardTransition.AUTO),
+                cameraMoves = o.optBoolean("cameraMoves", true),
+                cutout = o.optBoolean("cutout", true),
                 yt = o.optJSONObject("yt")?.let { YtKit.fromJson(it) } ?: YtKit(),
             )
         }
@@ -225,32 +236,18 @@ fun formatMs(ms: Long): String {
     return "%d:%02d.%d".format(totalSec / 60, totalSec % 60, tenth)
 }
 
-enum class BoardTransition(val label: String) { SLIDE("Slide"), FADE("Fade"), CUT("Cut") }
+enum class BoardTransition(val label: String) {
+    AUTO("Auto mix"), SLIDE("Slide"), FADE("Fade"), ZOOM("Zoom"), MORPH("Morph"), CUT("Cut")
+}
 
-/** A spot on the board, normalised 0..1. */
-data class Slot(val x: Float, val y: Float, val w: Float, val h: Float)
+enum class BoardMode(val label: String) {
+    FREE("Doodle board (free placement)"),
+    SINGLE("One scene per screen"),
+}
 
-object BoardLayout {
-    /** Equal-size spots for n scenes on a board of size w x h (pixels only used for orientation and margins). */
-    fun slots(n: Int, w: Int, h: Int): List<Slot> {
-        if (n <= 1) return listOf(Slot(0f, 0f, 1f, 1f))
-        val m = 0.028f * minOf(w, h)          // margin in px
-        val mx = m / w
-        val my = m / h
-        val landscape = w >= h
-        val (cols, rows) = when (n) {
-            2 -> if (landscape) 2 to 1 else 1 to 2
-            3 -> if (landscape) 3 to 1 else 1 to 3
-            else -> 2 to 2
-        }
-        val cw = (1f - mx * (cols + 1)) / cols
-        val ch = (1f - my * (rows + 1)) / rows
-        val out = ArrayList<Slot>()
-        for (r in 0 until rows) for (c in 0 until cols) {
-            if (out.size < n) out.add(Slot(mx + c * (cw + mx), my + r * (ch + my), cw, ch))
-        }
-        return out
-    }
+/** How a visual appears. MORPH = the previous visual smoothly turns into this one. */
+enum class VisualAnim(val label: String) {
+    AUTO("Auto"), DRAW("Draw"), POP("Pop"), SLIDE("Slide in"), FADE("Fade"), MORPH("Morph")
 }
 
 /** YouTube kit: everything needed to upload the video. */

@@ -1,30 +1,37 @@
 package com.gk.drawai.draw
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
+import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.PathMeasure
 import android.graphics.RectF
+import com.gk.drawai.board.BoardItem
+import com.gk.drawai.board.BoardPlanner
+import com.gk.drawai.board.BoardSpec
+import com.gk.drawai.board.NRect
 import com.gk.drawai.data.ProjectStore
-import com.gk.drawai.model.BoardLayout
+import com.gk.drawai.model.BoardMode
 import com.gk.drawai.model.BoardTransition
 import com.gk.drawai.model.Project
+import com.gk.drawai.model.VisualAnim
 import com.gk.drawai.timing.Timing
 import java.io.File
 import java.util.concurrent.Executors
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 class SceneAsset(val bitmap: Bitmap?, val plan: DrawingPlan?)
 
-/** Cache of drawing plans (by image file + modified time). */
+/** Cache of drawing plans (by image file + modified time + how it was prepared). */
 object PlanCache {
     private val map = LinkedHashMap<String, DrawingPlan>(32, 0.75f, true)
 
-    fun get(file: File, compute: () -> DrawingPlan): DrawingPlan {
-        val key = file.path + ":" + file.lastModified()
+    fun get(file: File, variant: String, compute: () -> DrawingPlan): DrawingPlan {
+        val key = file.path + ":" + file.lastModified() + ":" + variant
         synchronized(map) { map[key]?.let { return it } }
         val plan = compute()
         synchronized(map) {
@@ -35,41 +42,45 @@ object PlanCache {
     }
 }
 
-fun loadAsset(store: ProjectStore, project: Project, index: Int, outW: Int, outH: Int): SceneAsset {
-    val name = project.scenes.getOrNull(index)?.imageFile ?: return SceneAsset(null, null)
-    val f = store.file(project, name)
-    val bmp = BitmapUtil.loadCropped(f, outW, outH) ?: return SceneAsset(null, null)
-    val plan = PlanCache.get(f) { StrokeExtractor.extract(bmp) }
-    return SceneAsset(bmp, plan)
+/** Decodes an image so that its longer side is about [maxSide] px. */
+private fun decodeMax(file: File, maxSide: Int): Bitmap? {
+    if (!file.exists()) return null
+    val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.path, o)
+    if (o.outWidth <= 0) return null
+    var sample = 1
+    while (max(o.outWidth, o.outHeight) / (sample * 2) >= maxSide) sample *= 2
+    val b = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+    val s = maxSide.toFloat() / max(b.width, b.height)
+    if (s >= 1f) return b
+    val r = Bitmap.createScaledBitmap(b, max(1, (b.width * s).roundToInt()), max(1, (b.height * s).roundToInt()), true)
+    if (r !== b) b.recycle()
+    return r
 }
 
-/** For preview: loads scenes in the background (current board + the next scene). */
-class AsyncAssets(
-    private val store: ProjectStore,
-    private val project: Project,
-    private val outW: Int,
-    private val outH: Int,
-) {
+/** For preview: loads the current board's images in the background (plus the next ones). */
+class AsyncAssets(private val store: ProjectStore, private val composer: FrameComposer) {
     private val exec = Executors.newSingleThreadExecutor()
     private val cache = HashMap<Int, SceneAsset>()
     private val loading = HashSet<Int>()
-    private val keepBack = project.perBoard + 1
 
     @Synchronized
     fun get(i: Int): SceneAsset? {
         val a = cache[i]
         if (a == null) request(i)
         request(i + 1)
-        cache.keys.filter { it < i - keepBack || it > i + 3 }.forEach { cache.remove(it) }
+        request(i + 2)
+        val firstOnBoard = composer.boardFirstScene(i)
+        cache.keys.filter { it < firstOnBoard || it > i + 4 }.forEach { cache.remove(it) }
         return a
     }
 
     @Synchronized
     private fun request(i: Int) {
-        if (i !in project.scenes.indices || cache.containsKey(i) || i in loading) return
+        if (i !in 0 until composer.sceneCount || cache.containsKey(i) || i in loading) return
         loading.add(i)
         exec.execute {
-            val a = runCatching { loadAsset(store, project, i, outW, outH) }.getOrDefault(SceneAsset(null, null))
+            val a = runCatching { composer.loadAsset(store, i) }.getOrDefault(SceneAsset(null, null))
             synchronized(this) { cache[i] = a; loading.remove(i) }
         }
     }
@@ -78,117 +89,229 @@ class AsyncAssets(
 }
 
 /**
- * Builds the frame for any time (ms). Scenes are grouped into boards: each scene of a board
- * is drawn in its own spot when its line is spoken, earlier scenes stay on the board,
- * then the next board comes in (slide / fade / cut). Used by both preview and export.
+ * Builds the video frame for any time (ms), VideoScribe style:
+ * scenes are spread over boards (planned by [BoardPlanner]); every visual appears at its own
+ * free spot on the board exactly when its line is spoken — drawn, popped, slid, faded or morphed —
+ * while the camera glides to it; then the board pulls back and the next board comes in.
+ * Used by both preview and export, so both look identical.
  */
 class FrameComposer(private val project: Project, val outW: Int, val outH: Int) {
-    private val perBoard = project.perBoard
-    private val slotRects: List<RectF> = BoardLayout.slots(perBoard, outW, outH).map {
-        RectF(it.x * outW, it.y * outH, (it.x + it.w) * outW, (it.y + it.h) * outH)
-    }
-    /** Size every scene image must be loaded at. */
-    val slotW = max(16, slotRects[0].width().roundToInt())
-    val slotH = max(16, slotRects[0].height().roundToInt())
+    private val free = project.boardMode == BoardMode.FREE
+    val boards: List<BoardSpec> = BoardPlanner.plan(project, outW / outH.toFloat())
+    val sceneCount = project.scenes.size
+    private val boardOf = IntArray(sceneCount)
+    private val itemOf = IntArray(sceneCount)
 
-    private val renderers = List(perBoard) {
-        SceneRenderer(slotW, slotH).apply {
-            style = project.reveal
-            sketchEnd = project.sketchPortion.coerceIn(0.2f, 0.8f)
-            colorEnd = (sketchEnd + 0.38f).coerceAtMost(0.93f)
+    init {
+        boards.forEachIndexed { bi, b -> b.items.forEachIndexed { k, it -> boardOf[it.scene] = bi; itemOf[it.scene] = k } }
+    }
+
+    fun boardFirstScene(scene: Int): Int = boards.getOrNull(boardOf.getOrElse(scene) { 0 })?.first ?: 0
+
+    private fun itemFor(scene: Int): BoardItem? = boards.getOrNull(boardOf.getOrElse(scene) { -1 })?.items?.getOrNull(itemOf[scene])
+
+    /** Pixel size each scene's image is prepared at (bigger than its spot, so camera zoom stays sharp). */
+    fun assetSize(scene: Int): Pair<Int, Int> {
+        if (!free) return outW to outH
+        val r = itemFor(scene)?.rect ?: NRect.FULL
+        val side = max(r.w * outW, r.h * outH)
+        val s = (side * 1.5f).roundToInt().coerceIn(64, 760)
+        return s to s
+    }
+
+    /** Loads (and, on doodle boards, cuts out) one scene image. Safe to call on any thread. */
+    fun loadAsset(store: ProjectStore, index: Int): SceneAsset {
+        val scene = project.scenes.getOrNull(index) ?: return SceneAsset(null, null)
+        val name = scene.imageFile ?: return SceneAsset(null, null)
+        val f = store.file(project, name)
+        val (aw, ah) = assetSize(index)
+        if (!free) {
+            val bmp = BitmapUtil.loadCropped(f, aw, ah) ?: return SceneAsset(null, null)
+            return SceneAsset(bmp, PlanCache.get(f, "full${aw}x$ah") { StrokeExtractor.extract(bmp) })
+        }
+        val src = decodeMax(f, 720) ?: return SceneAsset(null, null)
+        val cut = project.cutout && scene.removeBg
+        val piece = if (cut) Cutout.process(src).bitmap else Cutout.card(src)
+        if (piece !== src) src.recycle()
+        // Fit the piece into the square asset, centred, on transparent
+        val out = Bitmap.createBitmap(aw, ah, Bitmap.Config.ARGB_8888)
+        val s = min(aw / piece.width.toFloat(), ah / piece.height.toFloat())
+        val m = Matrix().apply {
+            postScale(s, s)
+            postTranslate((aw - piece.width * s) / 2f, (ah - piece.height * s) / 2f)
+        }
+        Canvas(out).drawBitmap(piece, m, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        piece.recycle()
+        val plan = PlanCache.get(f, "free$aw:$cut") {
+            val white = Cutout.onWhite(out)
+            StrokeExtractor.extract(white).also { white.recycle() }
+        }
+        return SceneAsset(out, plan)
+    }
+
+    // ---------- per-item drawing state of the current board ----------
+
+    private class Slot {
+        var asset: SceneAsset? = null
+        var renderer: SceneRenderer? = null
+        var bmp: Bitmap? = null
+        var canvas: Canvas? = null
+        var done = false
+    }
+
+    private var slots = Array(0) { Slot() }
+    private val rendererPool = HashMap<Long, ArrayDeque<Pair<SceneRenderer, Bitmap>>>()
+
+    private fun key(w: Int, h: Int) = w.toLong() * 100_000 + h
+
+    private fun releaseSlots() {
+        for (s in slots) {
+            val r = s.renderer ?: continue
+            rendererPool.getOrPut(key(r.outW, r.outH)) { ArrayDeque() }.apply { if (size < 4) add(r to s.bmp!!) }
         }
     }
-    private val paper = renderers[0].paperColor
-    private val slotBmps = List(perBoard) { Bitmap.createBitmap(slotW, slotH, Bitmap.Config.ARGB_8888) }
-    private val slotCanvases = slotBmps.map { Canvas(it) }
-    private val slotAsset = arrayOfNulls<SceneAsset>(perBoard)
-    private val slotDone = BooleanArray(perBoard)
 
-    private val board = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
-    private val boardCanvas = Canvas(board)
-    private val prevBoard = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
-    private val prevCanvas = Canvas(prevBoard)
+    private fun obtain(w: Int, h: Int): Pair<SceneRenderer, Bitmap> =
+        rendererPool[key(w, h)]?.removeLastOrNull() ?: (newRenderer(w, h) to Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888))
+
+    private fun newRenderer(w: Int, h: Int) = SceneRenderer(w, h).apply {
+        style = project.reveal
+        sketchEnd = project.sketchPortion.coerceIn(0.2f, 0.8f)
+        colorEnd = (sketchEnd + 0.38f).coerceAtMost(0.93f)
+        transparent = free
+        kenBurns = !free
+    }
+
+    private val paper = Color.rgb(253, 251, 245)
+    private val cur = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+    private val curCanvas = Canvas(cur)
+    private val prev = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+    private val prevCanvas = Canvas(prev)
     private var hasPrev = false
     private var currentBoard = -1
 
+    // last visual of the previous board (for a morph across boards)
+    private var morphSrc: Bitmap? = null
+    private var morphSrcRect = NRect.FULL
+    private var morphSrcRot = 0f
+
     private val captions = CaptionPainter(outW, outH)
-    private val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+    private val m = Matrix()
     private val hint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.GRAY; textSize = minOf(outW, outH) / 22f; textAlign = Paint.Align.CENTER
+        color = Color.GRAY; textSize = minOf(outW, outH) / 24f; textAlign = Paint.Align.CENTER
     }
-    private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
-        color = Color.rgb(40, 40, 46); strokeWidth = max(2f, minOf(outW, outH) / 300f)
+    private val dash = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; color = Color.LTGRAY; strokeWidth = max(2f, minOf(outW, outH) / 300f)
+        pathEffect = DashPathEffect(floatArrayOf(14f, 10f), 0f)
     }
-    private val frameMeasures = slotRects.map { r ->
-        val inset = framePaint.strokeWidth
-        val path = Path().apply { addRoundRect(RectF(r.left - inset, r.top - inset, r.right + inset, r.bottom + inset), inset * 4, inset * 4, Path.Direction.CW) }
-        PathMeasure(path, true)
-    }
-    private val frameSeg = Path()
+
+    private fun ease(t: Float) = BoardPlanner.ease(t)
 
     /** @return true if the frame is complete (all needed images were ready). */
     fun render(canvas: Canvas, tMs: Long, assets: (Int) -> SceneAsset?): Boolean {
         val scenes = project.scenes
         val idx = Timing.sceneIndexAt(scenes, tMs)
-        if (idx < 0) {
+        if (idx < 0 || boards.isEmpty()) {
             canvas.drawColor(paper)
             canvas.drawText("Create scenes first", outW / 2f, outH / 2f, hint)
             return true
         }
-        val b = idx / perBoard
-        if (b != currentBoard) {
-            // Moving forward one board: keep the old board for the transition
-            hasPrev = b == currentBoard + 1 && currentBoard >= 0 && project.boardTransition != BoardTransition.CUT
-            if (hasPrev) prevCanvas.drawBitmap(board, 0f, 0f, null)
-            currentBoard = b
-            slotAsset.fill(null)
-            slotDone.fill(false)
-        }
-
-        boardCanvas.drawColor(paper)
-        var complete = true
-        val first = b * perBoard
-        for (k in 0 until perBoard) {
-            val si = first + k
-            if (si > idx || si >= scenes.size) break
-            val a = assets(si)
-            if (a == null) { complete = false; drawHint(k, "Loading…"); continue }
-            val r = renderers[k]
-            if (slotAsset[k] !== a) { r.setScene(a.bitmap, a.plan); slotAsset[k] = a; slotDone[k] = false }
-            val sc = scenes[si]
-            val p = if (si < idx) 1f else ((tMs - sc.startMs).toFloat() / sc.durationMs).coerceIn(0f, 1f)
-            if (si < idx) {
-                if (!slotDone[k]) { r.render(slotCanvases[k], 1f); slotDone[k] = true }
-            } else {
-                r.render(slotCanvases[k], p)
-                slotDone[k] = false
+        val bi = boardOf[idx]
+        val spec = boards[bi]
+        if (bi != currentBoard) {
+            hasPrev = currentBoard >= 0 && bi == currentBoard + 1 && spec.transition != BoardTransition.CUT
+            if (hasPrev) {
+                prevCanvas.drawBitmap(cur, 0f, 0f, null)
+                // remember the old board's last visual for a morph into this board
+                val last = slots.lastOrNull()
+                morphSrc?.recycle()
+                morphSrc = last?.takeIf { it.asset?.bitmap != null }?.bmp?.copy(Bitmap.Config.ARGB_8888, false)
+                boards[currentBoard].items.lastOrNull()?.let { morphSrcRect = it.rect; morphSrcRot = it.rotation }
             }
-            val rect = slotRects[k]
-            boardCanvas.drawBitmap(slotBmps[k], rect.left, rect.top, bmpPaint)
-            if (a.bitmap == null) drawHint(k, "(No image yet)")
-            if (perBoard > 1 && project.panelFrames) drawFrame(k, (p / (r.sketchEnd * 0.35f)).coerceIn(0f, 1f))
+            releaseSlots()
+            slots = Array(spec.items.size) { Slot() }
+            currentBoard = bi
         }
 
-        // Board → screen, with the transition from the previous board
-        val boardStart = scenes[first].startMs
-        val tr = ((tMs - boardStart) / 450f).coerceIn(0f, 1f)
-        if (hasPrev && tr < 1f) {
-            val e = tr * tr * (3 - 2 * tr)
-            when (project.boardTransition) {
+        val boardStart = scenes[spec.first].startMs
+        val trDur = min(650f, scenes[spec.first].durationMs * 0.4f).coerceAtLeast(1f)
+        val tr = ((tMs - boardStart) / trDur).coerceIn(0f, 1f)
+        val inTransition = hasPrev && tr < 1f
+
+        // ---- the board, seen through the camera ----
+        curCanvas.drawColor(paper)
+        if (inTransition && spec.transition == BoardTransition.MORPH) {
+            // old board fades away under the morphing visual
+            bmpPaint.alpha = (255 * (1 - ease(tr))).toInt()
+            curCanvas.drawBitmap(prev, 0f, 0f, bmpPaint)
+            bmpPaint.alpha = 255
+        }
+        val cam = camera(spec, idx, tMs)
+        curCanvas.save()
+        curCanvas.scale(1f / cam.w, 1f / cam.h)
+        curCanvas.translate(-cam.x * outW, -cam.y * outH)
+
+        var complete = true
+        // a visual that has morphed into a later one is no longer shown
+        val hidden = BooleanArray(spec.items.size)
+        spec.items.forEachIndexed { k, it -> if (it.scene <= idx && it.morphFrom >= 0) hidden[it.morphFrom] = true }
+
+        spec.items.forEachIndexed { k, item ->
+            if (item.scene > idx) return@forEachIndexed
+            val sc = scenes[item.scene]
+            val a = assets(item.scene)
+            if (a == null) { complete = false; return@forEachIndexed }
+            val slot = slots[k]
+            if (!prepare(slot, a)) {
+                drawPlaceholder(item)
+                return@forEachIndexed
+            }
+            val local = (tMs - sc.startMs).toFloat()
+            val current = item.scene == idx
+            // drawing progress: only DRAW really draws; the others show the finished picture
+            val p = when {
+                item.anim != VisualAnim.DRAW || !current -> 1f
+                else -> (local / sc.durationMs).coerceIn(0f, 1f)
+            }
+            if (p >= 1f) {
+                if (!slot.done) { slot.renderer!!.render(slot.canvas!!, 1f); slot.done = true }
+            } else {
+                slot.renderer!!.render(slot.canvas!!, p); slot.done = false
+            }
+            if (hidden[k]) return@forEachIndexed
+            drawEntering(item, slot.bmp!!, local, sc.durationMs.toFloat(), spec)
+        }
+        curCanvas.restore()
+
+        // ---- board → screen, with the transition from the previous board ----
+        if (inTransition) {
+            val e = ease(tr)
+            when (spec.transition) {
                 BoardTransition.SLIDE -> {
-                    canvas.drawBitmap(prevBoard, -e * outW, 0f, null)
-                    canvas.drawBitmap(board, (1 - e) * outW, 0f, null)
+                    canvas.drawBitmap(prev, -e * outW, 0f, null)
+                    canvas.drawBitmap(cur, (1 - e) * outW, 0f, null)
                 }
-                else -> {
-                    canvas.drawBitmap(prevBoard, 0f, 0f, null)
-                    bmpPaint.alpha = (255 * e).toInt()
-                    canvas.drawBitmap(board, 0f, 0f, bmpPaint)
+                BoardTransition.ZOOM -> {
+                    canvas.drawColor(paper)
+                    val sIn = 0.9f + 0.1f * e
+                    canvas.save(); canvas.scale(sIn, sIn, outW / 2f, outH / 2f)
+                    bmpPaint.alpha = (255 * e).toInt(); canvas.drawBitmap(cur, 0f, 0f, bmpPaint)
+                    canvas.restore()
+                    val sOut = 1f + 0.6f * e
+                    canvas.save(); canvas.scale(sOut, sOut, outW / 2f, outH / 2f)
+                    bmpPaint.alpha = (255 * (1 - e)).toInt(); canvas.drawBitmap(prev, 0f, 0f, bmpPaint)
+                    canvas.restore()
                     bmpPaint.alpha = 255
                 }
+                BoardTransition.FADE -> {
+                    canvas.drawBitmap(prev, 0f, 0f, null)
+                    bmpPaint.alpha = (255 * e).toInt(); canvas.drawBitmap(cur, 0f, 0f, bmpPaint); bmpPaint.alpha = 255
+                }
+                else -> canvas.drawBitmap(cur, 0f, 0f, null) // MORPH (blended above) / CUT
             }
         } else {
-            canvas.drawBitmap(board, 0f, 0f, null)
+            canvas.drawBitmap(cur, 0f, 0f, null)
         }
 
         if (project.showCaptions) {
@@ -198,17 +321,101 @@ class FrameComposer(private val project: Project, val outW: Int, val outH: Int) 
         return complete
     }
 
-    private fun drawHint(k: Int, text: String) {
-        val r = slotRects[k]
-        boardCanvas.drawText(text, r.centerX(), r.centerY(), hint)
+    /** Makes sure the slot has a renderer for this asset. @return false if the scene has no image. */
+    private fun prepare(slot: Slot, a: SceneAsset): Boolean {
+        val bmp = a.bitmap ?: return false
+        if (slot.asset !== a) {
+            if (slot.renderer == null || slot.renderer!!.outW != bmp.width || slot.renderer!!.outH != bmp.height) {
+                slot.renderer?.let { r -> rendererPool.getOrPut(key(r.outW, r.outH)) { ArrayDeque() }.add(r to slot.bmp!!) }
+                val (r, b) = obtain(bmp.width, bmp.height)
+                slot.renderer = r; slot.bmp = b; slot.canvas = Canvas(b)
+            }
+            slot.renderer!!.setScene(bmp, a.plan)
+            slot.asset = a
+            slot.done = false
+        }
+        return true
     }
 
-    /** Sketched frame around a board spot, drawn progressively. */
-    private fun drawFrame(k: Int, progress: Float) {
-        if (progress <= 0f) return
-        val pm = frameMeasures[k]
-        frameSeg.reset()
-        pm.getSegment(0f, pm.length * progress, frameSeg, true)
-        boardCanvas.drawPath(frameSeg, framePaint)
+    /** Draws one visual with its entrance animation. Coordinates are board pixels (camera applied). */
+    private fun drawEntering(item: BoardItem, bmp: Bitmap, local: Float, dur: Float, spec: BoardSpec) {
+        fun animT(maxMs: Float, frac: Float) = (local / min(maxMs, dur * frac).coerceAtLeast(1f)).coerceIn(0f, 1f)
+        when (item.anim) {
+            VisualAnim.POP -> {
+                val t = animT(650f, 0.35f)
+                val s = BoardPlanner.backOut(t).coerceAtLeast(0f)
+                if (s > 0.01f) drawBitmapIn(bmp, item.rect, item.rotation * (2 - t), s, 0f, 0f, (255 * min(1f, t * 3)).toInt())
+            }
+            VisualAnim.SLIDE -> {
+                val e = ease(animT(850f, 0.4f))
+                val r = item.rect
+                val off = 1 - e
+                val (dx, dy) = when (item.slideFrom) {
+                    0 -> -(r.right + 0.05f) * outW * off to 0f
+                    1 -> 0f to -(r.bottom + 0.05f) * outH * off
+                    2 -> (1.05f - r.x) * outW * off to 0f
+                    else -> 0f to (1.05f - r.y) * outH * off
+                }
+                drawBitmapIn(bmp, r, item.rotation + 8f * off, 1f, dx, dy, 255)
+            }
+            VisualAnim.FADE -> {
+                val e = ease(animT(900f, 0.4f))
+                drawBitmapIn(bmp, item.rect, item.rotation, 0.94f + 0.06f * e, 0f, 0f, (255 * e).toInt())
+            }
+            VisualAnim.MORPH -> {
+                val e = ease(animT(1100f, 0.45f))
+                val (src, srcRect, srcRot) = if (item.morphFrom >= 0) {
+                    val j = item.morphFrom
+                    Triple(slots[j].bmp.takeIf { slots[j].asset?.bitmap != null }, spec.items[j].rect, spec.items[j].rotation)
+                } else Triple(morphSrc, morphSrcRect, morphSrcRot)
+                val rect = NRect.lerp(srcRect, item.rect, e)
+                val rot = srcRot + (item.rotation - srcRot) * e
+                // squash-and-stretch so it reads as a shape change, not just a crossfade
+                val squash = 1f - 0.12f * kotlin.math.sin(e * Math.PI.toFloat())
+                if (src != null && e < 1f) drawBitmapIn(src, rect, rot, squash, 0f, 0f, (255 * (1 - e)).toInt())
+                drawBitmapIn(bmp, rect, rot, squash, 0f, 0f, if (src == null) (255 * e).toInt() else (255 * min(1f, e * 1.3f)).toInt())
+            }
+            else -> drawBitmapIn(bmp, item.rect, item.rotation, 1f, 0f, 0f, 255) // DRAW: the renderer animates
+        }
+    }
+
+    private fun drawBitmapIn(bmp: Bitmap, r: NRect, rotation: Float, scale: Float, dx: Float, dy: Float, alpha: Int) {
+        if (alpha <= 0) return
+        val rw = r.w * outW
+        val rh = r.h * outH
+        val s = min(rw / bmp.width, rh / bmp.height) * scale
+        m.reset()
+        m.postTranslate(-bmp.width / 2f, -bmp.height / 2f)
+        m.postScale(s, s)
+        if (rotation != 0f) m.postRotate(rotation)
+        m.postTranslate(r.cx * outW + dx, r.cy * outH + dy)
+        bmpPaint.alpha = alpha.coerceIn(0, 255)
+        curCanvas.drawBitmap(bmp, m, bmpPaint)
+        bmpPaint.alpha = 255
+    }
+
+    private fun drawPlaceholder(item: BoardItem) {
+        val r = RectF(item.rect.x * outW, item.rect.y * outH, item.rect.right * outW, item.rect.bottom * outH)
+        r.inset(r.width() * 0.08f, r.height() * 0.08f)
+        curCanvas.drawRoundRect(r, 18f, 18f, dash)
+        curCanvas.drawText("(No image yet)", r.centerX(), r.centerY(), hint)
+    }
+
+    /**
+     * Camera: glides to the visual being drawn (with some board around it), and pulls back
+     * to show the whole board near the end of the board's last line.
+     */
+    private fun camera(spec: BoardSpec, idx: Int, t: Long): NRect {
+        if (!free || !project.cameraMoves) return NRect.FULL
+        val k = itemOf[idx]
+        val sc = project.scenes[idx]
+        val from = if (k == 0) NRect.FULL else spec.focus[k - 1]
+        var cam = NRect.lerp(from, spec.focus[k], ease((t - sc.startMs) / 900f))
+        if (idx == spec.last) {
+            val back = min(1600f, sc.durationMs * 0.3f)
+            val bs = sc.endMs - back
+            if (t > bs) cam = NRect.lerp(cam, NRect.FULL, ease((t - bs) / back))
+        }
+        return cam
     }
 }

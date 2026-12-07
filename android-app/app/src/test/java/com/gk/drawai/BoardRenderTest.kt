@@ -11,6 +11,10 @@ import com.gk.drawai.draw.SceneAsset
 import com.gk.drawai.draw.StrokeExtractor
 import com.gk.drawai.model.Cue
 import com.gk.drawai.model.Project
+import com.gk.drawai.model.BoardMode
+import com.gk.drawai.model.VisualAnim
+import com.gk.drawai.data.ProjectStore
+import org.robolectric.RuntimeEnvironment
 import com.gk.drawai.model.Scene
 import com.gk.drawai.youtube.YtTools
 import org.junit.Assert.assertEquals
@@ -25,41 +29,50 @@ import java.io.FileOutputStream
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class BoardRenderTest {
-    private fun project(n: Int, perBoard: Int): Project {
+    private fun project(n: Int, perBoard: Int = 4): Project {
         val scenes = (0 until n).map { Scene(text = "Line number ${it + 1} of the story is spoken here", startMs = it * 4000L, endMs = (it + 1) * 4000L) }
-        return Project(scenes = scenes, scenesPerBoard = perBoard, cues = scenes.map { Cue(it.startMs, it.endMs, it.text) }, audioDurationMs = n * 4000L)
+        return Project(
+            scenes = scenes, maxPerBoard = perBoard, layoutSeed = 11, boardMode = BoardMode.FREE,
+            cues = scenes.map { Cue(it.startMs, it.endMs, it.text) }, audioDurationMs = n * 4000L
+        )
     }
 
+    /** Renders a free doodle board video with real cut-outs and saves frames as a contact sheet. */
     @Test
     fun rendersBoards() {
-        val input = File(System.getProperty("testImage") ?: return)
+        val dir = File(System.getProperty("testDir") ?: return)
         val outDir = File(System.getProperty("testOut")!!).apply { mkdirs() }
-        val p = project(8, 4)
+        val imgs = dir.listFiles { f -> f.name.endsWith(".jpg") }!!.sortedBy { it.name }
+        val store = ProjectStore(RuntimeEnvironment.getApplication())
+        var p = project(10, 5)
+        p = p.copy(scenes = p.scenes.mapIndexed { i, s ->
+            val name = "img_$i.jpg"
+            imgs[i % imgs.size].copyTo(store.file(p, name), overwrite = true)
+            s.copy(imageFile = name, anim = if (i == 6) VisualAnim.MORPH else VisualAnim.AUTO)
+        })
         val comp = FrameComposer(p, 960, 540)
-        println("slot ${comp.slotW}x${comp.slotH} imageAspect=${p.imageAspect}")
-        val base = BitmapUtil.loadCropped(input, comp.slotW, comp.slotH)!!
-        // A different hue per scene so we can tell them apart
-        val assets = (0 until 8).map { i ->
-            val b = Bitmap.createBitmap(comp.slotW, comp.slotH, Bitmap.Config.ARGB_8888)
-            val cm = ColorMatrix().apply { setRotate(0, i * 45f) }
-            Canvas(b).drawBitmap(base, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(cm) })
-            SceneAsset(b, StrokeExtractor.extract(b))
-        }
+        comp.boards.forEach { b -> println("board ${b.index}: ${b.transition} " + b.items.joinToString { "s${it.scene}:${it.anim}" }) }
+        val cache = HashMap<Int, com.gk.drawai.draw.SceneAsset>()
         val frame = Bitmap.createBitmap(960, 540, Bitmap.Config.ARGB_8888)
         val c = Canvas(frame)
-        val times = listOf(1500L, 3900L, 6000L, 10000L, 15900L, 16200L, 18000L, 31900L)
+        val shots = ArrayList<Bitmap>()
+        val every = 1300L
         var t = 0L
-        var shot = 0
-        // Sequential playback at 30 fps like the real player/exporter
-        while (t <= 32000L) {
-            comp.render(c, t) { assets[it] }
-            if (shot < times.size && t >= times[shot]) {
-                FileOutputStream(File(outDir, "board_$shot.png")).use { frame.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                shot++
-            }
+        var next = 500L
+        while (t <= p.totalDurationMs) {
+            comp.render(c, t) { i -> cache.getOrPut(i) { comp.loadAsset(store, i) } }
+            if (t >= next) { shots.add(Bitmap.createScaledBitmap(frame, 320, 180, true)); next += every }
             t += 33
         }
-        assertEquals(times.size, shot)
+        val cols = 5
+        val rows = (shots.size + cols - 1) / cols
+        val sheet = Bitmap.createBitmap(cols * 324, rows * 184, Bitmap.Config.ARGB_8888)
+        val sc = Canvas(sheet)
+        sc.drawColor(android.graphics.Color.DKGRAY)
+        shots.forEachIndexed { i, b -> sc.drawBitmap(b, (i % cols) * 324f + 2, (i / cols) * 184f + 2, null) }
+        FileOutputStream(File(outDir, "board_sheet.png")).use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        FileOutputStream(File(outDir, "board_last.png")).use { frame.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue(shots.size > 20)
     }
 
     @Test

@@ -10,7 +10,6 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import com.gk.drawai.data.ProjectStore
 import com.gk.drawai.draw.FrameComposer
-import com.gk.drawai.draw.loadAsset
 import com.gk.drawai.model.Project
 import java.io.File
 import java.io.IOException
@@ -86,8 +85,9 @@ class VideoExporter(
                             val t = frameNo * 1000L / fps
                             composer.render(canvas, t) { i ->
                                 cache.getOrPut(i) {
-                                    cache.keys.filter { it < i - project.perBoard }.forEach { cache.remove(it) }
-                                    loadAsset(store, project, i, composer.slotW, composer.slotH)
+                                    val first = composer.boardFirstScene(i)
+                                    cache.keys.filter { it < first }.forEach { cache.remove(it) }
+                                    composer.loadAsset(store, i)
                                 }
                             }
                             frame.getPixels(argb, 0, w, 0, 0, w, h)
