@@ -4,6 +4,24 @@ Give a script + voiceover → the app makes **AI colour images** for every line 
 each image is **drawn without a hand**, in sync with the voiceover: first the outline
 is sketched, then colour is painted in. Export as MP4.
 
+## Tabs
+
+📝 Script · 🎙 Voice · 🎨 Style (board + look) · 🖼 Scenes · 🎬 Video · ▶ YouTube Kit
+
+## Boards
+
+A board holds 1–4 scenes. Each scene is drawn in its own spot exactly when its line is
+spoken, earlier scenes stay on the board, then the next board slides (or fades) in.
+Images are generated in the shape of the board spots. Default: 4 scenes per board (2x2),
+which matches the 2x2 grid image generation.
+
+## YouTube Kit
+
+- AI title ideas, description, tags and hashtags (English / Hindi / Hinglish); simple offline kit without a key.
+- Chapters (timestamps) made automatically from the synced scenes.
+- Thumbnail maker (1280x720): pick a scene image, big outlined text, colour; save or share.
+- Subtitles `.srt` for YouTube Studio.
+
 ## How to use
 
 1. Tap **New video**.

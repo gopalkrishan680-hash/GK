@@ -86,7 +86,7 @@ object Prompts {
 
     /** Prompt for ONE image containing a 2x2 grid of up to 4 scenes (storyboard). */
     fun gridPrompt(project: Project, scenes: List<Scene>): String {
-        val orientation = when (project.aspect) {
+        val orientation = when (project.imageAspect) {
             Aspect.LANDSCAPE -> "16:9 landscape"
             Aspect.PORTRAIT -> "9:16 portrait"
             Aspect.SQUARE -> "square 1:1"
@@ -280,6 +280,38 @@ class TextAi(private val s: AppSettings) {
             onProgress((ci + 1f) / chunks.size)
         }
         return out
+    }
+
+    /** Title ideas, description, tags and hashtags for YouTube. */
+    suspend fun youtubeKit(project: Project, chapters: String): com.gk.drawai.model.YtKit {
+        val system = """
+            You are a YouTube growth expert. Write upload metadata for the video script given by the user.
+            Write everything in ${project.yt.language}.
+            Reply ONLY with a JSON object:
+            {"titles": [5 catchy, honest titles under 70 characters],
+             "description": "2-3 short engaging paragraphs, then a call to subscribe",
+             "tags": [15 search tags],
+             "hashtags": [5 hashtags starting with #]}
+        """.trimIndent()
+        val user = "Video name: ${project.name}\n\nScript:\n${project.script.take(6000)}"
+        val o = withRetry {
+            val text = chat(system, user)
+            val a = text.indexOf('{'); val b = text.lastIndexOf('}')
+            if (a < 0 || b <= a) throw IOException("AI did not return valid JSON, try again")
+            JSONObject(text.substring(a, b + 1))
+        }
+        fun list(k: String) = o.optJSONArray(k)?.let { arr -> (0 until arr.length()).map { arr.optString(it).trim() } }?.filter { it.isNotEmpty() } ?: emptyList()
+        val titles = list("titles")
+        val desc = o.optString("description").trim()
+        val hashtags = list("hashtags").joinToString(" ") { if (it.startsWith("#")) it else "#" + it.replace(" ", "") }
+        return project.yt.copy(
+            titles = titles,
+            title = titles.firstOrNull() ?: project.yt.title,
+            description = if (chapters.isBlank()) desc else "$desc\n\nChapters:\n$chapters",
+            tags = list("tags").joinToString(", "),
+            hashtags = hashtags,
+            thumbText = project.yt.thumbText.ifBlank { titles.firstOrNull()?.take(40) ?: "" },
+        )
     }
 
     /** Gemini listens to the voiceover and returns the start time (ms) of every sentence. */

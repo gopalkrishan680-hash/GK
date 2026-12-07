@@ -81,12 +81,16 @@ object StrokeExtractor {
         while (bin > 0 && acc + hist[bin] < target) { acc += hist[bin]; bin-- }
         val thr = max(bin.toFloat() / (bins - 1) * maxMag, 60f)
 
+        // Dark "ink" outlines only count when they are thin lines, not a dark picture (night scene)
+        var dark = 0
+        for (v in g) if (v < 70f) dark++
+        val useInk = dark < w * h * 0.12f
         val img = ByteArray(w * h)
         for (y in 2 until h - 2) for (x in 2 until w - 2) {
             val i = y * w + x
             // Edge ho, ya gehri "ink" line ho (cartoon outlines) — dono ko mila kar
             // thinning se ek hi saaf centre-line banti hai, double line nahi.
-            if (mag[i] >= thr || g[i] < 70f) img[i] = 1
+            if (mag[i] >= thr || (useInk && g[i] < 70f)) img[i] = 1
         }
         thin(img, w, h)
         val chains = trace(img, w, h)

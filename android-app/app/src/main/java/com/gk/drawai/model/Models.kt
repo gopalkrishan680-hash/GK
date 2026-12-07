@@ -135,7 +135,28 @@ data class Project(
     val hd1080: Boolean = false,
     val fps: Int = 30,
     val seed: Long = (Math.random() * 1_000_000).toLong(),
+    /** How many scenes share one board (1-4). Each is drawn in its own spot when its line is spoken. */
+    val scenesPerBoard: Int = 4,
+    val boardTransition: BoardTransition = BoardTransition.SLIDE,
+    /** Draw a sketched frame around each scene on a board. */
+    val panelFrames: Boolean = true,
+    val yt: YtKit = YtKit(),
 ) {
+    val perBoard: Int get() = scenesPerBoard.coerceIn(1, 4)
+
+    /** Shape of one scene's spot on the board → the shape images should be generated in. */
+    val imageAspect: Aspect
+        get() {
+            val (w, h) = aspect.videoSize(false)
+            val r = BoardLayout.slots(perBoard, w, h)[0]
+            val ratio = (r.w * w) / (r.h * h)
+            return when {
+                ratio > 1.3f -> Aspect.LANDSCAPE
+                ratio < 0.77f -> Aspect.PORTRAIT
+                else -> Aspect.SQUARE
+            }
+        }
+
     val style: ArtStyle get() = ART_STYLES[styleIndex.coerceIn(0, ART_STYLES.lastIndex)]
 
     /** Video ki total lambai. */
@@ -157,6 +178,8 @@ data class Project(
         .put("characterNotes", characterNotes).put("secondsPerImage", secondsPerImage)
         .put("reveal", reveal.name).put("sketchPortion", sketchPortion.toDouble())
         .put("showCaptions", showCaptions).put("hd1080", hd1080).put("fps", fps).put("seed", seed)
+        .put("scenesPerBoard", scenesPerBoard).put("boardTransition", boardTransition.name)
+        .put("panelFrames", panelFrames).put("yt", yt.toJson())
 
     companion object {
         fun fromJson(o: JSONObject): Project {
@@ -186,6 +209,11 @@ data class Project(
                 hd1080 = o.optBoolean("hd1080"),
                 fps = o.optInt("fps", 30),
                 seed = o.optLong("seed", 42),
+                // Old projects (before boards) keep one scene per screen
+                scenesPerBoard = o.optInt("scenesPerBoard", 1),
+                boardTransition = runCatching { BoardTransition.valueOf(o.optString("boardTransition")) }.getOrDefault(BoardTransition.SLIDE),
+                panelFrames = o.optBoolean("panelFrames", true),
+                yt = o.optJSONObject("yt")?.let { YtKit.fromJson(it) } ?: YtKit(),
             )
         }
     }
@@ -195,4 +223,62 @@ fun formatMs(ms: Long): String {
     val totalSec = ms / 1000
     val tenth = (ms % 1000) / 100
     return "%d:%02d.%d".format(totalSec / 60, totalSec % 60, tenth)
+}
+
+enum class BoardTransition(val label: String) { SLIDE("Slide"), FADE("Fade"), CUT("Cut") }
+
+/** A spot on the board, normalised 0..1. */
+data class Slot(val x: Float, val y: Float, val w: Float, val h: Float)
+
+object BoardLayout {
+    /** Equal-size spots for n scenes on a board of size w x h (pixels only used for orientation and margins). */
+    fun slots(n: Int, w: Int, h: Int): List<Slot> {
+        if (n <= 1) return listOf(Slot(0f, 0f, 1f, 1f))
+        val m = 0.028f * minOf(w, h)          // margin in px
+        val mx = m / w
+        val my = m / h
+        val landscape = w >= h
+        val (cols, rows) = when (n) {
+            2 -> if (landscape) 2 to 1 else 1 to 2
+            3 -> if (landscape) 3 to 1 else 1 to 3
+            else -> 2 to 2
+        }
+        val cw = (1f - mx * (cols + 1)) / cols
+        val ch = (1f - my * (rows + 1)) / rows
+        val out = ArrayList<Slot>()
+        for (r in 0 until rows) for (c in 0 until cols) {
+            if (out.size < n) out.add(Slot(mx + c * (cw + mx), my + r * (ch + my), cw, ch))
+        }
+        return out
+    }
+}
+
+/** YouTube kit: everything needed to upload the video. */
+data class YtKit(
+    val titles: List<String> = emptyList(),
+    val title: String = "",
+    val description: String = "",
+    val tags: String = "",
+    val hashtags: String = "",
+    val language: String = "English",
+    val thumbText: String = "",
+    val thumbSceneId: String? = null,
+    val thumbColor: Int = 0xFFFFD600.toInt(),
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("titles", JSONArray().apply { titles.forEach { put(it) } })
+        .put("title", title).put("description", description).put("tags", tags).put("hashtags", hashtags)
+        .put("language", language).put("thumbText", thumbText)
+        .put("thumbSceneId", thumbSceneId ?: JSONObject.NULL).put("thumbColor", thumbColor)
+
+    companion object {
+        fun fromJson(o: JSONObject) = YtKit(
+            titles = o.optJSONArray("titles")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
+            title = o.optString("title"), description = o.optString("description"),
+            tags = o.optString("tags"), hashtags = o.optString("hashtags"),
+            language = o.optString("language", "English"), thumbText = o.optString("thumbText"),
+            thumbSceneId = if (o.isNull("thumbSceneId")) null else o.optString("thumbSceneId"),
+            thumbColor = o.optInt("thumbColor", 0xFFFFD600.toInt()),
+        )
+    }
 }

@@ -34,6 +34,7 @@ import com.gk.drawai.model.formatMs
 import com.gk.drawai.timing.AudioAnalyzer
 import com.gk.drawai.timing.Envelope
 import com.gk.drawai.timing.Timing
+import com.gk.drawai.youtube.YtTools
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -69,6 +70,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val settings = AppSettings(app)
 
     var screen by mutableStateOf<Screen>(Screen.Home)
+    /** Selected tab in the editor. */
+    var tab by mutableIntStateOf(0)
     var projects by mutableStateOf(listOf<Project>())
         private set
     var project by mutableStateOf<Project?>(null)
@@ -105,6 +108,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val p = Project(name = "Video ${projects.size + 1}")
         store.save(p)
         project = p
+        tab = 0
         screen = Screen.Editor
         refresh()
     }
@@ -112,6 +116,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun open(p: Project) {
         project = store.load(p.id) ?: p
         sceneStatus.clear()
+        tab = 0
         screen = Screen.Editor
     }
 
@@ -429,7 +434,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun generateSceneImage(p: Project, scene: Scene): Boolean {
         sceneStatus[scene.id] = "Generating…"
         return try {
-            val bmp = ImageGenerator(settings).generate(Prompts.imagePrompt(p, scene), p.aspect, p.seed + scene.startMs / 100)
+            val bmp = ImageGenerator(settings).generate(Prompts.imagePrompt(p, scene), p.imageAspect, p.seed + scene.startMs / 100)
             saveSceneImage(scene.id, bmp)
             sceneStatus.remove(scene.id)
             true
@@ -445,7 +450,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val key = gridKey(g)
         sceneStatus[key] = "Generating 2x2 grid…"
         return try {
-            val bmp = ImageGenerator(settings).generate(Prompts.gridPrompt(p, gridScenes(p, g)), p.aspect, p.seed + g, large = true)
+            val bmp = ImageGenerator(settings).generate(Prompts.gridPrompt(p, gridScenes(p, g)), p.imageAspect, p.seed + g, large = true)
             saveGridImage(g, bmp)
             sceneStatus.remove(key)
             true
@@ -546,6 +551,76 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         p.copy(scenes = p.scenes.toMutableList().apply {
             set(idx - 1, prev.copy(endMs = ns)); set(idx, cur.copy(startMs = ns))
         })
+    }
+
+    // ---------------- YouTube kit ----------------
+
+    fun updateYt(t: (com.gk.drawai.model.YtKit) -> com.gk.drawai.model.YtKit) = update { it.copy(yt = t(it.yt)) }
+
+    fun chapters(): String = project?.let { YtTools.chapters(it) } ?: ""
+
+    fun generateYtKit() {
+        val p = project ?: return
+        if (p.script.isBlank()) { message = "Write the script first"; return }
+        runTask("AI is writing titles, description and tags…") {
+            val kit = try {
+                TextAi(settings).youtubeKit(p, YtTools.chapters(p))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { message = "AI not available (${e.message?.take(80)}) — made a simple kit offline instead" }
+                YtTools.localKit(p)
+            }
+            withContext(Dispatchers.Main) {
+                update(true) { it.copy(yt = kit) }
+                if (message == null) message = "YouTube kit ready ✓"
+            }
+        }
+    }
+
+    /** Renders the thumbnail (call off the main thread). */
+    fun renderThumbnail(p: Project): Bitmap {
+        val sceneId = p.yt.thumbSceneId ?: p.scenes.firstOrNull { it.imageFile != null }?.id
+        val file = p.scenes.firstOrNull { it.id == sceneId }?.imageFile?.let { store.file(p, it) }
+        val bg = file?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
+        return YtTools.thumbnail(bg, p.yt.thumbText.ifBlank { p.yt.title }, p.yt.thumbColor)
+    }
+
+    var lastShareFile by mutableStateOf<File?>(null)
+
+    fun saveThumbnail() {
+        val p = project ?: return
+        runTask("Saving thumbnail…") {
+            val bmp = renderThumbnail(p)
+            val f = File(app.cacheDir, "exports/thumbnail_${System.currentTimeMillis() / 1000}.jpg").apply { parentFile?.mkdirs() }
+            FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+            val saved = runCatching {
+                if (Build.VERSION.SDK_INT >= 29) {
+                    val cv = ContentValues().apply {
+                        put(MediaStore.Images.Media.DISPLAY_NAME, f.name)
+                        put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                        put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/AIDrawStudio")
+                    }
+                    val uri = app.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv)!!
+                    app.contentResolver.openOutputStream(uri)!!.use { o -> f.inputStream().use { it.copyTo(o) } }
+                    "Pictures/AIDrawStudio/${f.name}"
+                } else null
+            }.getOrNull()
+            withContext(Dispatchers.Main) {
+                lastShareFile = f
+                message = if (saved != null) "Thumbnail saved: $saved" else "Thumbnail ready — use Share"
+            }
+        }
+    }
+
+    /** Writes the .srt subtitle file and returns it (for sharing / YouTube upload). */
+    fun srtFile(): File? {
+        val p = project ?: return null
+        if (p.scenes.isEmpty()) { message = "Create scenes first"; return null }
+        val f = File(app.cacheDir, "exports/${p.name.replace(Regex("[^A-Za-z0-9_-]+"), "_").ifBlank { "subtitles" }}.srt")
+        f.parentFile?.mkdirs()
+        f.writeText(YtTools.srt(p))
+        return f
     }
 
     // ---------------- Export ----------------

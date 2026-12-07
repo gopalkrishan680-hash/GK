@@ -1,0 +1,231 @@
+package com.gk.drawai.ui
+
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.gk.drawai.model.Aspect
+import com.gk.drawai.youtube.YtTools
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+private val THUMB_COLORS = listOf(0xFFFFD600, 0xFFFFFFFF, 0xFFFF3D00, 0xFF00E5FF, 0xFF76FF03, 0xFFFF4081).map { it.toInt() }
+
+/** "YouTube Kit" tab: titles, description, tags, chapters, thumbnail and subtitles. */
+fun LazyListScope.youTubeTab(vm: MainViewModel, ctx: Context) {
+    item { KitSection(vm) }
+    item { ChaptersSection(vm) }
+    item { ThumbnailSection(vm, ctx) }
+    item { SubtitlesSection(vm, ctx) }
+}
+
+@Composable
+private fun YtCard(title: String, content: @Composable () -> Unit) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.padding(14.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun CopyField(vm: MainViewModel, label: String, value: String, minLines: Int = 1, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value, onChange, label = { Text(label) }, minLines = minLines, maxLines = if (minLines > 1) 14 else 2,
+        modifier = Modifier.fillMaxWidth()
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Text("${value.length} chars", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline,
+            modifier = Modifier.weight(1f).padding(top = 12.dp))
+        TextButton(onClick = { vm.copyToClipboard(label, value) }, enabled = value.isNotBlank()) { Text("Copy") }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun KitSection(vm: MainViewModel) {
+    val p = vm.project ?: return
+    val yt = p.yt
+    YtCard("Title, description & tags") {
+        Text("Language", style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("English", "Hindi", "Hinglish").forEach { l ->
+                FilterChip(yt.language == l, { vm.updateYt { it.copy(language = l) } }, label = { Text(l) })
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Button(onClick = { vm.generateYtKit() }, modifier = Modifier.fillMaxWidth()) { Text("✨ Generate YouTube kit with AI") }
+        Text(
+            "Uses your Gemini / OpenAI / Pollinations key. Without a key a simple kit is made offline.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+        )
+        if (yt.titles.size > 1) {
+            Spacer(Modifier.height(8.dp))
+            Text("Title ideas — tap to use", style = MaterialTheme.typography.labelLarge)
+            yt.titles.forEach { t ->
+                Text(
+                    (if (t == yt.title) "✅ " else "• ") + t,
+                    modifier = Modifier.fillMaxWidth().clickable { vm.updateYt { it.copy(title = t) } }.padding(vertical = 6.dp)
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        CopyField(vm, "Title", yt.title) { v -> vm.updateYt { it.copy(title = v) } }
+        if (yt.title.length > 100) Text("YouTube titles can be at most 100 characters", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        CopyField(vm, "Description", yt.description, minLines = 5) { v -> vm.updateYt { it.copy(description = v) } }
+        CopyField(vm, "Tags (comma separated)", yt.tags, minLines = 2) { v -> vm.updateYt { it.copy(tags = v) } }
+        if (yt.tags.length > 500) Text("YouTube allows about 500 characters of tags", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        CopyField(vm, "Hashtags", yt.hashtags) { v -> vm.updateYt { it.copy(hashtags = v) } }
+        OutlinedButton(
+            onClick = {
+                vm.copyToClipboard(
+                    "YouTube kit",
+                    "${yt.title}\n\n${yt.description}\n\n${yt.hashtags}\n\nTags: ${yt.tags}"
+                )
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("📋 Copy everything") }
+    }
+}
+
+@Composable
+private fun ChaptersSection(vm: MainViewModel) {
+    val p = vm.project ?: return
+    val ch = YtTools.chapters(p)
+    YtCard("Chapters (timestamps)") {
+        Text(
+            "Made automatically from your synced scenes. Paste them in the description — YouTube shows them as chapters.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+        )
+        Spacer(Modifier.height(6.dp))
+        if (ch.isEmpty()) {
+            Text("Needs at least 3 chapters of 10+ seconds — create scenes on a longer voiceover first.")
+        } else {
+            Text(ch, style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { vm.copyToClipboard("Chapters", ch) }) { Text("Copy") }
+                TextButton(onClick = {
+                    vm.updateYt { it.copy(description = it.description.trimEnd() + "\n\nChapters:\n" + ch) }
+                }) { Text("Add to description") }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ThumbnailSection(vm: MainViewModel, ctx: Context) {
+    val p = vm.project ?: return
+    val yt = p.yt
+    val withImages = p.scenes.filter { it.imageFile != null }
+    // Re-render the preview a moment after the user stops typing
+    val thumb by produceState<Bitmap?>(null, yt.thumbText, yt.title, yt.thumbColor, yt.thumbSceneId, vm.imageVersion) {
+        delay(250)
+        value = withContext(Dispatchers.Default) { runCatching { vm.renderThumbnail(p) }.getOrNull() }
+    }
+    YtCard("Thumbnail (1280x720)") {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(Color.DarkGray)) {
+            thumb?.let { Image(it.asImageBitmap(), "Thumbnail", Modifier.fillMaxSize()) }
+        }
+        Spacer(Modifier.height(8.dp))
+        if (withImages.isEmpty()) {
+            Text("Make some scene images first to use as the background.", style = MaterialTheme.typography.bodySmall)
+        } else {
+            Text("Background", style = MaterialTheme.typography.labelLarge)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(withImages, key = { it.id }) { s ->
+                    val selected = s.id == (yt.thumbSceneId ?: withImages.first().id)
+                    Box(
+                        Modifier.width(if (p.imageAspect == Aspect.PORTRAIT) 50.dp else 96.dp)
+                            .aspectRatio(p.imageAspect.widthOverHeight)
+                            .clip(RoundedCornerShape(6.dp))
+                            .border(BorderStroke(if (selected) 3.dp else 0.dp, MaterialTheme.colorScheme.primary), RoundedCornerShape(6.dp))
+                            .clickable { vm.updateYt { it.copy(thumbSceneId = s.id) } }
+                    ) { Thumb(vm.store.file(p, s.imageFile!!), vm.imageVersion, Modifier.fillMaxSize()) }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            yt.thumbText, { v -> vm.updateYt { it.copy(thumbText = v) } },
+            label = { Text("Big text (short = better, 2-5 words)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Text colour", style = MaterialTheme.typography.labelLarge)
+            THUMB_COLORS.forEach { c ->
+                Box(
+                    Modifier.size(30.dp).clip(CircleShape).background(Color(c))
+                        .border(BorderStroke(if (yt.thumbColor == c) 3.dp else 1.dp, MaterialTheme.colorScheme.onSurface), CircleShape)
+                        .clickable { vm.updateYt { it.copy(thumbColor = c) } }
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = { vm.saveThumbnail() }) { Text("💾 Save to gallery") }
+            vm.lastShareFile?.takeIf { it.name.startsWith("thumbnail") && it.exists() }?.let { f ->
+                OutlinedButton(onClick = { shareFile(ctx, f, "image/jpeg", "Share thumbnail") }) { Text("Share") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubtitlesSection(vm: MainViewModel, ctx: Context) {
+    YtCard("Subtitles (.srt)") {
+        Text(
+            "Upload this file in YouTube Studio → Subtitles so viewers get captions and search can read your video.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = { vm.srtFile()?.let { shareFile(ctx, it, "application/x-subrip", "Share subtitles") } }) { Text("Share .srt") }
+            OutlinedButton(onClick = { vm.srtFile()?.let { vm.copyToClipboard("Subtitles", it.readText()) } }) { Text("Copy") }
+        }
+    }
+}

@@ -49,6 +49,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -140,13 +142,21 @@ fun EditorScreen(vm: MainViewModel) {
         snackbarHost = { SnackbarHost(snack) },
         bottomBar = { BusyBar(vm) }
     ) { pad ->
+      Column(Modifier.fillMaxSize().padding(pad)) {
+        ScrollableTabRow(selectedTabIndex = vm.tab, edgePadding = 8.dp) {
+            EDITOR_TABS.forEachIndexed { i, t ->
+                Tab(selected = vm.tab == i, onClick = { vm.flushSave(); vm.tab = i }, text = { Text(t) })
+            }
+        }
         LazyColumn(
-            Modifier.fillMaxSize().padding(pad),
+            Modifier.fillMaxSize(),
             contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+          when (vm.tab) {
+            0 -> {
             item {
-                Section("1. Script") {
+                Section("Script") {
                     OutlinedTextField(p.name, { v -> vm.update { it.copy(name = v) } }, label = { Text("Video name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
@@ -157,8 +167,11 @@ fun EditorScreen(vm: MainViewModel) {
                     TextButton(onClick = { pickScript.launch("text/*") }) { Text("📄 Load script from .txt file") }
                 }
             }
+            nextButton(vm, "Next: Voice")
+            }
+            1 -> {
             item {
-                Section("2. Voiceover") {
+                Section("Voiceover & auto-sync") {
                     Text(
                         if (p.audioFile != null) "🎙️ ${p.audioName} · ${formatMs(p.audioDurationMs)}" else "No voiceover yet",
                         fontWeight = FontWeight.Medium
@@ -186,8 +199,12 @@ fun EditorScreen(vm: MainViewModel) {
                     )
                 }
             }
+            nextButton(vm, "Next: Style")
+            }
+            2 -> {
+            item { BoardSection(vm) }
             item {
-                Section("3. Style") {
+                Section("Look") {
                     Label("Video size")
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Aspect.entries.forEach { a ->
@@ -230,8 +247,11 @@ fun EditorScreen(vm: MainViewModel) {
                     }
                 }
             }
+            nextButton(vm, "Next: Scenes")
+            }
+            3 -> {
             item {
-                Section("4. Scenes & AI images") {
+                Section("Scenes & AI images") {
                     SwitchRow("2x2 grid mode — 4 scenes in one image (faster, same-looking characters)", p.gridMode) { v ->
                         vm.update(true) { it.copy(gridMode = v) }
                     }
@@ -281,8 +301,11 @@ fun EditorScreen(vm: MainViewModel) {
                     SceneCard(vm, p.scenes.indexOf(s), s, p.aspect, ctx, compact = false, openGallery)
                 }
             }
+            nextButton(vm, "Next: Video")
+            }
+            4 -> {
             item {
-                Section("5. Video") {
+                Section("Video") {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { vm.flushSave(); vm.screen = Screen.Player }, modifier = Modifier.weight(1f)) { Text("▶ Preview") }
                         Button(onClick = { vm.export() }, modifier = Modifier.weight(1f)) { Text("⬇ Export MP4") }
@@ -300,10 +323,21 @@ fun EditorScreen(vm: MainViewModel) {
                             ctx.startActivity(Intent.createChooser(i, "Share video"))
                         }) { Icon(Icons.Default.Share, null); Spacer(Modifier.width(6.dp)); Text("Share (YouTube / WhatsApp…)") }
                     }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "${p.scenes.size} scenes on ${(p.scenes.size + p.perBoard - 1) / p.perBoard} boards · ${formatMs(p.totalDurationMs)} · " +
+                            "${p.aspect.videoSize(p.hd1080).let { "${it.first}x${it.second}" }} · ${p.fps} fps",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+                    )
                 }
-                Spacer(Modifier.height(60.dp))
             }
+            nextButton(vm, "Next: YouTube Kit")
+            }
+            else -> youTubeTab(vm, ctx)
+          }
+            item { Spacer(Modifier.height(60.dp)) }
         }
+      }
     }
 
     if (confirmRebuild) {
@@ -314,6 +348,90 @@ fun EditorScreen(vm: MainViewModel) {
             confirmButton = { TextButton(onClick = { confirmRebuild = false; vm.buildScenes() }) { Text("Yes") } },
             dismissButton = { TextButton(onClick = { confirmRebuild = false }) { Text("No") } }
         )
+    }
+}
+
+val EDITOR_TABS = listOf("📝 Script", "🎙 Voice", "🎨 Style", "🖼 Scenes", "🎬 Video", "▶ YouTube Kit")
+
+private fun androidx.compose.foundation.lazy.LazyListScope.nextButton(vm: MainViewModel, label: String) {
+    item {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = { vm.flushSave(); vm.tab++ }) { Text("$label →") }
+        }
+    }
+}
+
+fun shareFile(ctx: Context, file: java.io.File, mime: String, title: String) {
+    val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)
+    val i = Intent(Intent.ACTION_SEND).apply {
+        type = mime
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    ctx.startActivity(Intent.createChooser(i, title))
+}
+
+/** Board settings + a little picture of the board layout. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BoardSection(vm: MainViewModel) {
+    val p = vm.project ?: return
+    Section("Board") {
+        Text(
+            "A board holds several scenes. Each scene is drawn in its own spot exactly when its line is spoken, " +
+                "earlier scenes stay on the board, then the next board comes in.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+        )
+        Label("Scenes per board")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            (1..4).forEach { n ->
+                FilterChip(p.perBoard == n, { vm.update(true) { it.copy(scenesPerBoard = n) } }, label = { Text(if (n == 1) "1 (full screen)" else "$n") })
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            BoardPreview(p, Modifier.fillMaxWidth(if (p.aspect == Aspect.PORTRAIT) 0.4f else 0.8f))
+        }
+        Text(
+            "Images are made in ${p.imageAspect.ratio} shape to fit the board spots.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+        Label("Next board comes in with")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            com.gk.drawai.model.BoardTransition.entries.forEach { t ->
+                FilterChip(p.boardTransition == t, { vm.update(true) { it.copy(boardTransition = t) } }, label = { Text(t.label) })
+            }
+        }
+        if (p.perBoard > 1) SwitchRow("Draw a frame around each scene", p.panelFrames) { v -> vm.update(true) { it.copy(panelFrames = v) } }
+    }
+}
+
+@Composable
+private fun BoardPreview(p: com.gk.drawai.model.Project, modifier: Modifier) {
+    val (w, h) = p.aspect.videoSize(false)
+    val slots = com.gk.drawai.model.BoardLayout.slots(p.perBoard, w, h)
+    val paper = androidx.compose.ui.graphics.Color(0xFFFDFBF5)
+    val box = MaterialTheme.colorScheme.primary
+    Box(modifier.aspectRatio(p.aspect.widthOverHeight).clip(RoundedCornerShape(8.dp)).background(paper)) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            slots.forEach { sl ->
+                drawRoundRect(
+                    box.copy(alpha = 0.18f),
+                    topLeft = androidx.compose.ui.geometry.Offset(sl.x * size.width, sl.y * size.height),
+                    size = androidx.compose.ui.geometry.Size(sl.w * size.width, sl.h * size.height),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f, 8f)
+                )
+            }
+        }
+        slots.forEachIndexed { i, sl ->
+            Box(
+                Modifier.fillMaxSize(),
+                contentAlignment = androidx.compose.ui.BiasAlignment(sl.x * 2 + sl.w - 1, sl.y * 2 + sl.h - 1)
+            ) {
+                Text("${i + 1}", fontWeight = FontWeight.Bold, color = box)
+            }
+        }
     }
 }
 

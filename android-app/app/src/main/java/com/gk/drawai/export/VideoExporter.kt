@@ -66,8 +66,8 @@ class VideoExporter(
         val canvas = Canvas(frame)
         val argb = IntArray(w * h)
         val info = MediaCodec.BufferInfo()
-        var cachedIndex = -1
-        var cached: com.gk.drawai.draw.SceneAsset? = null
+        // Images of the current board (each loaded once, at board-spot size)
+        val cache = HashMap<Int, com.gk.drawai.draw.SceneAsset>()
 
         var frameNo = 0
         var inputDone = false
@@ -85,11 +85,10 @@ class VideoExporter(
                         } else {
                             val t = frameNo * 1000L / fps
                             composer.render(canvas, t) { i ->
-                                if (i != cachedIndex) {
-                                    cached = loadAsset(store, project, i, w, h)
-                                    cachedIndex = i
+                                cache.getOrPut(i) {
+                                    cache.keys.filter { it < i - project.perBoard }.forEach { cache.remove(it) }
+                                    loadAsset(store, project, i, composer.slotW, composer.slotH)
                                 }
-                                cached
                             }
                             frame.getPixels(argb, 0, w, 0, 0, w, h)
                             val cap = encoder.getInputBuffer(idx)?.capacity() ?: (w * h * 3 / 2)
