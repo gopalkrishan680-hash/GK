@@ -90,7 +90,7 @@ class FrameComposer(private val project: Project, val outW: Int, val outH: Int) 
         val idx = Timing.sceneIndexAt(scenes, tMs)
         if (idx < 0) {
             canvas.drawColor(renderer.paperColor)
-            canvas.drawText("Pehle scenes banao", outW / 2f, outH / 2f, hint)
+            canvas.drawText("Create scenes first", outW / 2f, outH / 2f, hint)
             return true
         }
         val asset = assets(idx)
@@ -108,7 +108,7 @@ class FrameComposer(private val project: Project, val outW: Int, val outH: Int) 
         val p = ((tMs - sc.startMs).toFloat() / sc.durationMs).coerceIn(0f, 1f)
         renderer.render(canvas, p)
         if (asset.bitmap == null) {
-            canvas.drawText("(Is scene ki image nahi bani)", outW / 2f, outH / 2f, hint)
+            canvas.drawText("(No image for this scene yet)", outW / 2f, outH / 2f, hint)
         }
         if (project.showCaptions) {
             val text = Timing.cueAt(project.cues, tMs)?.text ?: if (project.cues.isEmpty()) sc.text else null

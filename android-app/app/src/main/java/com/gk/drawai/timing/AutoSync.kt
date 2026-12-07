@@ -41,7 +41,7 @@ object AudioAnalyzer {
         ex.setDataSource(src.path)
         val track = (0 until ex.trackCount).firstOrNull {
             ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
-        } ?: throw IOException("Voiceover mein audio nahi mila")
+        } ?: throw IOException("No audio track found in the voiceover file")
         ex.selectTrack(track)
         val fmt = ex.getTrackFormat(track)
         val durUs = if (fmt.containsKey(MediaFormat.KEY_DURATION)) fmt.getLong(MediaFormat.KEY_DURATION) else 0L

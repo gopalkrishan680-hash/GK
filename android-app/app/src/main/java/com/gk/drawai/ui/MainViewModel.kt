@@ -1,6 +1,8 @@
 package com.gk.drawai.ui
 
 import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -10,6 +12,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.util.Base64
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -17,14 +20,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.gk.drawai.ai.Http
 import com.gk.drawai.ai.ImageGenerator
 import com.gk.drawai.ai.Prompts
 import com.gk.drawai.ai.TextAi
 import com.gk.drawai.data.AppSettings
 import com.gk.drawai.data.ProjectStore
+import com.gk.drawai.draw.GridSplitter
 import com.gk.drawai.export.VideoExporter
 import com.gk.drawai.model.Project
 import com.gk.drawai.model.Scene
+import com.gk.drawai.model.formatMs
 import com.gk.drawai.timing.AudioAnalyzer
 import com.gk.drawai.timing.Envelope
 import com.gk.drawai.timing.Timing
@@ -36,6 +42,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 
 sealed interface Screen {
     data object Home : Screen
@@ -45,8 +52,17 @@ sealed interface Screen {
 }
 
 private const val ENV_FILE = "voiceover.env"
+const val GRID_SIZE = 4
 
 class ExportResult(val file: File, val savedTo: String?)
+
+/** Where an image should go: one scene, or a whole 2x2 grid (split into 4 scenes). */
+sealed interface ImageTarget {
+    data class SceneTarget(val sceneId: String) : ImageTarget
+    data class GridTarget(val grid: Int) : ImageTarget
+}
+
+fun gridKey(g: Int) = "grid_$g"
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     val store = ProjectStore(app)
@@ -58,15 +74,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var project by mutableStateOf<Project?>(null)
         private set
 
-    /** Lambe kaam ka status (null = kuch nahi chal raha). */
+    /** Status of a long task (null = nothing running). */
     var busy by mutableStateOf<String?>(null)
         private set
     var progress by mutableStateOf<Float?>(null)
         private set
     var message by mutableStateOf<String?>(null)
     var exportResult by mutableStateOf<ExportResult?>(null)
+    /** Per scene / per grid status ("Generating…" or "Error: …"). */
     val sceneStatus = mutableStateMapOf<String, String>()
     var imageVersion by mutableIntStateOf(0)
+        private set
+    /** Image shared into the app from another app (ChatGPT, Gemini, Gallery…). */
+    var sharedImage by mutableStateOf<File?>(null)
         private set
 
     private var job: Job? = null
@@ -114,7 +134,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         refresh()
     }
 
-    /** Project badlo aur thodi der baad save karo (typing ke time baar-baar disk na likhe). */
+    /** Change the project and save a moment later (so typing doesn't hit the disk every key). */
     fun update(immediate: Boolean = false, t: (Project) -> Project) {
         val p = project ?: return
         val np = t(p).copy(updatedAt = System.currentTimeMillis())
@@ -136,106 +156,106 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         p.copy(scenes = p.scenes.map { if (it.id == id) t(it) else it })
     }
 
+    fun gridScenes(p: Project, g: Int): List<Scene> = p.scenes.drop(g * GRID_SIZE).take(GRID_SIZE)
+    fun gridCount(p: Project): Int = (p.scenes.size + GRID_SIZE - 1) / GRID_SIZE
+
     // ---------------- Imports ----------------
 
+    private val app get() = getApplication<Application>()
+
     private fun displayName(uri: Uri): String? = runCatching {
-        getApplication<Application>().contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+        app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
         }
     }.getOrNull()
 
     private fun readText(uri: Uri): String =
-        getApplication<Application>().contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
+        app.contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
 
-    fun importAudio(uri: Uri) = runTask("Voiceover import ho raha hai…") {
+    fun importAudio(uri: Uri) = runTask("Importing voiceover…") {
         val p = project ?: return@runTask
         val name = displayName(uri) ?: "voiceover.mp3"
         val ext = name.substringAfterLast('.', "mp3").lowercase().take(5)
         val fileName = "voiceover.$ext"
         store.dir(p.id).listFiles()?.filter { it.name.startsWith("voiceover.") }?.forEach { it.delete() }
         val f = store.file(p, fileName)
-        getApplication<Application>().contentResolver.openInputStream(uri)!!.use { input ->
-            FileOutputStream(f).use { input.copyTo(it) }
-        }
+        app.contentResolver.openInputStream(uri)!!.use { input -> FileOutputStream(f).use { input.copyTo(it) } }
         val dur = MediaMetadataRetriever().run {
             try {
                 setDataSource(f.path)
                 extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
             } finally { release() }
         }
-        if (dur <= 0) throw IllegalStateException("Ye audio file padhi nahi ja sakti")
+        if (dur <= 0) throw IllegalStateException("This audio file can't be read")
         store.file(p, ENV_FILE).delete()
         withContext(Dispatchers.Main) {
             update(true) { it.copy(audioFile = fileName, audioName = name, audioDurationMs = dur) }
         }
-        // By default: script ho to turant offline auto-sync karke scenes bana do
+        // Default: if a script exists, auto-sync offline and build the scenes right away
         val cur = project
         if (cur != null && cur.script.isNotBlank() && !cur.hasSrt) {
             val msg = doBuildScenes()
-            withContext(Dispatchers.Main) { message = "Voiceover jud gaya. $msg" }
+            withContext(Dispatchers.Main) { message = "Voiceover added. $msg" }
         } else {
-            busy = "Voiceover analyse ho raha hai…"
+            busy = "Analysing voiceover…"
             envelopeFor(cur ?: p)
-            withContext(Dispatchers.Main) { message = "Voiceover jud gaya (${com.gk.drawai.model.formatMs(dur)}). Ab script likh kar 'Scenes banao' dabao — sync apne aap hoga." }
+            withContext(Dispatchers.Main) {
+                message = "Voiceover added (${formatMs(dur)}). Write the script and tap 'Create scenes' — it syncs automatically."
+            }
         }
     }
 
-    /** Voiceover ka loudness envelope (cache file mein, dobara decode na karna pade). */
+    /** Loudness envelope of the voiceover (cached, so it is decoded only once). */
     private fun envelopeFor(p: Project): Envelope? {
         val audio = p.audioFile?.let { store.file(p, it) }?.takeIf { it.exists() } ?: return null
         val cache = store.file(p, ENV_FILE)
         if (cache.exists() && cache.lastModified() >= audio.lastModified()) Envelope.load(cache)?.let { return it }
-        busy = "Voiceover sun raha hoon (offline)…"
+        busy = "Listening to voiceover (offline)…"
         val env = AudioAnalyzer.envelope(audio) { progress = it }
         progress = null
         runCatching { env.save(cache) }
         return env
     }
 
-    /** Scenes banao + auto-sync. Background thread par chalta hai. @return user ke liye message */
+    /** Builds scenes + auto-sync. Runs on a background thread. @return message for the user */
     private suspend fun doBuildScenes(): String {
         val p = withContext(Dispatchers.Main) { flushSave(); project } ?: return ""
-        val env = if (!(p.hasSrt && p.cues.isNotEmpty())) {
-            runCatching { envelopeFor(p) }.getOrNull()
-        } else null
-        busy = "Scenes ban rahe hain…"
+        val env = if (!(p.hasSrt && p.cues.isNotEmpty())) runCatching { envelopeFor(p) }.getOrNull() else null
+        busy = "Creating scenes…"
         val built = Timing.build(p, env)
-        // Agar same text wala scene pehle se tha to uski image/prompt rakh lo
+        // Keep image/prompt of scenes whose text didn't change
         val old = p.scenes.associateBy { it.text }
         val merged = built.scenes.map { s ->
             old[s.text]?.let { o -> s.copy(id = o.id, prompt = o.prompt, imageFile = o.imageFile) } ?: s
         }
         withContext(Dispatchers.Main) { update(true) { cur -> built.copy(scenes = merged, script = cur.script, name = cur.name) } }
         val how = when (built.syncMode) {
-            "auto" -> "Voiceover se auto-sync (offline) ho gaya ✓"
-            "srt" -> "SRT timing se sync ✓"
-            "ai" -> "AI timing se sync ✓"
-            else -> "Voiceover nahi hai, time andaze se"
+            "auto" -> "Auto-synced to voiceover (offline) ✓"
+            "srt" -> "Synced from SRT ✓"
+            "ai" -> "Synced by AI ✓"
+            else -> "No voiceover — timing is estimated"
         }
-        return "${merged.size} scenes ban gaye. $how"
+        return "${merged.size} scenes created. $how"
     }
 
-    fun importSrt(uri: Uri) = runTask("Subtitles padh raha hoon…") {
+    fun importSrt(uri: Uri) = runTask("Reading subtitles…") {
         val cues = Timing.parseSrt(readText(uri))
-        if (cues.isEmpty()) throw IllegalStateException("SRT file mein koi line nahi mili")
+        if (cues.isEmpty()) throw IllegalStateException("No subtitle lines found in this file")
         withContext(Dispatchers.Main) {
             update(true) { p ->
-                p.copy(
-                    cues = cues, hasSrt = true, syncMode = "srt",
-                    script = p.script.ifBlank { cues.joinToString("\n") { it.text } },
-                )
+                p.copy(cues = cues, hasSrt = true, syncMode = "srt", script = p.script.ifBlank { cues.joinToString("\n") { it.text } })
             }
-            message = "${cues.size} subtitle lines mil gayi. Ab 'Scenes banao' dabao."
+            message = "${cues.size} subtitle lines found. Now tap 'Create scenes'."
         }
     }
 
-    /** SRT/AI timing hatao → wapas default offline auto-sync. */
+    /** Drop SRT/AI timing → back to the default offline auto-sync. */
     fun clearSrt() {
         update(true) { it.copy(hasSrt = false, cues = emptyList(), syncMode = "") }
         buildScenes()
     }
 
-    fun importScript(uri: Uri) = runTask("Script padh raha hoon…") {
+    fun importScript(uri: Uri) = runTask("Reading script…") {
         val text = readText(uri)
         withContext(Dispatchers.Main) { update(true) { it.copy(script = text) } }
     }
@@ -245,9 +265,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun buildScenes() {
         val p = project ?: return
         if (p.script.isBlank() && !(p.hasSrt && p.cues.isNotEmpty())) {
-            message = "Pehle script likho ya SRT import karo"; return
+            message = "Write a script or import an SRT first"; return
         }
-        runTask("Scenes ban rahe hain…") {
+        runTask("Creating scenes…") {
             val msg = doBuildScenes()
             withContext(Dispatchers.Main) { message = msg }
         }
@@ -256,109 +276,248 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun aiSync() {
         val p = project ?: return
         val audio = p.audioFile?.let { store.file(p, it) }
-        if (audio == null || !audio.exists()) { message = "Pehle voiceover import karo"; return }
+        if (audio == null || !audio.exists()) { message = "Add a voiceover first"; return }
         val sentences = Timing.splitSentences(p.script)
-        if (sentences.isEmpty()) { message = "Pehle script likho"; return }
-        runTask("AI voiceover sun raha hai… (1-2 min)") {
+        if (sentences.isEmpty()) { message = "Write a script first"; return }
+        runTask("AI is listening to the voiceover… (1-2 min)") {
             val starts = TextAi(settings).alignAudio(audio, sentences)
             val cues = Timing.cuesFromStarts(sentences, starts, p.audioDurationMs)
-            withContext(Dispatchers.Main) {
-                update(true) { it.copy(cues = cues, hasSrt = true, syncMode = "ai") }
-            }
+            withContext(Dispatchers.Main) { update(true) { it.copy(cues = cues, hasSrt = true, syncMode = "ai") } }
             val msg = doBuildScenes()
-            withContext(Dispatchers.Main) {
-                message = "AI Sync ho gaya! $msg"
-            }
+            withContext(Dispatchers.Main) { message = "AI Sync done! $msg" }
         }
     }
 
     fun smartPrompts() {
         val p = project ?: return
-        if (p.scenes.isEmpty()) { message = "Pehle 'Scenes banao' dabao"; return }
-        runTask("AI har scene ka prompt likh raha hai…") {
+        if (p.scenes.isEmpty()) { message = "Tap 'Create scenes' first"; return }
+        runTask("AI is writing a prompt for every scene…") {
             val prompts = TextAi(settings).planPrompts(p) { progress = it }
             withContext(Dispatchers.Main) {
                 update(true) { cur ->
                     cur.copy(scenes = cur.scenes.mapIndexed { i, s -> if (i < prompts.size && prompts[i].isNotBlank()) s.copy(prompt = prompts[i]) else s })
                 }
-                message = "Smart prompts taiyaar! Ab images banao."
+                message = "Smart prompts ready! Now create the images."
             }
         }
     }
 
-    private suspend fun generateOne(p: Project, scene: Scene): Boolean {
-        sceneStatus[scene.id] = "banaa raha hai…"
+    // ---------------- Prompts / clipboard ----------------
+
+    fun scenePrompt(sceneId: String): String {
+        val p = project ?: return ""
+        val s = p.scenes.firstOrNull { it.id == sceneId } ?: return ""
+        return Prompts.imagePrompt(p, s)
+    }
+
+    fun gridPrompt(g: Int): String {
+        val p = project ?: return ""
+        return Prompts.gridPrompt(p, gridScenes(p, g))
+    }
+
+    fun allGridPrompts(): String {
+        val p = project ?: return ""
+        return (0 until gridCount(p)).joinToString("\n\n---\n\n") { g -> "GRID ${g + 1}\n" + gridPrompt(g) }
+    }
+
+    fun copyToClipboard(label: String, text: String) {
+        val cm = app.getSystemService(ClipboardManager::class.java)
+        cm.setPrimaryClip(ClipData.newPlainText(label, text))
+        if (Build.VERSION.SDK_INT < 33) message = "$label copied"
+    }
+
+    /** Reads an image from the clipboard (image copy, image link, or data URL). Call on the main thread. */
+    private fun clipboardSource(): Any? {
+        val cm = app.getSystemService(ClipboardManager::class.java)
+        val clip = cm.primaryClip ?: return null
+        for (i in 0 until clip.itemCount) {
+            val item = clip.getItemAt(i)
+            item.uri?.let { return it }
+            val t = item.text?.toString()?.trim().orEmpty()
+            if (t.startsWith("http://") || t.startsWith("https://") || t.startsWith("data:image")) return t
+        }
+        return null
+    }
+
+    private fun loadBitmap(src: Any): Bitmap {
+        val bmp = when (src) {
+            is Uri -> app.contentResolver.openInputStream(src)?.use { BitmapFactory.decodeStream(it) }
+            is File -> BitmapFactory.decodeFile(src.path)
+            is String -> if (src.startsWith("data:image")) {
+                val bytes = Base64.decode(src.substringAfter(","), Base64.DEFAULT)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            } else {
+                val bytes = Http.get(src)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            }
+            else -> null
+        }
+        return bmp ?: throw IOException("That is not an image")
+    }
+
+    fun pasteImage(target: ImageTarget) {
+        val src = clipboardSource()
+        if (src == null) {
+            message = "No image in clipboard. In ChatGPT / Gemini long-press the image → Copy (or Share → AI Draw Studio), then tap Paste."
+            return
+        }
+        applyImage(target, src)
+    }
+
+    fun pickedImage(target: ImageTarget, uri: Uri) = applyImage(target, uri)
+
+    fun useSharedImage(target: ImageTarget) {
+        val f = sharedImage ?: return
+        applyImage(target, f)
+        sharedImage = null
+    }
+
+    fun dismissShared() { sharedImage = null }
+
+    /** Called by MainActivity when another app shares an image into this app. */
+    fun receiveShared(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val f = File(app.cacheDir, "shared_${System.currentTimeMillis()}.img")
+                app.contentResolver.openInputStream(uri)!!.use { i -> FileOutputStream(f).use { i.copyTo(it) } }
+                withContext(Dispatchers.Main) {
+                    sharedImage?.delete()
+                    sharedImage = f
+                    message = if (project != null) "Image received — tap 'Use shared image' on a grid or scene"
+                    else "Image received — open a project to use it"
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { message = "Could not read the shared image" }
+            }
+        }
+    }
+
+    private fun applyImage(target: ImageTarget, src: Any) = runTask("Adding image…") {
+        val bmp = loadBitmap(src)
+        when (target) {
+            is ImageTarget.SceneTarget -> saveSceneImage(target.sceneId, bmp)
+            is ImageTarget.GridTarget -> saveGridImage(target.grid, bmp)
+        }
+        withContext(Dispatchers.Main) {
+            message = if (target is ImageTarget.GridTarget) "Grid split into 4 scene images ✓" else "Image added ✓"
+        }
+    }
+
+    private suspend fun saveSceneImage(sceneId: String, bmp: Bitmap) {
+        val p = withContext(Dispatchers.Main) { project } ?: return
+        val name = "img_${sceneId}_${System.currentTimeMillis()}.jpg"
+        withContext(Dispatchers.IO) { FileOutputStream(store.file(p, name)).use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) } }
+        withContext(Dispatchers.Main) {
+            val oldName = project?.scenes?.firstOrNull { it.id == sceneId }?.imageFile
+            updateScene(sceneId) { it.copy(imageFile = name) }
+            flushSave()
+            if (oldName != null && oldName != name) store.file(p, oldName).delete()
+            imageVersion++
+        }
+    }
+
+    /** Splits a 2x2 grid image and gives each panel to the matching scene. */
+    private suspend fun saveGridImage(g: Int, grid: Bitmap) {
+        val p = withContext(Dispatchers.Main) { project } ?: return
+        val scenes = gridScenes(p, g)
+        val panels = withContext(Dispatchers.Default) { GridSplitter.split(grid) }
+        scenes.forEachIndexed { i, s -> saveSceneImage(s.id, panels[i]) }
+    }
+
+    // ---------------- AI image generation ----------------
+
+    private suspend fun generateSceneImage(p: Project, scene: Scene): Boolean {
+        sceneStatus[scene.id] = "Generating…"
         return try {
             val bmp = ImageGenerator(settings).generate(Prompts.imagePrompt(p, scene), p.aspect, p.seed + scene.startMs / 100)
-            val name = "img_${scene.id}_${System.currentTimeMillis()}.jpg"
-            withContext(Dispatchers.IO) { saveJpeg(bmp, store.file(p, name)) }
-            withContext(Dispatchers.Main) {
-                val oldName = project?.scenes?.firstOrNull { it.id == scene.id }?.imageFile
-                updateScene(scene.id) { it.copy(imageFile = name) }
-                flushSave()
-                if (oldName != null && oldName != name) store.file(p, oldName).delete()
-                sceneStatus.remove(scene.id)
-                imageVersion++
-            }
+            saveSceneImage(scene.id, bmp)
+            sceneStatus.remove(scene.id)
             true
         } catch (e: kotlinx.coroutines.CancellationException) {
             sceneStatus.remove(scene.id); throw e
         } catch (e: Exception) {
-            sceneStatus[scene.id] = "Error: ${e.message?.take(120)}"
+            sceneStatus[scene.id] = "Error: ${e.message?.take(220)}"
             false
         }
     }
 
-    private fun saveJpeg(bmp: Bitmap, f: File) {
-        FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+    private suspend fun generateGridImage(p: Project, g: Int): Boolean {
+        val key = gridKey(g)
+        sceneStatus[key] = "Generating 2x2 grid…"
+        return try {
+            val bmp = ImageGenerator(settings).generate(Prompts.gridPrompt(p, gridScenes(p, g)), p.aspect, p.seed + g, large = true)
+            saveGridImage(g, bmp)
+            sceneStatus.remove(key)
+            true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            sceneStatus.remove(key); throw e
+        } catch (e: Exception) {
+            sceneStatus[key] = "Error: ${e.message?.take(220)}"
+            false
+        }
     }
 
     fun generateAll(onlyMissing: Boolean) {
         val p = project ?: return
-        val todo = p.scenes.filter { !onlyMissing || it.imageFile == null }
-        if (todo.isEmpty()) { message = if (p.scenes.isEmpty()) "Pehle 'Scenes banao' dabao" else "Sab images pehle se bani hain"; return }
-        runTask("Images ban rahi hain…") {
-            var ok = 0
-            todo.forEachIndexed { i, s ->
-                if (!isActive) return@runTask
-                busy = "Image ${i + 1}/${todo.size} ban rahi hai…"
-                progress = i / todo.size.toFloat()
-                if (generateOne(project ?: p, s)) ok++
+        if (p.scenes.isEmpty()) { message = "Tap 'Create scenes' first"; return }
+        if (p.gridMode) {
+            val grids = (0 until gridCount(p)).filter { g -> !onlyMissing || gridScenes(p, g).any { it.imageFile == null } }
+            if (grids.isEmpty()) { message = "All images are already made"; return }
+            runTask("Generating images…") {
+                var ok = 0
+                var lastError: String? = null
+                grids.forEachIndexed { i, g ->
+                    if (!isActive) return@runTask
+                    busy = "Grid ${i + 1}/${grids.size} (scenes ${g * GRID_SIZE + 1}-${minOf((g + 1) * GRID_SIZE, p.scenes.size)})…"
+                    progress = i / grids.size.toFloat()
+                    if (generateGridImage(project ?: p, g)) ok++ else lastError = sceneStatus[gridKey(g)]
+                }
+                withContext(Dispatchers.Main) { message = resultMessage(ok, grids.size, "grids", lastError) }
             }
-            progress = 1f
-            withContext(Dispatchers.Main) {
-                message = "$ok/${todo.size} images ban gayi" + if (ok < todo.size) " — fail wale dobara try karo" else ""
+        } else {
+            val todo = p.scenes.filter { !onlyMissing || it.imageFile == null }
+            if (todo.isEmpty()) { message = "All images are already made"; return }
+            runTask("Generating images…") {
+                var ok = 0
+                var lastError: String? = null
+                todo.forEachIndexed { i, s ->
+                    if (!isActive) return@runTask
+                    busy = "Image ${i + 1}/${todo.size}…"
+                    progress = i / todo.size.toFloat()
+                    if (generateSceneImage(project ?: p, s)) ok++ else lastError = sceneStatus[s.id]
+                }
+                withContext(Dispatchers.Main) { message = resultMessage(ok, todo.size, "images", lastError) }
             }
         }
     }
+
+    private fun resultMessage(ok: Int, total: Int, what: String, err: String?) =
+        if (ok == total) "$ok/$total $what made ✓"
+        else "$ok/$total $what made. ${err ?: ""}".trim()
 
     fun generateScene(id: String) {
         val p = project ?: return
         val s = p.scenes.firstOrNull { it.id == id } ?: return
-        viewModelScope.launch(Dispatchers.IO) { generateOne(p, s) }
-    }
-
-    fun replaceImage(id: String, uri: Uri) = runTask("Image lag rahi hai…") {
-        val p = project ?: return@runTask
-        val bmp = getApplication<Application>().contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it) }
-            ?: throw IllegalStateException("Image khul nahi payi")
-        val name = "img_${id}_${System.currentTimeMillis()}.jpg"
-        saveJpeg(bmp, store.file(p, name))
-        withContext(Dispatchers.Main) {
-            val oldName = project?.scenes?.firstOrNull { it.id == id }?.imageFile
-            updateScene(id) { it.copy(imageFile = name) }
-            flushSave()
-            if (oldName != null) store.file(p, oldName).delete()
-            imageVersion++
+        viewModelScope.launch(Dispatchers.IO) {
+            if (!generateSceneImage(p, s)) withContext(Dispatchers.Main) { message = sceneStatus[s.id] }
         }
     }
+
+    fun generateGrid(g: Int) {
+        val p = project ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            if (!generateGridImage(p, g)) withContext(Dispatchers.Main) { message = sceneStatus[gridKey(g)] }
+        }
+    }
+
+    // ---------------- Scene editing ----------------
 
     fun deleteScene(id: String) = update(true) { p ->
         val idx = p.scenes.indexOfFirst { it.id == id }
         if (idx < 0 || p.scenes.size <= 1) return@update p
         val list = p.scenes.toMutableList()
         val removed = list.removeAt(idx)
-        // Uska time pados wale scene ko de do
+        // Give its time to the neighbour
         if (idx > 0) list[idx - 1] = list[idx - 1].copy(endMs = removed.endMs, text = list[idx - 1].text + " " + removed.text)
         else list[0] = list[0].copy(startMs = 0, text = removed.text + " " + list[0].text)
         p.copy(scenes = list)
@@ -377,7 +536,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         p.copy(scenes = p.scenes.toMutableList().apply { set(idx, a); add(idx + 1, b) })
     }
 
-    /** Scene ki shuruaat ko khiskao (pichhle scene ka end bhi saath badlega). */
+    /** Move a scene's start (the previous scene's end moves with it). */
     fun shiftSceneStart(id: String, deltaMs: Long) = update { p ->
         val idx = p.scenes.indexOfFirst { it.id == id }
         if (idx <= 0) return@update p
@@ -393,14 +552,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun export() {
         val p = project ?: return
-        if (p.scenes.isEmpty()) { message = "Pehle scenes aur images banao"; return }
+        if (p.scenes.isEmpty()) { message = "Create scenes and images first"; return }
         val missing = p.scenes.count { it.imageFile == null }
-        if (missing > 0) message = "$missing scenes ki image nahi hai — wo khaali dikhenge"
+        if (missing > 0) message = "$missing scenes have no image — they will be blank"
         flushSave()
         cancelFlag = false
         exportResult = null
-        runTask("Video export ho raha hai…") {
-            val app = getApplication<Application>()
+        runTask("Exporting video…") {
             val outDir = File(app.cacheDir, "exports").apply { mkdirs() }
             outDir.listFiles()?.forEach { it.delete() }
             val safe = p.name.replace(Regex("[^A-Za-z0-9_-]+"), "_").trim('_').ifBlank { "video" }
@@ -409,13 +567,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val saved = saveToGallery(out)
             withContext(Dispatchers.Main) {
                 exportResult = ExportResult(out, saved)
-                message = if (saved != null) "Video save ho gayi: $saved" else "Video ban gayi — Share se bhejo"
+                message = if (saved != null) "Video saved: $saved" else "Video ready — use Share"
             }
         }
     }
 
     private fun saveToGallery(f: File): String? = runCatching {
-        val app = getApplication<Application>()
         if (Build.VERSION.SDK_INT >= 29) {
             val cv = ContentValues().apply {
                 put(MediaStore.Video.Media.DISPLAY_NAME, f.name)
@@ -439,14 +596,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun runTask(label: String, block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) {
-        if (job?.isActive == true) { message = "Ek kaam pehle se chal raha hai"; return }
+        if (job?.isActive == true) { message = "Another task is still running"; return }
         busy = label
         progress = null
         job = viewModelScope.launch(Dispatchers.IO) {
             try {
                 block()
             } catch (e: kotlinx.coroutines.CancellationException) {
-                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) { message = "Cancel kar diya" }
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) { message = "Cancelled" }
             } catch (e: Throwable) {
                 withContext(Dispatchers.Main) { message = "Error: ${e.message ?: e.javaClass.simpleName}" }
             } finally {

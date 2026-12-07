@@ -21,9 +21,9 @@ class HttpException(val code: Int, msg: String) : IOException(msg)
 object Http {
     private fun open(url: String, headers: Map<String, String>, timeoutMs: Int): HttpURLConnection {
         val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 30_000
+        c.connectTimeout = 20_000
         c.readTimeout = timeoutMs
-        c.setRequestProperty("User-Agent", "AIDrawStudio/1.0 (Android)")
+        c.setRequestProperty("User-Agent", "AIDrawStudio/1.1 (Android)")
         headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
         return c
     }
@@ -32,17 +32,17 @@ object Http {
         val code = c.responseCode
         if (code !in 200..299) {
             val err = runCatching { c.errorStream?.readBytes()?.toString(Charsets.UTF_8) }.getOrNull().orEmpty()
-            throw HttpException(code, "HTTP $code: ${err.take(400)}")
+            throw HttpException(code, "HTTP $code: ${err.take(300)}")
         }
         return c.inputStream.use { it.readBytes() }
     }
 
-    fun get(url: String, headers: Map<String, String> = emptyMap(), timeoutMs: Int = 180_000): ByteArray {
+    fun get(url: String, headers: Map<String, String> = emptyMap(), timeoutMs: Int = 100_000): ByteArray {
         val c = open(url, headers, timeoutMs)
         try { return readOrThrow(c) } finally { c.disconnect() }
     }
 
-    fun postJson(url: String, body: JSONObject, headers: Map<String, String> = emptyMap(), timeoutMs: Int = 180_000): JSONObject {
+    fun postJson(url: String, body: JSONObject, headers: Map<String, String> = emptyMap(), timeoutMs: Int = 150_000): JSONObject {
         val c = open(url, headers + ("Content-Type" to "application/json"), timeoutMs)
         try {
             c.requestMethod = "POST"
@@ -53,59 +53,110 @@ object Http {
     }
 }
 
-/** Kuch baar dobara koshish karo (server busy / rate limit). */
-suspend fun <T> withRetry(times: Int = 3, block: suspend () -> T): T {
+/** Retries on busy server / rate limit / network errors. */
+suspend fun <T> withRetry(times: Int = 2, block: suspend () -> T): T {
     var last: Exception? = null
     repeat(times) { attempt ->
         try { return block() } catch (e: HttpException) {
             last = e
             if (e.code in 400..499 && e.code != 429 && e.code != 408) throw e
         } catch (e: IOException) { last = e }
-        kotlinx.coroutines.delay(2500L * (attempt + 1))
+        if (attempt < times - 1) kotlinx.coroutines.delay(3000L * (attempt + 1))
     }
     throw last ?: IOException("Unknown error")
 }
 
 private fun decodeImage(bytes: ByteArray): Bitmap =
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-        ?: throw IOException("Image decode nahi hui (server ne image nahi bheji)")
+        ?: throw IOException("Server did not return an image")
 
 object Prompts {
-    /** Final image prompt: scene + style + characters. */
+    private const val NO_TEXT = "No text, no letters, no captions, no speech bubbles, no watermark."
+
+    private fun sceneDesc(scene: Scene) = scene.prompt.ifBlank { scene.text }.trim().trimEnd('.', '।')
+
+    /** Prompt for one scene image. */
     fun imagePrompt(project: Project, scene: Scene): String {
-        val desc = scene.prompt.ifBlank { scene.text }
-        val sb = StringBuilder(desc.trim().trimEnd('.'))
+        val sb = StringBuilder(sceneDesc(scene))
         sb.append(". Art style: ").append(project.style.prompt)
         if (project.characterNotes.isNotBlank()) sb.append(". Characters: ").append(project.characterNotes.trim())
-        sb.append(". Full color, clear subject, no text, no letters, no captions, no watermark.")
+        sb.append(". Full color, clear main subject. ").append(NO_TEXT)
         return sb.toString()
+    }
+
+    /** Prompt for ONE image containing a 2x2 grid of up to 4 scenes (storyboard). */
+    fun gridPrompt(project: Project, scenes: List<Scene>): String {
+        val orientation = when (project.aspect) {
+            Aspect.LANDSCAPE -> "16:9 landscape"
+            Aspect.PORTRAIT -> "9:16 portrait"
+            Aspect.SQUARE -> "square 1:1"
+        }
+        val pos = listOf("top-left", "top-right", "bottom-left", "bottom-right")
+        return buildString {
+            append("Create ONE $orientation image laid out as a 2x2 grid of 4 equal panels (a storyboard), ")
+            append("separated by thin plain white gutters. Each panel is a complete $orientation illustration of one moment of the story. ")
+            append("Keep the same characters (same face, hair, clothes, colors) and the same art style in all 4 panels. ")
+            append(NO_TEXT).append(" No panel numbers.\n")
+            append("Art style: ").append(project.style.prompt).append(".\n")
+            if (project.characterNotes.isNotBlank()) append("Characters: ").append(project.characterNotes.trim()).append("\n")
+            for (i in 0 until 4) {
+                val desc = scenes.getOrNull(i)?.let { sceneDesc(it) }
+                    ?: "a closing scene that continues the story above"
+                append("Panel ${i + 1} (${pos[i]}): ").append(desc).append(".\n")
+            }
+        }.trim()
     }
 }
 
 class ImageGenerator(private val s: AppSettings) {
 
-    suspend fun generate(prompt: String, aspect: Aspect, seed: Long): Bitmap = withRetry {
+    /** @param large ask for a bigger image (used for 2x2 grids so each panel has enough pixels). */
+    suspend fun generate(prompt: String, aspect: Aspect, seed: Long, large: Boolean = false): Bitmap = withRetry {
         when (s.provider) {
-            ImageProviderType.POLLINATIONS -> pollinations(prompt, aspect, seed)
+            ImageProviderType.POLLINATIONS -> pollinations(prompt, aspect, seed, large)
             ImageProviderType.GEMINI -> gemini(prompt, aspect)
-            ImageProviderType.OPENAI -> openai(prompt, aspect)
+            ImageProviderType.OPENAI -> openai(s.openaiBase, s.openaiKey, s.openaiImageModel, prompt, aspect)
         }
     }
 
-    private fun pollinations(prompt: String, aspect: Aspect, seed: Long): Bitmap {
-        val (w, h) = when (aspect) {
-            Aspect.LANDSCAPE -> 1280 to 720
-            Aspect.PORTRAIT -> 720 to 1280
-            Aspect.SQUARE -> 1024 to 1024
+    private fun size(aspect: Aspect, large: Boolean): Pair<Int, Int> {
+        val long = if (large) 1920 else 1280
+        val short = if (large) 1088 else 720
+        return when (aspect) {
+            Aspect.LANDSCAPE -> long to short
+            Aspect.PORTRAIT -> short to long
+            Aspect.SQUARE -> (if (large) 1536 else 1024).let { it to it }
         }
-        val enc = URLEncoder.encode(prompt.take(1500), "UTF-8").replace("+", "%20")
-        val url = "https://image.pollinations.ai/prompt/$enc?width=$w&height=$h&seed=$seed&nologo=true&model=${s.pollinationsModel}"
-        val headers = if (s.pollinationsToken.isNotBlank()) mapOf("Authorization" to "Bearer ${s.pollinationsToken}") else emptyMap()
-        return decodeImage(Http.get(url, headers))
+    }
+
+    private fun pollinations(prompt: String, aspect: Aspect, seed: Long, large: Boolean): Bitmap {
+        val (w, h) = size(aspect, large)
+        val key = s.pollinationsToken.trim()
+        if (key.isNotEmpty()) {
+            // Current API (needs a free key from enter.pollinations.ai). POST = no URL length limit.
+            val body = JSONObject().put("prompt", prompt).put("size", "${w}x$h").put("seed", seed)
+                .put("response_format", "b64_json")
+            val m = s.pollinationsModel.trim()
+            if (m.isNotEmpty() && m != "flux") body.put("model", m)
+            val res = Http.postJson("https://gen.pollinations.ai/v1/images/generations", body, mapOf("Authorization" to "Bearer $key"))
+            return imageFromOpenAiResponse(res)
+        }
+        // Legacy keyless endpoint — may be slow, rate-limited or switched off.
+        val enc = URLEncoder.encode(prompt.take(700), "UTF-8").replace("+", "%20")
+        val url = "https://image.pollinations.ai/prompt/$enc?width=$w&height=$h&seed=$seed&nologo=true&model=flux"
+        try {
+            return decodeImage(Http.get(url, timeoutMs = 90_000))
+        } catch (e: IOException) {
+            throw IOException(
+                "Free Pollinations server did not answer (${e.message?.take(80)}). " +
+                    "Fix: add a free Pollinations key in Settings (enter.pollinations.ai), use Gemini/OpenAI, " +
+                    "or use 'Copy prompt' + 'Paste image' with ChatGPT / Gemini app."
+            )
+        }
     }
 
     private fun gemini(prompt: String, aspect: Aspect): Bitmap {
-        require(s.geminiKey.isNotBlank()) { "Settings mein Gemini API key daalo" }
+        require(s.geminiKey.isNotBlank()) { "Add your Gemini API key in Settings" }
         val body = JSONObject()
             .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
             .put(
@@ -118,40 +169,40 @@ class ImageGenerator(private val s: AppSettings) {
             body, mapOf("x-goog-api-key" to s.geminiKey)
         )
         val parts = res.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
-            ?: throw IOException("Gemini ne image nahi di: ${res.toString().take(300)}")
+            ?: throw IOException("Gemini returned no image: ${res.toString().take(200)}")
         for (i in 0 until parts.length()) {
             val p = parts.getJSONObject(i)
             val inline = p.optJSONObject("inlineData") ?: p.optJSONObject("inline_data")
             if (inline != null) return decodeImage(Base64.decode(inline.getString("data"), Base64.DEFAULT))
         }
-        throw IOException("Gemini response mein image nahi mili")
+        throw IOException("Gemini response had no image (the model may not support images — check model name in Settings)")
     }
 
-    private fun openai(prompt: String, aspect: Aspect): Bitmap {
-        require(s.openaiKey.isNotBlank()) { "Settings mein OpenAI API key daalo" }
-        val model = s.openaiImageModel
+    private fun openai(base: String, key: String, model: String, prompt: String, aspect: Aspect): Bitmap {
+        require(key.isNotBlank()) { "Add your OpenAI API key in Settings" }
         val size = if (model.startsWith("dall-e-3")) when (aspect) {
             Aspect.LANDSCAPE -> "1792x1024"; Aspect.PORTRAIT -> "1024x1792"; Aspect.SQUARE -> "1024x1024"
         } else when (aspect) {
             Aspect.LANDSCAPE -> "1536x1024"; Aspect.PORTRAIT -> "1024x1536"; Aspect.SQUARE -> "1024x1024"
         }
         val body = JSONObject().put("model", model).put("prompt", prompt.take(3800)).put("size", size).put("n", 1)
-        val res = Http.postJson(
-            s.openaiBase.trimEnd('/') + "/images/generations", body,
-            mapOf("Authorization" to "Bearer ${s.openaiKey}")
-        )
+        val res = Http.postJson(base.trimEnd('/') + "/images/generations", body, mapOf("Authorization" to "Bearer $key"))
+        return imageFromOpenAiResponse(res)
+    }
+
+    private fun imageFromOpenAiResponse(res: JSONObject): Bitmap {
         val d = res.getJSONArray("data").getJSONObject(0)
         val b64 = d.optString("b64_json")
         if (b64.isNotEmpty()) return decodeImage(Base64.decode(b64, Base64.DEFAULT))
         val url = d.optString("url")
         if (url.isNotEmpty()) return decodeImage(Http.get(url))
-        throw IOException("OpenAI response mein image nahi mili")
+        throw IOException("Response had no image")
     }
 }
 
 /**
- * Text AI: script ke har scene ke liye achha English visual prompt likhna,
- * aur (Gemini ho to) voiceover sun kar har line ka exact time nikalna.
+ * Text AI: writes a good English visual prompt for every scene and (with Gemini)
+ * can listen to the voiceover to time each line.
  */
 class TextAi(private val s: AppSettings) {
 
@@ -160,7 +211,12 @@ class TextAi(private val s: AppSettings) {
     private fun chat(system: String, user: String): String = when {
         s.geminiKey.isNotBlank() -> geminiText(system + "\n\n" + user, null, null)
         s.openaiKey.isNotBlank() -> openAiChat(s.openaiBase.trimEnd('/') + "/chat/completions", s.openaiTextModel, s.openaiKey, system, user)
-        else -> openAiChat("https://text.pollinations.ai/openai", "openai", s.pollinationsToken.ifBlank { null }, system, user)
+        s.pollinationsToken.isNotBlank() -> openAiChat("https://gen.pollinations.ai/v1/chat/completions", null, s.pollinationsToken, system, user)
+        else -> try {
+            openAiChat("https://text.pollinations.ai/openai", "openai", null, system, user)
+        } catch (e: IOException) {
+            throw IOException("Smart Prompts needs a key: add a Gemini, OpenAI or Pollinations key in Settings. (${e.message?.take(60)})")
+        }
     }
 
     private fun geminiText(text: String, audio: ByteArray?, audioMime: String?): String {
@@ -182,12 +238,13 @@ class TextAi(private val s: AppSettings) {
         return (0 until p.length()).joinToString("") { p.getJSONObject(it).optString("text") }
     }
 
-    private fun openAiChat(url: String, model: String, key: String?, system: String, user: String): String {
-        val body = JSONObject().put("model", model).put(
+    private fun openAiChat(url: String, model: String?, key: String?, system: String, user: String): String {
+        val body = JSONObject().put(
             "messages", JSONArray()
                 .put(JSONObject().put("role", "system").put("content", system))
                 .put(JSONObject().put("role", "user").put("content", user))
         )
+        if (model != null) body.put("model", model)
         val headers = if (key != null) mapOf("Authorization" to "Bearer $key") else emptyMap()
         val res = Http.postJson(url, body, headers)
         return res.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
@@ -196,15 +253,15 @@ class TextAi(private val s: AppSettings) {
     private fun extractJsonArray(text: String): JSONArray {
         val a = text.indexOf('[')
         val b = text.lastIndexOf(']')
-        if (a < 0 || b <= a) throw IOException("AI ne sahi JSON nahi diya")
+        if (a < 0 || b <= a) throw IOException("AI did not return valid JSON, try again")
         return JSONArray(text.substring(a, b + 1))
     }
 
-    /** Har scene ke liye ek English visual description. */
+    /** One English visual description per scene. */
     suspend fun planPrompts(project: Project, onProgress: (Float) -> Unit): List<String> {
         val system = """
             You are a storyboard artist for narrated explainer/story videos (often Hindi or Hinglish).
-            For EACH numbered narration chunk, write ONE vivid English image prompt (max 60 words) that
+            For EACH numbered narration chunk, write ONE vivid English image prompt (max 50 words) that
             visually shows what is being said: subject, action, setting, emotion, camera framing.
             Keep recurring characters looking identical in every prompt (same name, age, clothes, colors).
             Do not mention art style, text, letters or captions.
@@ -225,10 +282,10 @@ class TextAi(private val s: AppSettings) {
         return out
     }
 
-    /** Gemini voiceover sun kar har sentence ka start time (ms) batata hai. */
+    /** Gemini listens to the voiceover and returns the start time (ms) of every sentence. */
     suspend fun alignAudio(audio: File, sentences: List<String>): List<Long> {
-        require(canAlignAudio) { "AI Sync ke liye Settings mein Gemini API key chahiye" }
-        require(audio.length() < 18L * 1024 * 1024) { "Voiceover 18 MB se chhota hona chahiye (AI Sync ke liye)" }
+        require(canAlignAudio) { "AI Sync needs a Gemini API key in Settings" }
+        require(audio.length() < 18L * 1024 * 1024) { "Voiceover must be smaller than 18 MB for AI Sync" }
         val mime = when (audio.extension.lowercase()) {
             "mp3" -> "audio/mp3"; "wav" -> "audio/wav"; "ogg", "opus" -> "audio/ogg"
             "flac" -> "audio/flac"; "aac" -> "audio/aac"; else -> "audio/mp4"
@@ -241,7 +298,7 @@ class TextAi(private val s: AppSettings) {
         }
         val bytes = audio.readBytes()
         val arr = withRetry { extractJsonArray(geminiText(prompt, bytes, mime)) }
-        if (arr.length() < sentences.size) throw IOException("AI ne ${arr.length()}/${sentences.size} times diye, dobara try karo")
+        if (arr.length() < sentences.size) throw IOException("AI returned ${arr.length()}/${sentences.size} times, try again")
         return (0 until sentences.size).map { (arr.getDouble(it) * 1000).toLong() }
     }
 }

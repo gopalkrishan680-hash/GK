@@ -33,7 +33,7 @@ class ProjectStore(context: Context) {
 }
 
 enum class ImageProviderType(val label: String) {
-    POLLINATIONS("Pollinations (FREE, bina key)"),
+    POLLINATIONS("Pollinations (free key from enter.pollinations.ai)"),
     GEMINI("Google Gemini (API key)"),
     OPENAI("OpenAI / compatible (API key)"),
 }
@@ -53,7 +53,7 @@ class AppSettings(context: Context) {
     var openaiBase: String by str("openaiBase", "https://api.openai.com/v1")
     var openaiImageModel: String by str("openaiImageModel", "gpt-image-1")
     var openaiTextModel: String by str("openaiTextModel", "gpt-4o-mini")
-    var pollinationsModel: String by str("pollinationsModel", "flux")
+    var pollinationsModel: String by str("pollinationsModel", "")
     var pollinationsToken: String by str("pollinationsToken", "")
 
     private fun str(key: String, def: String) = object : kotlin.properties.ReadWriteProperty<Any?, String> {

@@ -1,6 +1,8 @@
 package com.gk.drawai.ui
 
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -22,7 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -105,18 +107,22 @@ fun EditorScreen(vm: MainViewModel) {
     LaunchedEffect(vm.message) {
         vm.message?.let { snack.showSnackbar(it); vm.message = null }
     }
-    // Export ke time screen on rakho
+    // Keep the screen on during long tasks (export)
     val view = LocalView.current
     LaunchedEffect(vm.busy) { view.keepScreenOn = vm.busy != null }
 
     val pickAudio = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(vm::importAudio) }
     val pickSrt = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(vm::importSrt) }
     val pickScript = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(vm::importScript) }
-    var replaceFor by remember { mutableStateOf<String?>(null) }
+    var pickTarget by remember { mutableStateOf<ImageTarget?>(null) }
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        val id = replaceFor
-        if (uri != null && id != null) vm.replaceImage(id, uri)
-        replaceFor = null
+        val t = pickTarget
+        if (uri != null && t != null) vm.pickedImage(t, uri)
+        pickTarget = null
+    }
+    val openGallery: (ImageTarget) -> Unit = { t ->
+        pickTarget = t
+        pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
     var confirmRebuild by remember { mutableStateOf(false) }
 
@@ -141,41 +147,41 @@ fun EditorScreen(vm: MainViewModel) {
         ) {
             item {
                 Section("1. Script") {
-                    OutlinedTextField(p.name, { v -> vm.update { it.copy(name = v) } }, label = { Text("Video ka naam") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(p.name, { v -> vm.update { it.copy(name = v) } }, label = { Text("Video name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         p.script, { v -> vm.update { it.copy(script = v) } },
-                        label = { Text("Apni script yahan paste karo (Hindi / Hinglish / English)") },
+                        label = { Text("Paste your script here (any language)") },
                         minLines = 5, maxLines = 12, modifier = Modifier.fillMaxWidth()
                     )
-                    TextButton(onClick = { pickScript.launch("text/*") }) { Text("📄 .txt file se script lo") }
+                    TextButton(onClick = { pickScript.launch("text/*") }) { Text("📄 Load script from .txt file") }
                 }
             }
             item {
                 Section("2. Voiceover") {
                     Text(
-                        if (p.audioFile != null) "🎙️ ${p.audioName} · ${formatMs(p.audioDurationMs)}" else "Abhi koi voiceover nahi",
+                        if (p.audioFile != null) "🎙️ ${p.audioName} · ${formatMs(p.audioDurationMs)}" else "No voiceover yet",
                         fontWeight = FontWeight.Medium
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(onClick = { pickAudio.launch("audio/*") }) { Text(if (p.audioFile == null) "Voiceover chuno" else "Badlo") }
+                        FilledTonalButton(onClick = { pickAudio.launch("audio/*") }) { Text(if (p.audioFile == null) "Choose voiceover" else "Change") }
                         OutlinedButton(onClick = { pickSrt.launch("*/*") }) { Text("SRT (optional)") }
                         OutlinedButton(onClick = { vm.aiSync() }) { Text("✨ AI Sync") }
                     }
                     val syncText = when {
-                        p.syncMode == "srt" && p.hasSrt -> "⏱️ SRT se sync · ${p.cues.size} lines"
-                        p.syncMode == "ai" && p.hasSrt -> "✨ AI (Gemini) se sync · ${p.cues.size} lines"
-                        p.syncMode == "auto" -> "✅ Auto-sync (offline) · ${p.cues.size} lines voiceover ke pauses se mili"
-                        p.audioFile != null -> "Auto-sync ON — 'Scenes banao' dabate hi voiceover se apne aap sync hoga"
-                        else -> "Voiceover do — sync apne aap (offline) hoga"
+                        p.syncMode == "srt" && p.hasSrt -> "⏱️ Synced from SRT · ${p.cues.size} lines"
+                        p.syncMode == "ai" && p.hasSrt -> "✨ Synced by AI (Gemini) · ${p.cues.size} lines"
+                        p.syncMode == "auto" -> "✅ Auto-synced offline · ${p.cues.size} lines matched to voiceover pauses"
+                        p.audioFile != null -> "Auto-sync ON — tap 'Create scenes' and it syncs to the voiceover"
+                        else -> "Add a voiceover — it will sync automatically (offline)"
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(syncText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                        if (p.hasSrt) TextButton(onClick = { vm.clearSrt() }) { Text("Auto-sync par wapas") }
+                        if (p.hasSrt) TextButton(onClick = { vm.clearSrt() }) { Text("Back to auto-sync") }
                     }
                     Text(
-                        "By default app voiceover ko phone par hi (bina internet) sun kar har line ka time nikalta hai. " +
-                            "Script badli ho to 'Scenes banao' dobara dabao. SRT ya AI Sync sirf extra exact timing ke liye hain.",
+                        "The app listens to your voiceover on the phone (no internet) and times every line automatically. " +
+                            "Changed the script? Tap 'Create scenes' again. SRT / AI Sync are optional extras.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
                     )
                 }
@@ -197,8 +203,8 @@ fun EditorScreen(vm: MainViewModel) {
                     Spacer(Modifier.height(6.dp))
                     OutlinedTextField(
                         p.characterNotes, { v -> vm.update { it.copy(characterNotes = v) } },
-                        label = { Text("Characters (har image mein same dikhenge)") },
-                        placeholder = { Text("Rohan: 12 saal ka ladka, neeli t-shirt, chhote kaale baal. Maa: laal saree…") },
+                        label = { Text("Characters (kept the same in every image)") },
+                        placeholder = { Text("Rohan: 12-year-old boy, blue t-shirt, short black hair. Mom: red saree…") },
                         minLines = 2, modifier = Modifier.fillMaxWidth()
                     )
                     Label("Drawing animation")
@@ -207,21 +213,15 @@ fun EditorScreen(vm: MainViewModel) {
                             FilterChip(p.reveal == r, { vm.update(true) { it.copy(reveal = r) } }, label = { Text(r.label) })
                         }
                     }
-                    Label("Har image kitne second: ${p.secondsPerImage}s")
+                    Label("Seconds per image: ${p.secondsPerImage}s")
                     Slider(
                         p.secondsPerImage.toFloat(), { v -> vm.update { it.copy(secondsPerImage = v.toInt()) } },
                         valueRange = 3f..15f, steps = 11
                     )
-                    Label("Sketch speed: scene ka ${(p.sketchPortion * 100).toInt()}% time lines banane mein")
+                    Label("Sketch speed: ${(p.sketchPortion * 100).toInt()}% of each scene draws the lines")
                     Slider(p.sketchPortion, { v -> vm.update { it.copy(sketchPortion = v) } }, valueRange = 0.25f..0.75f)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Subtitles dikhao", Modifier.weight(1f))
-                        Switch(p.showCaptions, { v -> vm.update(true) { it.copy(showCaptions = v) } })
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("1080p export (HD 720p se dheema)", Modifier.weight(1f))
-                        Switch(p.hd1080, { v -> vm.update(true) { it.copy(hd1080 = v) } })
-                    }
+                    SwitchRow("Show subtitles", p.showCaptions) { v -> vm.update(true) { it.copy(showCaptions = v) } }
+                    SwitchRow("1080p export (slower than 720p)", p.hd1080) { v -> vm.update(true) { it.copy(hd1080 = v) } }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("FPS", Modifier.weight(1f))
                         listOf(24, 30).forEach { f ->
@@ -231,26 +231,55 @@ fun EditorScreen(vm: MainViewModel) {
                 }
             }
             item {
-                Section("4. Scenes & AI Images") {
+                Section("4. Scenes & AI images") {
+                    SwitchRow("2x2 grid mode — 4 scenes in one image (faster, same-looking characters)", p.gridMode) { v ->
+                        vm.update(true) { it.copy(gridMode = v) }
+                    }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { if (p.scenes.any { it.imageFile != null }) confirmRebuild = true else vm.buildScenes() }) { Text("🎬 Scenes banao") }
-                        FilledTonalButton(onClick = { vm.smartPrompts() }) { Text("✨ Smart Prompts") }
-                        FilledTonalButton(onClick = { vm.generateAll(onlyMissing = true) }) { Text("🎨 Images banao") }
-                        OutlinedButton(onClick = { vm.generateAll(onlyMissing = false) }) { Text("Sab dobara") }
+                        Button(onClick = { if (p.scenes.any { it.imageFile != null }) confirmRebuild = true else vm.buildScenes() }) { Text("🎬 Create scenes") }
+                        FilledTonalButton(onClick = { vm.smartPrompts() }) { Text("✨ Smart prompts") }
+                        FilledTonalButton(onClick = { vm.generateAll(onlyMissing = true) }) { Text("🎨 Generate images") }
+                        OutlinedButton(onClick = { vm.generateAll(onlyMissing = false) }) { Text("Redo all") }
+                        if (p.gridMode && p.scenes.isNotEmpty()) OutlinedButton(onClick = { vm.copyToClipboard("All grid prompts", vm.allGridPrompts()) }) { Text("📋 Copy all grid prompts") }
                     }
                     if (p.scenes.isNotEmpty()) {
                         Text(
-                            "${p.scenes.size} scenes · ${p.scenes.count { it.imageFile != null }} images ready",
+                            "${p.scenes.size} scenes · ${p.scenes.count { it.imageFile != null }} images ready" +
+                                if (p.gridMode) " · ${vm.gridCount(p)} grids" else "",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "No API key? Tap 'Copy prompt' → paste it in the ChatGPT or Gemini app → long-press the image they make → Copy " +
+                            "(or Share → AI Draw Studio) → come back and tap 'Paste'. Grid images are cut into 4 scenes automatically.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+                    )
                 }
             }
-            itemsIndexed(p.scenes, key = { _, s -> s.id }) { i, s ->
-                SceneCard(
-                    vm, i, s, p.aspect,
-                    onPick = { replaceFor = s.id; pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-                )
+            if (vm.sharedImage != null) item {
+                Card(
+                    Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
+                ) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("📥 Shared image received. Tap 'Use shared image' on a grid or scene below.", Modifier.weight(1f))
+                        TextButton(onClick = { vm.dismissShared() }) { Text("Dismiss") }
+                    }
+                }
+            }
+            if (p.gridMode) {
+                for (g in 0 until vm.gridCount(p)) {
+                    item(key = "grid_$g") { GridCard(vm, g, ctx, openGallery) }
+                    val scenes = vm.gridScenes(p, g)
+                    items(scenes, key = { it.id }) { s ->
+                        SceneCard(vm, p.scenes.indexOf(s), s, p.aspect, ctx, compact = true, openGallery)
+                    }
+                }
+            } else {
+                items(p.scenes, key = { it.id }) { s ->
+                    SceneCard(vm, p.scenes.indexOf(s), s, p.aspect, ctx, compact = false, openGallery)
+                }
             }
             item {
                 Section("5. Video") {
@@ -260,7 +289,7 @@ fun EditorScreen(vm: MainViewModel) {
                     }
                     vm.exportResult?.let { r ->
                         Spacer(Modifier.height(8.dp))
-                        Text(r.savedTo?.let { "Saved: $it" } ?: "Video taiyaar hai", style = MaterialTheme.typography.bodySmall)
+                        Text(r.savedTo?.let { "Saved: $it" } ?: "Video is ready", style = MaterialTheme.typography.bodySmall)
                         OutlinedButton(onClick = {
                             val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", r.file)
                             val i = Intent(Intent.ACTION_SEND).apply {
@@ -268,7 +297,7 @@ fun EditorScreen(vm: MainViewModel) {
                                 putExtra(Intent.EXTRA_STREAM, uri)
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
-                            ctx.startActivity(Intent.createChooser(i, "Video share karo"))
+                            ctx.startActivity(Intent.createChooser(i, "Share video"))
                         }) { Icon(Icons.Default.Share, null); Spacer(Modifier.width(6.dp)); Text("Share (YouTube / WhatsApp…)") }
                     }
                 }
@@ -280,11 +309,23 @@ fun EditorScreen(vm: MainViewModel) {
     if (confirmRebuild) {
         AlertDialog(
             onDismissRequest = { confirmRebuild = false },
-            title = { Text("Scenes dobara banayein?") },
-            text = { Text("Jin scenes ka text same rahega unki images bachi rahengi, baaki naye banenge.") },
-            confirmButton = { TextButton(onClick = { confirmRebuild = false; vm.buildScenes() }) { Text("Haan") } },
-            dismissButton = { TextButton(onClick = { confirmRebuild = false }) { Text("Nahi") } }
+            title = { Text("Re-create scenes?") },
+            text = { Text("Scenes whose text stays the same keep their images; the rest are re-created.") },
+            confirmButton = { TextButton(onClick = { confirmRebuild = false; vm.buildScenes() }) { Text("Yes") } },
+            dismissButton = { TextButton(onClick = { confirmRebuild = false }) { Text("No") } }
         )
+    }
+}
+
+private fun openUrl(ctx: Context, url: String) {
+    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+@Composable
+private fun SwitchRow(text: String, value: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(text, Modifier.weight(1f))
+        Switch(value, onChange)
     }
 }
 
@@ -325,54 +366,134 @@ private fun Label(t: String) {
 }
 
 @Composable
-private fun SceneCard(vm: MainViewModel, index: Int, s: Scene, aspect: Aspect, onPick: () -> Unit) {
+private fun StatusLine(status: String?) {
+    if (status == null) return
+    Text(
+        status, style = MaterialTheme.typography.bodySmall,
+        color = if (status.startsWith("Error")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    )
+}
+
+/** Shared action buttons: copy prompt, open ChatGPT/Gemini, paste, gallery, shared image. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ImageActions(
+    vm: MainViewModel, ctx: Context, target: ImageTarget, prompt: () -> String,
+    openGallery: (ImageTarget) -> Unit, generate: () -> Unit, generating: Boolean, label: String,
+) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FilledTonalButton(onClick = generate, enabled = !generating) { Text("🎨 Generate") }
+        OutlinedButton(onClick = { vm.pasteImage(target) }) { Text("📋 Paste") }
+        OutlinedButton(onClick = { openGallery(target) }) { Text("🖼 Gallery") }
+        if (vm.sharedImage != null) Button(onClick = { vm.useSharedImage(target) }) { Text("📥 Use shared image") }
+        TextButton(onClick = { vm.copyToClipboard(label, prompt()) }) { Text("Copy prompt") }
+        TextButton(onClick = { vm.copyToClipboard(label, prompt()); openUrl(ctx, "https://chatgpt.com/") }) { Text("Copy → ChatGPT") }
+        TextButton(onClick = { vm.copyToClipboard(label, prompt()); openUrl(ctx, "https://gemini.google.com/app") }) { Text("Copy → Gemini") }
+    }
+}
+
+@Composable
+private fun GridCard(vm: MainViewModel, g: Int, ctx: Context, openGallery: (ImageTarget) -> Unit) {
+    val p = vm.project ?: return
+    val scenes = vm.gridScenes(p, g)
+    val status = vm.sceneStatus[gridKey(g)]
+    val generating = status != null && !status.startsWith("Error")
+    Card(
+        Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Text(
+                "Grid ${g + 1} · scenes ${g * GRID_SIZE + 1}–${g * GRID_SIZE + scenes.size}",
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(6.dp))
+            Box(
+                Modifier.fillMaxWidth(if (p.aspect == Aspect.PORTRAIT) 0.6f else 1f).align(Alignment.CenterHorizontally),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    for (r in 0..1) Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        for (c in 0..1) {
+                            val s = scenes.getOrNull(r * 2 + c)
+                            Box(
+                                Modifier.weight(1f).aspectRatio(p.aspect.widthOverHeight).clip(RoundedCornerShape(6.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (s?.imageFile != null) Thumb(vm.store.file(p, s.imageFile), vm.imageVersion, Modifier.fillMaxSize())
+                                else Text(if (s == null) "—" else "${r * 2 + c + 1}", color = MaterialTheme.colorScheme.outline)
+                            }
+                        }
+                    }
+                }
+                if (generating) CircularProgressIndicator()
+            }
+            StatusLine(status)
+            Spacer(Modifier.height(4.dp))
+            ImageActions(
+                vm, ctx, ImageTarget.GridTarget(g), { vm.gridPrompt(g) }, openGallery,
+                generate = { vm.generateGrid(g) }, generating = generating, label = "Grid ${g + 1} prompt"
+            )
+        }
+    }
+}
+
+@Composable
+private fun SceneCard(
+    vm: MainViewModel, index: Int, s: Scene, aspect: Aspect, ctx: Context, compact: Boolean,
+    openGallery: (ImageTarget) -> Unit,
+) {
     val p = vm.project ?: return
     val status = vm.sceneStatus[s.id]
+    val generating = status != null && !status.startsWith("Error")
     var showPrompt by remember { mutableStateOf(false) }
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+    var showActions by remember { mutableStateOf(!compact) }
+    Card(Modifier.fillMaxWidth().padding(start = if (compact) 12.dp else 0.dp), shape = RoundedCornerShape(14.dp)) {
         Column(Modifier.padding(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Scene ${index + 1}", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Text("${formatMs(s.startMs)} – ${formatMs(s.endMs)}", style = MaterialTheme.typography.bodySmall)
             }
             Spacer(Modifier.height(6.dp))
-            Box(
-                Modifier.fillMaxWidth(if (aspect == Aspect.PORTRAIT) 0.5f else 1f)
-                    .align(Alignment.CenterHorizontally)
-                    .aspectRatio(aspect.widthOverHeight)
-                    .clip(RoundedCornerShape(10.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                if (s.imageFile != null) Thumb(vm.store.file(p, s.imageFile), vm.imageVersion, Modifier.fillMaxSize())
-                else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                    Text("Image abhi nahi bani", color = MaterialTheme.colorScheme.outline)
+            Row(verticalAlignment = Alignment.Top) {
+                Box(
+                    Modifier.width(if (aspect == Aspect.PORTRAIT) 72.dp else 128.dp)
+                        .aspectRatio(aspect.widthOverHeight)
+                        .clip(RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (s.imageFile != null) Thumb(vm.store.file(p, s.imageFile), vm.imageVersion, Modifier.fillMaxSize())
+                    else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                        Text("No image", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                    }
+                    if (generating) CircularProgressIndicator()
                 }
-                if (status != null && !status.startsWith("Error")) CircularProgressIndicator()
+                Spacer(Modifier.width(10.dp))
+                Text("🗣️ ${s.text}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             }
-            if (status != null) Text(status, style = MaterialTheme.typography.bodySmall,
-                color = if (status.startsWith("Error")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.height(6.dp))
-            Text("🗣️ ${s.text}", style = MaterialTheme.typography.bodyMedium)
+            StatusLine(status)
             if (showPrompt || s.prompt.isNotBlank()) {
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
                     s.prompt, { v -> vm.updateScene(s.id) { it.copy(prompt = v) } },
-                    label = { Text("Image prompt (khaali = script ka text)") },
+                    label = { Text("Image prompt (empty = use the script text)") },
                     minLines = 2, maxLines = 6, modifier = Modifier.fillMaxWidth()
                 )
             }
+            if (showActions) ImageActions(
+                vm, ctx, ImageTarget.SceneTarget(s.id), { vm.scenePrompt(s.id) }, openGallery,
+                generate = { vm.generateScene(s.id) }, generating = generating, label = "Scene ${index + 1} prompt"
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { vm.generateScene(s.id) }, enabled = status == null || status.startsWith("Error")) {
-                    Icon(Icons.Default.Refresh, "Image banao")
-                }
-                IconButton(onClick = onPick) { Icon(Icons.Default.Edit, "Gallery se image") }
+                if (compact) TextButton(onClick = { showActions = !showActions }) { Text(if (showActions) "Less" else "Image…") }
                 TextButton(onClick = { showPrompt = !showPrompt }) { Text("Prompt") }
-                TextButton(onClick = { vm.splitScene(s.id) }) { Text("Todo") }
+                TextButton(onClick = { vm.splitScene(s.id) }) { Text("Split") }
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = { vm.deleteScene(s.id) }) { Icon(Icons.Default.Delete, "Hatao") }
+                IconButton(onClick = { vm.deleteScene(s.id) }) { Icon(Icons.Default.Delete, "Delete") }
             }
             if (index > 0) Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Shuruaat khiskao:", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                Text("Move start:", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                 TextButton(onClick = { vm.shiftSceneStart(s.id, -250) }) { Text("◀ 0.25s") }
                 TextButton(onClick = { vm.shiftSceneStart(s.id, 250) }) { Text("0.25s ▶") }
             }

@@ -73,7 +73,7 @@ fun HomeScreen(vm: MainViewModel) {
             ExtendedFloatingActionButton(
                 onClick = { vm.newProject() },
                 icon = { Icon(Icons.Default.Add, null) },
-                text = { Text("Nayi Video") }
+                text = { Text("New video") }
             )
         }
     ) { pad ->
@@ -82,11 +82,11 @@ fun HomeScreen(vm: MainViewModel) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("🎨", style = MaterialTheme.typography.displayMedium)
                     Spacer(Modifier.height(12.dp))
-                    Text("Script + Voiceover do,", style = MaterialTheme.typography.titleMedium)
-                    Text("AI colour images banayega aur", style = MaterialTheme.typography.titleMedium)
-                    Text("voiceover ke saath bina haath ke draw karega.", style = MaterialTheme.typography.titleMedium)
+                    Text("Give a script + voiceover.", style = MaterialTheme.typography.titleMedium)
+                    Text("AI makes colour images and draws them", style = MaterialTheme.typography.titleMedium)
+                    Text("in sync with your voice — no hand.", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(16.dp))
-                    Text("Shuru karne ke liye 'Nayi Video' dabao", color = MaterialTheme.colorScheme.primary)
+                    Text("Tap 'New video' to start", color = MaterialTheme.colorScheme.primary)
                 }
             }
         } else {
@@ -126,10 +126,10 @@ fun HomeScreen(vm: MainViewModel) {
     toDelete?.let { p ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text("Delete karein?") },
-            text = { Text("\"${p.name}\" aur uski saari images hat jayengi.") },
+            title = { Text("Delete project?") },
+            text = { Text("\"${p.name}\" and all its images will be removed.") },
             confirmButton = { TextButton(onClick = { vm.delete(p); toDelete = null }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Nahi") } }
+            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Cancel") } }
         )
     }
 }
@@ -154,7 +154,7 @@ fun SettingsScreen(vm: MainViewModel) {
         s.geminiKey = geminiKey; s.geminiTextModel = geminiText; s.geminiImageModel = geminiImage
         s.openaiKey = openaiKey; s.openaiBase = openaiBase; s.openaiImageModel = openaiImage; s.openaiTextModel = openaiText
         s.pollinationsModel = polModel; s.pollinationsToken = polToken
-        vm.message = "Settings save ho gayi"
+        vm.message = "Settings saved"
         vm.screen = if (vm.project != null) Screen.Editor else Screen.Home
     }
 
@@ -169,7 +169,11 @@ fun SettingsScreen(vm: MainViewModel) {
             Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("Image kaun banayega?", style = MaterialTheme.typography.titleMedium)
+            Text("Image generator", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "No key at all? You can still make images: in the editor tap 'Copy prompt', make the image in the ChatGPT or Gemini app, then 'Paste' it.",
+                style = MaterialTheme.typography.bodySmall
+            )
             ImageProviderType.entries.forEach { t ->
                 Row(
                     Modifier.fillMaxWidth().selectable(provider == t) { provider = t },
@@ -182,23 +186,23 @@ fun SettingsScreen(vm: MainViewModel) {
             HorizontalDivider()
             Text("Google Gemini", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Key: aistudio.google.com → Get API key. Gemini key hone par 'Smart Prompts' aur 'AI Sync' (voiceover sun kar timing) best chalte hain.",
+                "Get a key at aistudio.google.com → Get API key. With a Gemini key, Smart Prompts and AI Sync work best. Image generation may need a paid plan.",
                 style = MaterialTheme.typography.bodySmall
             )
             KeyField("Gemini API key", geminiKey) { geminiKey = it }
             OutlinedTextField(geminiImage, { geminiImage = it }, label = { Text("Image model") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(geminiText, { geminiText = it }, label = { Text("Text/Audio model") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             HorizontalDivider()
-            Text("OpenAI (ya koi bhi OpenAI-compatible API)", style = MaterialTheme.typography.titleMedium)
+            Text("OpenAI (or any OpenAI-compatible API)", style = MaterialTheme.typography.titleMedium)
             KeyField("API key", openaiKey) { openaiKey = it }
             OutlinedTextField(openaiBase, { openaiBase = it }, label = { Text("Base URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(openaiImage, { openaiImage = it }, label = { Text("Image model") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(openaiText, { openaiText = it }, label = { Text("Text model (prompts ke liye)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(openaiText, { openaiText = it }, label = { Text("Text model (for prompts)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             HorizontalDivider()
-            Text("Pollinations (free)", style = MaterialTheme.typography.titleMedium)
-            Text("Bina key ke chalta hai. Kabhi busy ho to thoda ruk kar dobara try karo.", style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(polModel, { polModel = it }, label = { Text("Model (flux, turbo…)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            KeyField("Token (optional)", polToken) { polToken = it }
+            Text("Pollinations", style = MaterialTheme.typography.titleMedium)
+            Text("Pollinations now needs a key: sign in free at enter.pollinations.ai and create a secret key (sk_…). Without a key the old free server is tried, but it often fails.", style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(polModel, { polModel = it }, label = { Text("Model (empty = default)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            KeyField("Pollinations key (sk_…)", polToken) { polToken = it }
             Spacer(Modifier.height(40.dp))
         }
     }

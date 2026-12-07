@@ -32,10 +32,10 @@ enum class Aspect(val label: String, val ratio: String) {
 }
 
 enum class RevealStyle(val label: String) {
-    SKETCH_BRUSH("Sketch → Brush se rang"),
-    SKETCH_FOLLOW("Sketch → Lines ke saath rang"),
-    SKETCH_SPOT("Sketch → Beech se rang"),
-    SKETCH_FADE("Sketch → Fade rang"),
+    SKETCH_BRUSH("Sketch → Brush paint"),
+    SKETCH_FOLLOW("Sketch → Paint along lines"),
+    SKETCH_SPOT("Sketch → Color from center"),
+    SKETCH_FADE("Sketch → Fade in color"),
 }
 
 data class ArtStyle(val name: String, val prompt: String)
@@ -111,7 +111,7 @@ data class Scene(
 
 data class Project(
     val id: String = UUID.randomUUID().toString(),
-    val name: String = "Nayi Video",
+    val name: String = "New Video",
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val script: String = "",
@@ -122,6 +122,8 @@ data class Project(
     val hasSrt: Boolean = false,
     /** Timing kahan se aayi: "auto" (offline), "srt", "ai", "estimate". */
     val syncMode: String = "",
+    /** true = images are made 4 at a time as one 2x2 grid image, then split. */
+    val gridMode: Boolean = true,
     val scenes: List<Scene> = emptyList(),
     val aspect: Aspect = Aspect.LANDSCAPE,
     val styleIndex: Int = 0,
@@ -149,6 +151,7 @@ data class Project(
         .put("cues", JSONArray().apply { cues.forEach { put(it.toJson()) } })
         .put("hasSrt", hasSrt)
         .put("syncMode", syncMode)
+        .put("gridMode", gridMode)
         .put("scenes", JSONArray().apply { scenes.forEach { put(it.toJson()) } })
         .put("aspect", aspect.name).put("styleIndex", styleIndex)
         .put("characterNotes", characterNotes).put("secondsPerImage", secondsPerImage)
@@ -171,6 +174,7 @@ data class Project(
                 cues = cues,
                 hasSrt = o.optBoolean("hasSrt"),
                 syncMode = o.optString("syncMode"),
+                gridMode = o.optBoolean("gridMode", true),
                 scenes = scenes,
                 aspect = runCatching { Aspect.valueOf(o.optString("aspect")) }.getOrDefault(Aspect.LANDSCAPE),
                 styleIndex = o.optInt("styleIndex"),

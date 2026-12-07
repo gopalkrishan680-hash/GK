@@ -1,60 +1,59 @@
 # AI Draw Studio (Android)
 
-Script + voiceover do → app har line ke liye **AI colour image** banata hai →
-phir wo image **bina haath ke** (no hand) voiceover ke saath-saath draw hoti hai:
-pehle pen se outline lines banti hain, phir rang bharta hai. Aakhir mein MP4 export.
+Give a script + voiceover → the app makes **AI colour images** for every line →
+each image is **drawn without a hand**, in sync with the voiceover: first the outline
+is sketched, then colour is painted in. Export as MP4.
 
-## Kaise chalayein (step by step)
+## How to use
 
-1. **Nayi Video** dabao.
-2. **Script** paste karo (Hindi / Hinglish / English) ya `.txt` file chuno.
-3. **Voiceover chuno** (mp3 / wav / m4a…).
-4. **Sync apne aap hota hai (offline, by default)** — app voiceover ko phone par hi sun kar
-   (bina internet, bina key) pauses dhoondhta hai aur har sentence ko sahi jagah jod deta hai.
-   Script pehle se likhi ho to voiceover chunte hi scenes sync ho kar ban jaate hain.
-   Extra options (zaroorat ho to hi):
-   - **SRT file** → subtitle file ka exact time.
-   - **✨ AI Sync** → Gemini se timing (Gemini key chahiye).
-5. **Style** chuno: video size (16:9 / 9:16 Shorts / 1:1), art style, characters ka description
-   (har image mein same dikhenge), drawing animation, har image kitne second.
-6. **🎬 Scenes banao** → script scenes mein bant jaati hai, har scene ka time voiceover se.
-7. (Optional) **✨ Smart Prompts** → AI har scene ke liye achha English image prompt likhta hai
-   (Hindi script se bhi badhiya images aati hain). Bina key ke bhi free chalta hai.
-8. **🎨 Images banao** → har scene ki colour image.
-9. **▶ Preview** → voiceover ke saath live drawing dekho.
-10. **⬇ Export MP4** → video `Movies/AIDrawStudio` mein save, seedha Share bhi kar sakte ho.
+1. Tap **New video**.
+2. Paste your **script** (any language) or load a `.txt` file.
+3. **Choose voiceover** (mp3 / wav / m4a…).
+   **Sync is automatic and offline**: the app listens to the voiceover on the phone
+   (no internet, no key), finds the pauses and times every sentence. If the script is
+   already written, scenes are created and synced as soon as you pick the voiceover.
+   Optional extras: an **SRT** file, or **✨ AI Sync** (Gemini key).
+4. Pick a **style**: video size (16:9 / 9:16 Shorts / 1:1), art style, characters
+   (kept the same in every image), drawing animation, seconds per image.
+5. **🎬 Create scenes**.
+6. Make the images — **2x2 grid mode** is on by default: one image holds 4 scenes,
+   and the app cuts it into 4 scene images automatically (faster, characters stay consistent).
+   - **🎨 Generate** with an API key (Pollinations, Gemini or OpenAI), or
+   - **No key:** tap **Copy prompt** (or **Copy → ChatGPT / Gemini**), make the image in
+     that app, long-press it → **Copy**, come back and tap **📋 Paste**.
+     You can also **Share** the image from ChatGPT/Gemini/Gallery to **AI Draw Studio**
+     and tap **📥 Use shared image**, or pick it from the **🖼 Gallery**.
+7. **▶ Preview** — watch the live drawing with your voiceover.
+8. **⬇ Export MP4** — saved to `Movies/AIDrawStudio`, with a Share button.
 
 ## Features
 
-- Image AI: **Pollinations (free, bina key)**, **Google Gemini**, **OpenAI / koi bhi OpenAI-compatible API**.
-- Hand-free drawing: image se apne-aap line-art nikalta hai (edge + ink detection, thinning,
-  stroke tracing) aur lines ko natural order mein (paas-paas wali pehle) draw karta hai.
-- 4 rang bharne ke style: Brush, Lines ke saath, Beech se, Fade.
-- **Offline auto-sync (default):** voiceover ki loudness se pauses nikal kar Dynamic Programming se
-  har sentence ka start time — internet ki zaroorat nahi.
-- Drawing ka speed scene ki voiceover lambai ke hisaab se — awaaz aur drawing saath khatam.
-- Subtitles (current line), halka Ken-Burns zoom, 720p / 1080p, 24 / 30 fps.
-- Har scene: prompt edit, dobara banao, gallery se apni image, scene todo / hatao, time ±0.25s.
-- Character consistency: characters ka description + fixed seed har image mein.
-- Projects auto-save, duplicate, delete.
+- Offline voiceover auto-sync (default), plus SRT and Gemini AI Sync.
+- 2x2 grid generation with automatic gutter detection and splitting; paste from clipboard,
+  share-into-app, gallery, or per-scene images.
+- Image AI: Pollinations (free key), Google Gemini, OpenAI or any OpenAI-compatible API.
+- Smart prompts: AI writes an English visual prompt for every scene.
+- Hand-free drawing: line art is extracted from the image (edges + ink lines, thinning,
+  stroke tracing) and drawn in a natural order; 4 colour-reveal styles.
+- Subtitles, gentle Ken-Burns zoom, 720p / 1080p, 24 / 30 fps.
+- Per scene: edit prompt, regenerate, split, delete, nudge start ±0.25 s.
 
-## APK kahan milega
+## API keys (all optional)
 
-GitHub par **Actions → Android APK → latest run → Artifacts → AIDrawStudio-apk**.
-Zip kholo, `app-debug.apk` phone par install karo ("Unknown apps" allow karna padega).
+- **Pollinations:** sign in free at enter.pollinations.ai and create a secret key (`sk_…`).
+  Pollinations no longer allows key-less image generation reliably; without a key the old
+  free server is tried but often fails.
+- **Gemini:** aistudio.google.com → Get API key (best for Smart prompts and AI Sync).
+- **OpenAI:** platform.openai.com.
 
-## Khud build karna
+## Get the APK
+
+GitHub → **Actions → Android APK → latest run → Artifacts → AIDrawStudio-apk**.
+
+## Build yourself
 
 ```bash
 cd android-app
-./gradlew assembleDebug        # APK: app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew testDebugUnitTest    # tests
 ```
-
-Android Studio (Ladybug ya naya) mein `android-app` folder kholo, ya JDK 17 + Android SDK 35 chahiye.
-
-## Dhyan dein
-
-- Gemini / OpenAI model naam Settings mein badal sakte ho (naye model aane par).
-- Lambi video ka export kuch minute leta hai; export ke time app khula rakho.
-- AI Sync ke liye voiceover 18 MB se chhota ho.

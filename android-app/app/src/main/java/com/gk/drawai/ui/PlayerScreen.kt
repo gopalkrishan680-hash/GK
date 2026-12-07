@@ -161,7 +161,7 @@ fun PlayerScreen(vm: MainViewModel) {
             Spacer(Modifier.height(10.dp))
             val sceneIdx = Timing.sceneIndexAt(p.scenes, pos)
             Text(
-                if (sceneIdx >= 0) "Scene ${sceneIdx + 1}/${p.scenes.size}" else "Koi scene nahi",
+                if (sceneIdx >= 0) "Scene ${sceneIdx + 1}/${p.scenes.size}" else "No scenes",
                 style = MaterialTheme.typography.labelLarge
             )
             Slider(
@@ -174,14 +174,14 @@ fun PlayerScreen(vm: MainViewModel) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(formatMs(pos))
                 Row {
-                    IconButton(onClick = { clock.seek(0); pos = 0 }) { Icon(Icons.Default.Refresh, "Shuru se") }
+                    IconButton(onClick = { clock.seek(0); pos = 0 }) { Icon(Icons.Default.Refresh, "Restart") }
                     FilledIconButton(onClick = { if (clock.playing) clock.pause() else clock.play(); playing = clock.playing }) {
                         if (playing) Text("❚❚") else Icon(Icons.Default.PlayArrow, "Play")
                     }
                 }
                 Text(formatMs(p.totalDurationMs))
             }
-            if (player == null && p.audioFile != null) Text("Voiceover chal nahi paya", color = MaterialTheme.colorScheme.error)
+            if (player == null && p.audioFile != null) Text("Could not play the voiceover", color = MaterialTheme.colorScheme.error)
         }
     }
 }

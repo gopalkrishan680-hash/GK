@@ -38,9 +38,9 @@ class VideoExporter(
         var audioTmp: File? = null
         val audioSrc = project.audioFile?.let { store.file(project, it) }?.takeIf { it.exists() }
         if (audioSrc != null) {
-            onProgress(0f, "Voiceover taiyaar ho raha hai…")
+            onProgress(0f, "Preparing voiceover…")
             audioTmp = File(cacheDir, "export_audio.m4a").apply { delete() }
-            AudioTranscoder.toAac(audioSrc, audioTmp, { onProgress(it * 0.08f, "Voiceover taiyaar ho raha hai…") }, cancelled)
+            AudioTranscoder.toAac(audioSrc, audioTmp, { onProgress(it * 0.08f, "Preparing voiceover…") }, cancelled)
         }
 
         // 2) Video encoder
@@ -74,7 +74,7 @@ class VideoExporter(
         var outputDone = false
         try {
             while (!outputDone) {
-                if (cancelled()) throw CancellationException("Export cancel kiya")
+                if (cancelled()) throw CancellationException("Export cancelled")
                 if (!inputDone) {
                     val idx = encoder.dequeueInputBuffer(10_000)
                     if (idx >= 0) {
@@ -93,11 +93,11 @@ class VideoExporter(
                             }
                             frame.getPixels(argb, 0, w, 0, 0, w, h)
                             val cap = encoder.getInputBuffer(idx)?.capacity() ?: (w * h * 3 / 2)
-                            val img = encoder.getInputImage(idx) ?: throw IOException("Encoder image nahi mili")
+                            val img = encoder.getInputImage(idx) ?: throw IOException("Encoder gave no input image")
                             fillYuv(img, argb, w, h)
                             encoder.queueInputBuffer(idx, 0, min(cap, w * h * 3 / 2), pts, 0)
                             frameNo++
-                            if (frameNo % 5 == 0) onProgress(0.08f + 0.92f * frameNo / totalFrames, "Video ban raha hai… ${frameNo}/$totalFrames frames")
+                            if (frameNo % 5 == 0) onProgress(0.08f + 0.92f * frameNo / totalFrames, "Rendering video… ${frameNo}/$totalFrames frames")
                         }
                     }
                 }
@@ -147,7 +147,7 @@ class VideoExporter(
                     ex.advance()
                 }
             }
-            onProgress(1f, "Ho gaya!")
+            onProgress(1f, "Done!")
         } finally {
             runCatching { encoder.stop() }
             encoder.release()
@@ -211,7 +211,7 @@ object AudioTranscoder {
         ex.setDataSource(src.path)
         val track = (0 until ex.trackCount).firstOrNull {
             ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
-        } ?: throw IOException("Voiceover file mein audio nahi mila")
+        } ?: throw IOException("No audio track found in the voiceover file")
         ex.selectTrack(track)
         val inFmt = ex.getTrackFormat(track)
         val durUs = if (inFmt.containsKey(MediaFormat.KEY_DURATION)) inFmt.getLong(MediaFormat.KEY_DURATION) else 0L
@@ -250,7 +250,7 @@ object AudioTranscoder {
 
         try {
             while (!encDone) {
-                if (cancelled()) throw CancellationException("Export cancel kiya")
+                if (cancelled()) throw CancellationException("Export cancelled")
                 if (!extractorDone) {
                     val i = dec.dequeueInputBuffer(5_000)
                     if (i >= 0) {
@@ -284,7 +284,7 @@ object AudioTranscoder {
                 }
                 val e = enc
                 if (e == null) {
-                    if (decoderDone) throw IOException("Voiceover decode nahi hua")
+                    if (decoderDone) throw IOException("Could not decode the voiceover")
                     continue
                 }
                 if (!encInputDone) {
