@@ -103,12 +103,22 @@ object Timing {
         }
     }
 
-    /** Project ke liye cues + scenes taiyaar karo. */
-    fun build(project: Project): Project {
-        val cues = if (project.hasSrt && project.cues.isNotEmpty()) project.cues
-        else estimateCues(splitSentences(project.script), project.audioDurationMs)
+    /**
+     * Project ke liye cues + scenes taiyaar karo.
+     * Priority: SRT / AI timing → offline auto-sync (envelope diya ho to) → andaza.
+     */
+    fun build(project: Project, envelope: Envelope? = null): Project {
+        val (cues, mode) = when {
+            project.hasSrt && project.cues.isNotEmpty() -> project.cues to project.syncMode.ifBlank { "srt" }
+            envelope != null -> {
+                val sentences = splitSentences(project.script)
+                val starts = OfflineAligner.align(envelope, sentences)
+                cuesFromStarts(sentences, starts, maxOf(project.audioDurationMs, envelope.durationMs)) to "auto"
+            }
+            else -> estimateCues(splitSentences(project.script), project.audioDurationMs) to "estimate"
+        }
         val scenes = groupIntoScenes(cues, project.secondsPerImage, project.audioDurationMs)
-        return project.copy(cues = cues, scenes = scenes)
+        return project.copy(cues = cues, scenes = scenes, syncMode = mode)
     }
 
     /** AI sync ke baad sentence start times se cues. */

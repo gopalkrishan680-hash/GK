@@ -9,10 +9,12 @@ pehle pen se outline lines banti hain, phir rang bharta hai. Aakhir mein MP4 exp
 1. **Nayi Video** dabao.
 2. **Script** paste karo (Hindi / Hinglish / English) ya `.txt` file chuno.
 3. **Voiceover chuno** (mp3 / wav / m4a…).
-4. Timing ke liye inmein se ek:
-   - **SRT file** do → sabse exact sync.
-   - **✨ AI Sync** → Gemini voiceover sun kar har line ka time nikalta hai (Gemini key chahiye).
-   - Kuch nahi → script ki lambai se andaza.
+4. **Sync apne aap hota hai (offline, by default)** — app voiceover ko phone par hi sun kar
+   (bina internet, bina key) pauses dhoondhta hai aur har sentence ko sahi jagah jod deta hai.
+   Script pehle se likhi ho to voiceover chunte hi scenes sync ho kar ban jaate hain.
+   Extra options (zaroorat ho to hi):
+   - **SRT file** → subtitle file ka exact time.
+   - **✨ AI Sync** → Gemini se timing (Gemini key chahiye).
 5. **Style** chuno: video size (16:9 / 9:16 Shorts / 1:1), art style, characters ka description
    (har image mein same dikhenge), drawing animation, har image kitne second.
 6. **🎬 Scenes banao** → script scenes mein bant jaati hai, har scene ka time voiceover se.
@@ -28,6 +30,8 @@ pehle pen se outline lines banti hain, phir rang bharta hai. Aakhir mein MP4 exp
 - Hand-free drawing: image se apne-aap line-art nikalta hai (edge + ink detection, thinning,
   stroke tracing) aur lines ko natural order mein (paas-paas wali pehle) draw karta hai.
 - 4 rang bharne ke style: Brush, Lines ke saath, Beech se, Fade.
+- **Offline auto-sync (default):** voiceover ki loudness se pauses nikal kar Dynamic Programming se
+  har sentence ka start time — internet ki zaroorat nahi.
 - Drawing ka speed scene ki voiceover lambai ke hisaab se — awaaz aur drawing saath khatam.
 - Subtitles (current line), halka Ken-Burns zoom, 720p / 1080p, 24 / 30 fps.
 - Har scene: prompt edit, dobara banao, gallery se apni image, scene todo / hatao, time ±0.25s.

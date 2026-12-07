@@ -120,6 +120,8 @@ data class Project(
     val audioDurationMs: Long = 0,
     val cues: List<Cue> = emptyList(),
     val hasSrt: Boolean = false,
+    /** Timing kahan se aayi: "auto" (offline), "srt", "ai", "estimate". */
+    val syncMode: String = "",
     val scenes: List<Scene> = emptyList(),
     val aspect: Aspect = Aspect.LANDSCAPE,
     val styleIndex: Int = 0,
@@ -146,6 +148,7 @@ data class Project(
         .put("audioDurationMs", audioDurationMs)
         .put("cues", JSONArray().apply { cues.forEach { put(it.toJson()) } })
         .put("hasSrt", hasSrt)
+        .put("syncMode", syncMode)
         .put("scenes", JSONArray().apply { scenes.forEach { put(it.toJson()) } })
         .put("aspect", aspect.name).put("styleIndex", styleIndex)
         .put("characterNotes", characterNotes).put("secondsPerImage", secondsPerImage)
@@ -167,6 +170,7 @@ data class Project(
                 audioDurationMs = o.optLong("audioDurationMs"),
                 cues = cues,
                 hasSrt = o.optBoolean("hasSrt"),
+                syncMode = o.optString("syncMode"),
                 scenes = scenes,
                 aspect = runCatching { Aspect.valueOf(o.optString("aspect")) }.getOrDefault(Aspect.LANDSCAPE),
                 styleIndex = o.optInt("styleIndex"),

@@ -162,12 +162,20 @@ fun EditorScreen(vm: MainViewModel) {
                         OutlinedButton(onClick = { pickSrt.launch("*/*") }) { Text("SRT (optional)") }
                         OutlinedButton(onClick = { vm.aiSync() }) { Text("✨ AI Sync") }
                     }
-                    if (p.hasSrt) Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("⏱️ ${p.cues.size} timed lines (exact sync)", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { vm.clearSrt() }) { Text("Hatao") }
+                    val syncText = when {
+                        p.syncMode == "srt" && p.hasSrt -> "⏱️ SRT se sync · ${p.cues.size} lines"
+                        p.syncMode == "ai" && p.hasSrt -> "✨ AI (Gemini) se sync · ${p.cues.size} lines"
+                        p.syncMode == "auto" -> "✅ Auto-sync (offline) · ${p.cues.size} lines voiceover ke pauses se mili"
+                        p.audioFile != null -> "Auto-sync ON — 'Scenes banao' dabate hi voiceover se apne aap sync hoga"
+                        else -> "Voiceover do — sync apne aap (offline) hoga"
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(syncText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                        if (p.hasSrt) TextButton(onClick = { vm.clearSrt() }) { Text("Auto-sync par wapas") }
                     }
                     Text(
-                        "Timing: SRT do, ya 'AI Sync' dabao (Gemini voiceover sun kar har line ka time nikalega), warna script ki lambai se andaza lagega.",
+                        "By default app voiceover ko phone par hi (bina internet) sun kar har line ka time nikalta hai. " +
+                            "Script badli ho to 'Scenes banao' dobara dabao. SRT ya AI Sync sirf extra exact timing ke liye hain.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
                     )
                 }

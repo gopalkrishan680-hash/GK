@@ -25,6 +25,8 @@ import com.gk.drawai.data.ProjectStore
 import com.gk.drawai.export.VideoExporter
 import com.gk.drawai.model.Project
 import com.gk.drawai.model.Scene
+import com.gk.drawai.timing.AudioAnalyzer
+import com.gk.drawai.timing.Envelope
 import com.gk.drawai.timing.Timing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -41,6 +43,8 @@ sealed interface Screen {
     data object Player : Screen
     data object Settings : Screen
 }
+
+private const val ENV_FILE = "voiceover.env"
 
 class ExportResult(val file: File, val savedTo: String?)
 
@@ -160,10 +164,55 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } finally { release() }
         }
         if (dur <= 0) throw IllegalStateException("Ye audio file padhi nahi ja sakti")
+        store.file(p, ENV_FILE).delete()
         withContext(Dispatchers.Main) {
             update(true) { it.copy(audioFile = fileName, audioName = name, audioDurationMs = dur) }
-            message = "Voiceover jud gaya (${com.gk.drawai.model.formatMs(dur)})"
         }
+        // By default: script ho to turant offline auto-sync karke scenes bana do
+        val cur = project
+        if (cur != null && cur.script.isNotBlank() && !cur.hasSrt) {
+            val msg = doBuildScenes()
+            withContext(Dispatchers.Main) { message = "Voiceover jud gaya. $msg" }
+        } else {
+            busy = "Voiceover analyse ho raha hai…"
+            envelopeFor(cur ?: p)
+            withContext(Dispatchers.Main) { message = "Voiceover jud gaya (${com.gk.drawai.model.formatMs(dur)}). Ab script likh kar 'Scenes banao' dabao — sync apne aap hoga." }
+        }
+    }
+
+    /** Voiceover ka loudness envelope (cache file mein, dobara decode na karna pade). */
+    private fun envelopeFor(p: Project): Envelope? {
+        val audio = p.audioFile?.let { store.file(p, it) }?.takeIf { it.exists() } ?: return null
+        val cache = store.file(p, ENV_FILE)
+        if (cache.exists() && cache.lastModified() >= audio.lastModified()) Envelope.load(cache)?.let { return it }
+        busy = "Voiceover sun raha hoon (offline)…"
+        val env = AudioAnalyzer.envelope(audio) { progress = it }
+        progress = null
+        runCatching { env.save(cache) }
+        return env
+    }
+
+    /** Scenes banao + auto-sync. Background thread par chalta hai. @return user ke liye message */
+    private suspend fun doBuildScenes(): String {
+        val p = withContext(Dispatchers.Main) { flushSave(); project } ?: return ""
+        val env = if (!(p.hasSrt && p.cues.isNotEmpty())) {
+            runCatching { envelopeFor(p) }.getOrNull()
+        } else null
+        busy = "Scenes ban rahe hain…"
+        val built = Timing.build(p, env)
+        // Agar same text wala scene pehle se tha to uski image/prompt rakh lo
+        val old = p.scenes.associateBy { it.text }
+        val merged = built.scenes.map { s ->
+            old[s.text]?.let { o -> s.copy(id = o.id, prompt = o.prompt, imageFile = o.imageFile) } ?: s
+        }
+        withContext(Dispatchers.Main) { update(true) { cur -> built.copy(scenes = merged, script = cur.script, name = cur.name) } }
+        val how = when (built.syncMode) {
+            "auto" -> "Voiceover se auto-sync (offline) ho gaya ✓"
+            "srt" -> "SRT timing se sync ✓"
+            "ai" -> "AI timing se sync ✓"
+            else -> "Voiceover nahi hai, time andaze se"
+        }
+        return "${merged.size} scenes ban gaye. $how"
     }
 
     fun importSrt(uri: Uri) = runTask("Subtitles padh raha hoon…") {
@@ -172,7 +221,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         withContext(Dispatchers.Main) {
             update(true) { p ->
                 p.copy(
-                    cues = cues, hasSrt = true,
+                    cues = cues, hasSrt = true, syncMode = "srt",
                     script = p.script.ifBlank { cues.joinToString("\n") { it.text } },
                 )
             }
@@ -180,7 +229,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun clearSrt() = update(true) { it.copy(hasSrt = false, cues = emptyList()) }
+    /** SRT/AI timing hatao → wapas default offline auto-sync. */
+    fun clearSrt() {
+        update(true) { it.copy(hasSrt = false, cues = emptyList(), syncMode = "") }
+        buildScenes()
+    }
 
     fun importScript(uri: Uri) = runTask("Script padh raha hoon…") {
         val text = readText(uri)
@@ -194,14 +247,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (p.script.isBlank() && !(p.hasSrt && p.cues.isNotEmpty())) {
             message = "Pehle script likho ya SRT import karo"; return
         }
-        val built = Timing.build(p)
-        // Agar same text wala scene pehle se tha to uski image/prompt rakh lo
-        val old = p.scenes.associateBy { it.text }
-        val merged = built.scenes.map { s ->
-            old[s.text]?.let { o -> s.copy(id = o.id, prompt = o.prompt, imageFile = o.imageFile) } ?: s
+        runTask("Scenes ban rahe hain…") {
+            val msg = doBuildScenes()
+            withContext(Dispatchers.Main) { message = msg }
         }
-        update(true) { built.copy(scenes = merged) }
-        message = "${merged.size} scenes ban gaye" + if (p.audioDurationMs == 0L) " (voiceover nahi hai, time andaze se)" else ""
     }
 
     fun aiSync() {
@@ -214,9 +263,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val starts = TextAi(settings).alignAudio(audio, sentences)
             val cues = Timing.cuesFromStarts(sentences, starts, p.audioDurationMs)
             withContext(Dispatchers.Main) {
-                update(true) { it.copy(cues = cues, hasSrt = true) }
-                buildScenes()
-                message = "AI Sync ho gaya! Har line ka time voiceover se mila diya."
+                update(true) { it.copy(cues = cues, hasSrt = true, syncMode = "ai") }
+            }
+            val msg = doBuildScenes()
+            withContext(Dispatchers.Main) {
+                message = "AI Sync ho gaya! $msg"
             }
         }
     }
