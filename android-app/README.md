@@ -66,6 +66,13 @@ say. This needs the offline sync (the voiceover is analysed on *Create scenes*);
 timing it falls back to spreading time over the letters. A typed text that is not in the line
 appears just after the scene starts.
 
+**Text language:** Same as script, English, Hindi (Devanagari) or Hinglish (Roman letters). When the
+text must change language it is translated by AI (Gemini / OpenAI / Pollinations, whichever key is
+set) together with its full narration line and the story as context, so the meaning is right and not
+word by word; numbers, ₹ amounts, names and acronyms (AQI) are kept. Every translation can be
+corrected by hand in the Scenes tab, and it is saved with the project. The translated text still
+appears exactly when its original words are spoken. Texts you type yourself are shown as typed.
+
 ## YouTube Kit
 
 - AI title ideas, description, tags and hashtags (English / Hindi / Hinglish); simple offline kit without a key.

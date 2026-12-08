@@ -199,6 +199,25 @@ fun TextSection(vm: MainViewModel) {
                 }
             }
         }
+        Text("Text language", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            com.gk.drawai.model.TextLang.entries.forEach { l ->
+                FilterChip(p.textLang == l, { vm.setTextLang(l) }, label = { Text(l.label) })
+            }
+        }
+        if (p.textLang != com.gk.drawai.model.TextLang.SAME) {
+            val pending = remember(p) { TextPicker.untranslated(p).size }
+            Text(
+                "Script is in ${TextPicker.scriptLang(p).label}. Texts are translated by AI using their full line for " +
+                    "the right meaning; you can correct any of them in the Scenes tab. They still appear exactly when " +
+                    "their words are spoken." + if (pending > 0) "\n⚠ $pending not translated yet." else "",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+            )
+            Row {
+                if (pending > 0) TextButton(onClick = { vm.translateTexts(all = false) }) { Text("🌐 Translate now") }
+                TextButton(onClick = { vm.translateTexts(all = true) }) { Text("🔄 Translate all again") }
+            }
+        }
         Text("Text animation", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextAnim.entries.forEach { a ->
@@ -213,7 +232,10 @@ fun TextSection(vm: MainViewModel) {
         val list = texts.withIndex().filter { it.value != null }.take(6)
         if (list.isNotEmpty()) {
             Text("On screen (${texts.count { it != null }} of ${texts.size} scenes):", style = MaterialTheme.typography.labelLarge)
-            list.forEach { (i, t) -> Text("Scene ${i + 1}: “$t”", style = MaterialTheme.typography.bodySmall) }
+            list.forEach { (i, t) ->
+                val shown = TextPicker.display(p, i, t!!)
+                Text("Scene ${i + 1}: “$shown”" + if (shown != t) "  ← $t" else "", style = MaterialTheme.typography.bodySmall)
+            }
             Text("Change or remove any of them in the Scenes tab.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
         }
     }
@@ -224,15 +246,29 @@ fun TextSection(vm: MainViewModel) {
 @Composable
 fun SceneTextFill(vm: MainViewModel, s: Scene, autoText: String?, fillId: Int) {
     var open by remember { mutableStateOf(false) }
+    val p = vm.project
+    val shownAuto = autoText?.let { a ->
+        if (p != null && TextPicker.needsTranslation(p, a)) p.textTr[TextPicker.key(p.textLang, a)]?.takeIf { it.isNotBlank() } ?: a else a
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            "🔤 " + (if (s.onText == "") "No text" else (s.onText ?: autoText)?.let { "“$it”" } ?: "No text") +
+            "🔤 " + (if (s.onText == "") "No text" else (s.onText ?: shownAuto)?.let { "“$it”" } ?: "No text") +
                 "   🎨 ${FillStyles.get(fillId).family.label}",
             style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f)
         )
         TextButton(onClick = { open = !open }) { Text(if (open) "Done" else "Text & fill") }
     }
     if (!open) return
+    if (p != null && s.onText == null && autoText != null && TextPicker.needsTranslation(p, autoText)) {
+        val k = TextPicker.key(p.textLang, autoText)
+        OutlinedTextField(
+            p.textTr[k] ?: "", { v -> vm.setTranslation(autoText, v) },
+            label = { Text("${p.textLang.label} text on screen") },
+            placeholder = { Text("Not translated yet: $autoText") },
+            supportingText = { Text("Spoken: “$autoText” — edit to correct the translation") },
+            singleLine = true, modifier = Modifier.fillMaxWidth()
+        )
+    }
     OutlinedTextField(
         s.onText ?: "", { v -> vm.updateScene(s.id) { it.copy(onText = v.ifEmpty { null }) } },
         label = { Text("On-screen text") }, placeholder = { Text(autoText?.let { "Auto: $it" } ?: "Auto: none") },

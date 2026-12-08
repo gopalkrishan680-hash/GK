@@ -307,6 +307,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------------- On-screen text language ----------------
+
+    fun setTextLang(lang: com.gk.drawai.model.TextLang) {
+        update(true) { it.copy(textLang = lang) }
+        if (lang != com.gk.drawai.model.TextLang.SAME) translateTexts(all = false)
+    }
+
+    /** Your own correction of one translation. */
+    fun setTranslation(source: String, value: String) = update { p ->
+        val k = com.gk.drawai.board.TextPicker.key(p.textLang, source)
+        p.copy(textTr = if (value.isBlank()) p.textTr - k else p.textTr + (k to value))
+    }
+
+    /** Translates the on-screen texts with AI ([all] = again, also the ones already done). */
+    fun translateTexts(all: Boolean) {
+        val p = project ?: return
+        if (p.scenes.isEmpty()) return
+        val todo = com.gk.drawai.board.TextPicker.untranslated(p, all)
+        if (todo.isEmpty()) { if (all) message = "No texts need translating"; return }
+        runTask("Translating ${todo.size} on-screen texts into ${p.textLang.label}…") {
+            val tr = doTranslate(p, todo)
+            withContext(Dispatchers.Main) {
+                update(true) { it.copy(textTr = it.textTr + tr) }
+                message = "On-screen texts translated into ${p.textLang.label} ✓ (check them in the Scenes tab)"
+            }
+        }
+    }
+
+    private suspend fun doTranslate(p: Project, todo: List<Pair<Int, String>>): Map<String, String> {
+        val items = todo.distinctBy { it.second }
+        val out = TextAi(settings).translateTexts(p, p.textLang, items.map { (i, t) -> t to p.scenes[i].text }) { progress = it }
+        return items.indices.filter { out[it].isNotBlank() }
+            .associate { com.gk.drawai.board.TextPicker.key(p.textLang, items[it].second) to out[it] }
+    }
+
     // ---------------- Prompts / clipboard ----------------
 
     fun scenePrompt(sceneId: String): String {
@@ -634,6 +669,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         cancelFlag = false
         exportResult = null
         runTask("Exporting video…") {
+            var p = p
+            val todo = com.gk.drawai.board.TextPicker.untranslated(p)
+            if (todo.isNotEmpty()) {
+                busy = "Translating on-screen texts…"
+                try {
+                    val tr = doTranslate(p, todo)
+                    p = p.copy(textTr = p.textTr + tr)
+                    withContext(Dispatchers.Main) { update(true) { it.copy(textTr = it.textTr + tr) } }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) { message = "Could not translate texts (${e.message?.take(60)}) — they stay in the script language" }
+                }
+                busy = "Exporting video…"
+            }
             val outDir = File(app.cacheDir, "exports").apply { mkdirs() }
             outDir.listFiles()?.forEach { it.delete() }
             val safe = p.name.replace(Regex("[^A-Za-z0-9_-]+"), "_").trim('_').ifBlank { "video" }

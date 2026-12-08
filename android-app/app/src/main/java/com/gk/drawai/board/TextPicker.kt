@@ -1,6 +1,7 @@
 package com.gk.drawai.board
 
 import com.gk.drawai.model.Project
+import com.gk.drawai.model.TextLang
 import kotlin.random.Random
 
 /**
@@ -101,6 +102,63 @@ object TextPicker {
             }
             sinceLast = if (out != null) 0 else sinceLast + 1
             out?.take(40)
+        }
+    }
+
+    // ---------------- language ----------------
+
+    private val HINGLISH_HINTS = setOf(
+        "hai", "hain", "tha", "thi", "aur", "ka", "ki", "ke", "ko", "se", "mein", "nahi", "kya", "bhi", "yeh", "ye",
+        "woh", "raha", "rahi", "rahe", "hota", "hoti", "karta", "karte", "apne", "humein", "aap", "kaise", "kyun", "liye",
+    )
+
+    private fun devanagari(t: String) = t.count { it in '\u0900'..'\u097F' }
+    private fun latin(t: String) = t.count { it in 'a'..'z' || it in 'A'..'Z' }
+
+    /** Language a text is written in (ENGLISH, HINDI or HINGLISH). */
+    fun detect(text: String): TextLang {
+        val d = devanagari(text)
+        val l = latin(text)
+        if (d > l) return TextLang.HINDI
+        val words = WORD.findAll(text.lowercase()).map { it.value }.toList()
+        if (words.isEmpty()) return TextLang.ENGLISH
+        val hits = words.count { it in HINGLISH_HINTS }
+        return if (hits >= 2 && hits * 12 >= words.size) TextLang.HINGLISH else TextLang.ENGLISH
+    }
+
+    /** Language of the whole script. */
+    fun scriptLang(p: Project): TextLang = detect(p.script.ifBlank { p.scenes.joinToString(" ") { it.text } }.take(6000))
+
+    fun key(lang: TextLang, source: String) = "${lang.name}|$source"
+
+    /** True when [source] must be translated to be shown in [Project.textLang]. */
+    fun needsTranslation(p: Project, source: String): Boolean {
+        val target = p.textLang
+        if (target == TextLang.SAME) return false
+        val d = devanagari(source)
+        val l = latin(source)
+        if (d == 0 && l == 0) return false                       // "₹500", "100%", "2024"
+        if (d == 0 && l <= 5 && Regex("^[^a-z]*$").matches(source)) return false  // acronyms: "AQI", "PM 2.5"
+        return when (target) {
+            TextLang.HINDI -> l > 0                                // any Roman letters: write in Devanagari
+            else -> d > 0 || scriptLang(p) != target               // Hindi words, or the other Roman language
+        }
+    }
+
+    /** What is shown for the text of [scene] whose spoken words are [source]. Typed texts are shown as typed. */
+    fun display(p: Project, scene: Int, source: String): String {
+        if (p.scenes.getOrNull(scene)?.onText != null) return source
+        if (!needsTranslation(p, source)) return source
+        return p.textTr[key(p.textLang, source)]?.takeIf { it.isNotBlank() }?.take(40) ?: source
+    }
+
+    /** Auto texts that still have no translation: scene index → source words. */
+    fun untranslated(p: Project, all: Boolean = false): List<Pair<Int, String>> {
+        val src = plan(p)
+        return src.withIndex().mapNotNull { (i, t) ->
+            if (t == null || p.scenes[i].onText != null || !needsTranslation(p, t)) null
+            else if (!all && p.textTr.containsKey(key(p.textLang, t))) null
+            else i to t
         }
     }
 }

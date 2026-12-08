@@ -224,8 +224,8 @@ class TextAi(private val s: AppSettings) {
 
     val canAlignAudio get() = s.geminiKey.isNotBlank()
 
-    private fun chat(system: String, user: String): String = when {
-        s.geminiKey.isNotBlank() -> geminiText(system + "\n\n" + user, null, null)
+    private fun chat(system: String, user: String, temperature: Double = 0.4): String = when {
+        s.geminiKey.isNotBlank() -> geminiText(system + "\n\n" + user, null, null, temperature)
         s.openaiKey.isNotBlank() -> openAiChat(s.openaiBase.trimEnd('/') + "/chat/completions", s.openaiTextModel, s.openaiKey, system, user)
         s.pollinationsToken.isNotBlank() -> openAiChat("https://gen.pollinations.ai/v1/chat/completions", null, s.pollinationsToken, system, user)
         else -> try {
@@ -235,7 +235,7 @@ class TextAi(private val s: AppSettings) {
         }
     }
 
-    private fun geminiText(text: String, audio: ByteArray?, audioMime: String?): String {
+    private fun geminiText(text: String, audio: ByteArray?, audioMime: String?, temperature: Double = 0.4): String {
         val parts = JSONArray().put(JSONObject().put("text", text))
         if (audio != null) parts.put(
             JSONObject().put(
@@ -245,7 +245,7 @@ class TextAi(private val s: AppSettings) {
         )
         val body = JSONObject()
             .put("contents", JSONArray().put(JSONObject().put("parts", parts)))
-            .put("generationConfig", JSONObject().put("responseMimeType", "application/json").put("temperature", 0.4))
+            .put("generationConfig", JSONObject().put("responseMimeType", "application/json").put("temperature", temperature))
         val res = Http.postJson(
             "https://generativelanguage.googleapis.com/v1beta/models/${s.geminiTextModel}:generateContent",
             body, mapOf("x-goog-api-key" to s.geminiKey), timeoutMs = 300_000
@@ -271,6 +271,55 @@ class TextAi(private val s: AppSettings) {
         val b = text.lastIndexOf(']')
         if (a < 0 || b <= a) throw IOException("AI did not return valid JSON, try again")
         return JSONArray(text.substring(a, b + 1))
+    }
+
+    /**
+     * Translates on-screen texts into [lang]. Each text is translated with the line it comes from and the
+     * whole script as context, so the meaning is right (not word by word). Returns one text per input.
+     */
+    suspend fun translateTexts(
+        project: Project, lang: com.gk.drawai.model.TextLang, items: List<Pair<String, String>>, onProgress: (Float) -> Unit,
+    ): List<String> {
+        val target = lang.prompt
+        val system = """
+            You are a professional subtitle and on-screen-text translator for Indian YouTube explainer videos
+            (scripts in Hindi, Hinglish or English). Translate each SHORT ON-SCREEN TEXT into $target.
+            Rules:
+            - Translate the MEANING the text has in its narration line (given), never word by word.
+              Use the line and the story context to pick the right sense of every word.
+            - It is a headline on screen: keep it short (about as many words as the original, at most 5 words),
+              natural and correct, the way a careful native writer would put it. Correct grammar and gender.
+            - Keep numbers as digits and keep currency and units with them, written the usual way in $target
+              (for example "5 lakh" in English stays "5 lakh"; in Hindi "5 लाख"; "₹500" stays "₹500"; "100%" stays "100%").
+            - Keep names of people, places, brands and acronyms (AQI, WHO, PM 2.5) as names — transliterate, do not translate them.
+            - Hindi: pure, everyday Devanagari Hindi; English terms that Hindi speakers normally use (AQI, mask, school)
+              may stay as they are commonly written in Hindi.
+            - Hinglish: Hindi as Indians type it in English letters, with simple common spellings
+              (e.g. "Pradushan Ka Khatra", "Saans Lena Mushkil"); common English words stay English.
+            - English: natural, idiomatic English.
+            - Use Title Case for English and Hinglish. No quotes, no full stop, no explanations.
+            Reply ONLY with a JSON array of strings: one translation per numbered text, same count and order.
+        """.trimIndent()
+        val out = ArrayList<String>()
+        val chunks = items.chunked(25)
+        chunks.forEachIndexed { ci, chunk ->
+            val sb = StringBuilder()
+            if (project.script.isNotBlank()) sb.append("Story context (short): ").append(project.script.take(2000)).append("\n\n")
+            sb.append("Texts to translate into ").append(target).append(":\n")
+            chunk.forEachIndexed { i, (text, line) ->
+                sb.append(i + 1).append(". TEXT: \"").append(text).append("\"  — narration line: \"").append(line.trim()).append("\"\n")
+            }
+            val arr = withRetry(3) {
+                val a = try { extractJsonArray(chat(system, sb.toString(), 0.2)) } catch (e: org.json.JSONException) {
+                    throw IOException("AI did not return valid JSON, try again")
+                }
+                if (a.length() != chunk.size) throw IOException("AI returned ${a.length()} translations for ${chunk.size} texts, try again")
+                a
+            }
+            for (i in chunk.indices) out.add(arr.optString(i).trim().trim('"', '“', '”', '.', '।').trim())
+            onProgress((ci + 1f) / chunks.size)
+        }
+        return out
     }
 
     /** One English visual description per scene. */

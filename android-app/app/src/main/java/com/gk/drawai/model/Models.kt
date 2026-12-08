@@ -178,6 +178,10 @@ data class Project(
     val textAnim: TextAnim = TextAnim.AUTO,
     /** Captions highlight the word being spoken. */
     val karaoke: Boolean = true,
+    /** Language of the on-screen texts (SAME = as the script, no translation). */
+    val textLang: TextLang = TextLang.SAME,
+    /** Translations of on-screen texts: key "LANG|source text" → text shown. Made by AI, editable. */
+    val textTr: Map<String, String> = emptyMap(),
     /** End card after the voiceover: title + "Like & Subscribe". */
     val outro: Boolean = true,
     val outroText: String = "Like & Subscribe",
@@ -232,6 +236,7 @@ data class Project(
         .put("fillMix", fillMix).put("fillStyle", fillStyle).put("fillFamilies", org.json.JSONArray(fillFamilies.toList()))
         .put("autoText", autoText).put("textAmount", textAmount).put("textAnim", textAnim.name).put("karaoke", karaoke)
         .put("outro", outro).put("outroText", outroText).put("gridLayout", gridLayout.name)
+        .put("textLang", textLang.name).put("textTr", JSONObject().apply { textTr.forEach { (k, v) -> put(k, v) } })
         .put("yt", yt.toJson())
 
     companion object {
@@ -282,6 +287,8 @@ data class Project(
                 outro = o.optBoolean("outro", false),
                 gridLayout = runCatching { GridLayout.valueOf(o.optString("gridLayout")) }.getOrDefault(GridLayout.G2x2),
                 outroText = o.optString("outroText", "Like & Subscribe"),
+                textLang = runCatching { TextLang.valueOf(o.optString("textLang")) }.getOrDefault(TextLang.SAME),
+                textTr = o.optJSONObject("textTr")?.let { j -> j.keys().asSequence().associateWith { j.optString(it) } } ?: emptyMap(),
                 yt = o.optJSONObject("yt")?.let { YtKit.fromJson(it) } ?: YtKit(),
             )
         }
@@ -307,6 +314,14 @@ enum class BoardMode(val label: String) {
 enum class GridLayout(val cols: Int, val rows: Int, val label: String) {
     G2x2(2, 2, "2x2 (4 scenes)"), G3x2(3, 2, "3x2 (6 scenes)"), G3x3(3, 3, "3x3 (9 scenes)");
     val size get() = cols * rows
+}
+
+/** Language of the on-screen texts. */
+enum class TextLang(val label: String, val prompt: String) {
+    SAME("Same as script", ""),
+    ENGLISH("English", "English"),
+    HINDI("Hindi", "Hindi in Devanagari script"),
+    HINGLISH("Hinglish", "Hinglish (Hindi written in Roman/English letters)"),
 }
 
 /** How on-screen text appears. */

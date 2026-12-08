@@ -32,6 +32,7 @@ data class NRect(val x: Float, val y: Float, val w: Float, val h: Float) {
 
 /** On-screen text that belongs to a visual. */
 data class TextItem(
+    /** What is shown (may be translated). */
     val text: String,
     val rect: NRect,
     val anim: TextAnim,     // never AUTO here
@@ -41,6 +42,8 @@ data class TextItem(
     val underline: Boolean,
     /** Draw on a paper "sticker" (full-screen images) instead of straight on the board. */
     val sticker: Boolean,
+    /** The words as spoken in the script: used to time the text with the voice. */
+    val source: String = text,
 )
 
 /** One visual on a board. */
@@ -79,7 +82,14 @@ object BoardPlanner {
 
     fun plan(p: Project, boardAspect: Float): List<BoardSpec> {
         if (p.scenes.isEmpty()) return emptyList()
-        val texts = TextPicker.plan(p)
+        val sources = TextPicker.plan(p)
+        val texts = Array(sources.size) { i -> sources[i]?.let { TextPicker.display(p, i, it) } }
+        return planShown(p, boardAspect, texts).map { b ->
+            b.copy(items = b.items.map { it.copy(text = it.text?.copy(source = sources[it.scene] ?: it.text.text)) })
+        }
+    }
+
+    private fun planShown(p: Project, boardAspect: Float, texts: Array<String?>): List<BoardSpec> {
         if (p.boardMode == BoardMode.SINGLE) return singlePlan(p, texts)
         val rnd = Random(p.layoutSeed)
         val groups = group(p, rnd)

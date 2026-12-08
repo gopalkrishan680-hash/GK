@@ -129,9 +129,9 @@ class FrameComposer(
             b.items.forEach {
                 val tx = it.text ?: return@forEach
                 val sc = project.scenes[it.scene]
-                textStart[it.scene] = timer.phraseStart(sc, project.cues, tx.text)
+                textStart[it.scene] = timer.phraseStart(sc, project.cues, tx.source)
                 val letters = { t: String -> t.count { c -> c.isLetterOrDigit() }.coerceAtLeast(1) }
-                val spoken = sc.durationMs * 0.85f * letters(tx.text) / letters(sc.text)
+                val spoken = sc.durationMs * 0.85f * letters(tx.source) / letters(sc.text)
                 val cap = when (tx.anim) {
                     com.gk.drawai.model.TextAnim.DRAW -> 1500f
                     com.gk.drawai.model.TextAnim.TYPE, com.gk.drawai.model.TextAnim.BOUNCE, com.gk.drawai.model.TextAnim.WAVE -> 1200f
