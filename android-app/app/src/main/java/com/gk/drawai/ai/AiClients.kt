@@ -108,7 +108,8 @@ object Prompts {
         val colNames = when (g.cols) { 2 -> listOf("left", "right"); else -> listOf("left", "centre", "right") }
         return buildString {
             append("Create ONE ${shapeName(project.gridImageAspect)} image laid out as a grid of ${g.cols} columns × ${g.rows} rows = $n equal panels (a storyboard), ")
-            append("separated by thin plain white gutters, with exactly $n panels in ${g.rows} rows of ${g.cols}. ")
+            append("separated by clear plain white gutters, with exactly $n panels in ${g.rows} rows of ${g.cols}. ")
+            append("Do NOT draw frames, borders, outlines or boxes around the panels, and keep every drawing inside its own panel (nothing crosses a gutter). ")
             append("Each panel is a complete $panel illustration of one moment of the story. ")
             append("Keep the same characters (same face, hair, clothes, colors) and the same art style in all $n panels. ")
             if (project.isolatedObjects) append("In EVERY panel: ").append(ISOLATED).append(" ")

@@ -31,22 +31,25 @@ object GridSplitter {
 
         val colStd = FloatArray(w) { x -> stdLine(lum, w, h, x, vertical = true) }
         val rowStd = FloatArray(h) { y -> stdLine(lum, w, h, y, vertical = false) }
+        // share of each column/row that is plain gutter (white, black or gray, no colour)
+        val colPlain = FloatArray(w) { x -> plainShare(px, w, h, x, vertical = true) }
+        val rowPlain = FloatArray(h) { y -> plainShare(px, w, h, y, vertical = false) }
         val fx = src.width / w.toFloat()
         val fy = src.height / h.toFloat()
         // cut positions: [0, end of panel 1, start of panel 2, …, full size]
-        fun cuts(std: FloatArray, n: Int, parts: Int, f: Float): IntArray {
+        fun cuts(std: FloatArray, plain: FloatArray, n: Int, parts: Int, f: Float): IntArray {
             val out = IntArray(parts * 2)
             out[0] = 0
             out[parts * 2 - 1] = (n * f).toInt()
             for (k in 1 until parts) {
-                val (a, b) = gutter(std, n, n * k / parts, n / parts / 5)
+                val (a, b) = gutter(std, plain, n, n * k / parts, n / parts / 5)
                 out[2 * k - 1] = (a * f).toInt()
                 out[2 * k] = (b * f).toInt()
             }
             return out
         }
-        val xs = cuts(colStd, w, cols, fx)
-        val ys = cuts(rowStd, h, rows, fy)
+        val xs = cuts(colStd, colPlain, w, cols, fx)
+        val ys = cuts(rowStd, rowPlain, h, rows, fy)
         xs[xs.lastIndex] = src.width
         ys[ys.lastIndex] = src.height
 
@@ -55,7 +58,7 @@ object GridSplitter {
             val left = xs[c * 2]; val right = xs[c * 2 + 1]
             val top = ys[r * 2]; val bottom = ys[r * 2 + 1]
             val panel = Bitmap.createBitmap(src, left, top, max(1, right - left), max(1, bottom - top))
-            out.add(trimBorders(panel))
+            out.add(cleanEdges(trimBorders(panel)))
         }
         return out
     }
@@ -73,10 +76,40 @@ object GridSplitter {
         return sqrt(max(0.0, s2 / n - m * m)).toFloat()
     }
 
+    private fun isPlain(c: Int): Boolean {
+        val r = (c shr 16) and 255; val g = (c shr 8) and 255; val b = c and 255
+        val l = (r * 299 + g * 587 + b * 114) / 1000
+        val sat = max(r, max(g, b)) - min(r, min(g, b))
+        return sat < 40 && (l > 205 || l < 95)
+    }
+
+    /** Share (0..1) of a column/row made of gutter-like pixels (white or dark, no colour). */
+    private fun plainShare(px: IntArray, w: Int, h: Int, i: Int, vertical: Boolean): Float {
+        val n = if (vertical) h else w
+        var k = 0
+        for (j in 0 until n) if (isPlain(if (vertical) px[j * w + i] else px[i * w + j])) k++
+        return k / n.toFloat()
+    }
+
     /** Finds the gutter band near [expected] (± [half]); returns [start, end) of the band. */
-    private fun gutter(std: FloatArray, n: Int, expected: Int, half: Int): Pair<Int, Int> {
+    private fun gutter(std: FloatArray, plain: FloatArray, n: Int, expected: Int, half: Int): Pair<Int, Int> {
         val lo = max(1, expected - half)
         val hi = min(n - 2, expected + half)
+        // 1) a band that is almost all white/black (works with noise, frames and lines crossing it)
+        var bestP = -1
+        for (i in lo..hi) {
+            if (plain[i] < 0.9f) continue
+            if (bestP < 0 || plain[i] - abs(i - expected) * 0.15f / max(1, half) >
+                plain[bestP] - abs(bestP - expected) * 0.15f / max(1, half)) bestP = i
+        }
+        if (bestP >= 0) {
+            val maxBand = (n * 0.08f).toInt()
+            var a = bestP
+            var b = bestP + 1
+            while (a > lo && plain[a - 1] >= 0.8f && b - a < maxBand) a--
+            while (b < hi && plain[b] >= 0.8f && b - a < maxBand) b++
+            return a to b
+        }
         // Lowest variation wins; a small penalty for being far from where the line should be
         fun score(i: Int) = std[i] + abs(i - expected) * 8f / max(1, half)
         var best = expected
@@ -91,6 +124,95 @@ object GridSplitter {
         while (a > lo && std[a - 1] < limit && b - a < maxBand) a--
         while (b < hi && std[b] < limit && b - a < maxBand) b++
         return a to b
+    }
+
+    /**
+     * Removes what is left of gutters and panel frames at the edges of a panel: plain white, gray or black
+     * lines (even broken, anti-aliased or with rounded corners), up to 8% per side, then shaves a hair more
+     * so no sliver of a line stays in the video.
+     */
+    fun cleanEdges(b: Bitmap): Bitmap {
+        val w = b.width
+        val h = b.height
+        if (w < 40 || h < 40) return b
+        val px = IntArray(w * h)
+        b.getPixels(px, 0, w, 0, 0, w, h)
+        // a line is "border" if almost all of it (ignoring the ends, for round corners) is one plain tone,
+        // or if most of it is dark (a frame line drawn over the gutter)
+        fun border(i: Int, vertical: Boolean): Boolean {
+            val n = if (vertical) h else w
+            val from = n / 16
+            val to = n - n / 16
+            val lums = IntArray(to - from)
+            var colourful = 0
+            var dark = 0
+            for (k in from until to) {
+                val c = if (vertical) px[k * w + i] else px[i * w + k]
+                val r = (c shr 16) and 255; val g = (c shr 8) and 255; val bl = c and 255
+                val l = (r * 299 + g * 587 + bl * 114) / 1000
+                val sat = max(r, max(g, bl)) - min(r, min(g, bl))
+                if (sat >= 45) colourful++
+                if (l < 110 && sat < 45) dark++
+                lums[k - from] = l
+            }
+            val cnt = to - from
+            if (dark >= cnt * 0.7f) return true
+            if (colourful > cnt * 0.12f) return false
+            lums.sort()
+            val med = lums[cnt / 2]
+            var near = 0
+            for (l in lums) if (abs(l - med) <= 28) near++
+            return near >= cnt * 0.88f
+        }
+        fun edge(n: Int, line: (Int) -> Boolean): Int {
+            val limit = (n * 0.08f).toInt()
+            var cut = 0
+            var i = 0
+            var misses = 0
+            while (i < limit) {
+                if (line(i)) { cut = i + 1; misses = 0 } else if (++misses > 2) break
+                i++
+            }
+            return cut
+        }
+        val shaveX = max(2, (w * 0.008f).toInt())
+        val shaveY = max(2, (h * 0.008f).toInt())
+        var l = edge(w) { border(it, true) } + shaveX
+        var r = edge(w) { border(w - 1 - it, true) } + shaveX
+        var t = edge(h) { border(it, false) } + shaveY
+        var bt = edge(h) { border(h - 1 - it, false) } + shaveY
+        // Round frame corners leave small arcs in the corners: cut a little more until the corners are clean
+        fun ink(x: Int, y: Int): Boolean {
+            val c = px[y * w + x]
+            val rr = (c shr 16) and 255; val g = (c shr 8) and 255; val bl = c and 255
+            return (rr * 299 + g * 587 + bl * 114) / 1000 < 120 && max(rr, max(g, bl)) - min(rr, min(g, bl)) < 45
+        }
+        fun cornerInk(cx: Int, cy: Int, dx: Int, dy: Int): Boolean {
+            // the L-shaped edge ring (3 px) of one corner, 6% long each way
+            val lx = max(4, (w - l - r) * 6 / 100)
+            val ly = max(4, (h - t - bt) * 6 / 100)
+            for (k in 0 until lx) for (d in 0 until 3) if (ink(cx + dx * k, cy + dy * d)) return true
+            for (k in 0 until ly) for (d in 0 until 3) if (ink(cx + dx * d, cy + dy * k)) return true
+            return false
+        }
+        val maxX = (w * 0.10f).toInt()
+        val maxY = (h * 0.10f).toInt()
+        repeat(60) {
+            var moved = false
+            val corners = listOf(
+                cornerInk(l, t, 1, 1) to intArrayOf(0, 2), cornerInk(w - 1 - r, t, -1, 1) to intArrayOf(1, 2),
+                cornerInk(l, h - 1 - bt, 1, -1) to intArrayOf(0, 3), cornerInk(w - 1 - r, h - 1 - bt, -1, -1) to intArrayOf(1, 3),
+            )
+            for ((dirty, sides) in corners) if (dirty) for (sd in sides) when (sd) {
+                0 -> if (l < maxX) { l++; moved = true }
+                1 -> if (r < maxX) { r++; moved = true }
+                2 -> if (t < maxY) { t++; moved = true }
+                3 -> if (bt < maxY) { bt++; moved = true }
+            }
+            if (!moved) return@repeat
+        }
+        if (w - l - r < w / 2 || h - t - bt < h / 2) return b
+        return Bitmap.createBitmap(b, l, t, w - l - r, h - t - bt)
     }
 
     /** Removes plain white/black borders around a panel, at most 10% per side. */
