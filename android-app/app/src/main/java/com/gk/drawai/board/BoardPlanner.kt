@@ -174,7 +174,7 @@ object BoardPlanner {
         // Sizes (as squares in pixel space): one "hero" sometimes, the rest varied
         val textCount = range.count { texts.getOrNull(it) != null }
         val coverage = when (n) { 1 -> 0.62f; 2 -> 0.60f; 3 -> 0.58f; else -> 0.55f } * (0.9f + rnd.nextFloat() * 0.2f) *
-            (1f - 0.35f * textCount / (n + textCount).toFloat())
+            (1f - 0.15f * textCount / (n + textCount).toFloat())
         val regionAreaPx = regionW * aspect * regionH // in units of H^2
         val weights = FloatArray(n) { 0.75f + rnd.nextFloat() * 0.5f }
         if (n >= 3 && rnd.nextFloat() < 0.5f) weights[rnd.nextInt(n)] *= 1.7f
@@ -203,8 +203,8 @@ object BoardPlanner {
             val anim = when (scene.anim) {
                 VisualAnim.AUTO -> {
                     // Now and then a new board starts by morphing the last visual into the first one
-                    val morphChance = when (p.boardTransition) { BoardTransition.MORPH -> 1f; BoardTransition.AUTO -> 0.22f; else -> 0f }
-                    if (k == 0 && boardIndex > 0 && rnd.nextFloat() < morphChance) VisualAnim.MORPH else autoAnim(rnd, k)
+                    val morphChance = when (p.boardTransition) { BoardTransition.MORPH -> 1f; BoardTransition.AUTO -> 0.12f; else -> 0f }
+                    if (k == 0 && boardIndex > 0 && rnd.nextFloat() < morphChance) VisualAnim.MORPH else autoAnim(rnd, k, scene.durationMs)
                 }
                 VisualAnim.MORPH -> VisualAnim.MORPH
                 else -> scene.anim
@@ -225,12 +225,13 @@ object BoardPlanner {
             val box = placeText(t, item.rect, taken, aspect, left, top, right, bottom, rnd) ?: return@map item
             taken.add(box)
             item.copy(text = textItem(p, item.scene, t, box, rnd, sticker = false))
-        }
+        }.let { fillRegion(it, left, top, right, bottom) }
     }
 
-    private fun autoAnim(rnd: Random, k: Int): VisualAnim {
-        if (k == 0) return VisualAnim.DRAW
+    /** Drawing is the heart of the video: long lines are always drawn, short ones sometimes pop/slide/fade. */
+    private fun autoAnim(rnd: Random, k: Int, durMs: Long): VisualAnim {
         val r = rnd.nextFloat()
+        if (k == 0 || durMs >= 3500 || r < 0.55f) return VisualAnim.DRAW
         return when {
             r < 0.62f -> VisualAnim.DRAW
             r < 0.76f -> VisualAnim.POP
@@ -336,6 +337,9 @@ object BoardPlanner {
         left: Float, top: Float, right: Float, bottom: Float, rnd: Random,
     ): NRect? {
         var (w, h) = textSize(text, aspect, rnd)
+        // text never outgrows its picture
+        val cap = near.h * 0.42f
+        if (h > cap) { w *= cap / h; h = cap }
         repeat(2) {
             var best: NRect? = null
             var bestScore = -99f
@@ -349,6 +353,28 @@ object BoardPlanner {
             w *= 0.78f; h *= 0.78f
         }
         return null
+    }
+
+    /**
+     * Scales the whole arrangement up (about its centre) so it uses the free board space,
+     * then keeps it inside the region. Uniform scaling keeps every gap, so nothing starts to overlap.
+     */
+    private fun fillRegion(items: List<BoardItem>, left: Float, top: Float, right: Float, bottom: Float): List<BoardItem> {
+        val rects = items.flatMap { listOfNotNull(it.rect, it.text?.rect) }
+        if (rects.isEmpty()) return items
+        val bx0 = rects.minOf { it.x }; val by0 = rects.minOf { it.y }
+        val bx1 = rects.maxOf { it.right }; val by1 = rects.maxOf { it.bottom }
+        val f = min(min((right - left) / (bx1 - bx0), (bottom - top) / (by1 - by0)), 1.45f) * 0.998f
+        if (f <= 1.01f) return items
+        val cx = (bx0 + bx1) / 2
+        val cy = (by0 + by1) / 2
+        val nw = (bx1 - bx0) * f
+        val nh = (by1 - by0) * f
+        // keep the new box inside the region
+        val dx = ((cx - nw / 2).coerceIn(left, max(left, right - nw))) - (cx - nw / 2)
+        val dy = ((cy - nh / 2).coerceIn(top, max(top, bottom - nh))) - (cy - nh / 2)
+        fun t(r: NRect) = NRect(cx + (r.x - cx) * f + dx, cy + (r.y - cy) * f + dy, r.w * f, r.h * f)
+        return items.map { it.copy(rect = t(it.rect), text = it.text?.let { tx -> tx.copy(rect = t(tx.rect)) }) }
     }
 
     fun union(a: NRect, b: NRect): NRect {

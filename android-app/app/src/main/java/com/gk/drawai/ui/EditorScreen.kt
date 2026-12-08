@@ -243,14 +243,24 @@ fun EditorScreen(vm: MainViewModel) {
                         placeholder = { Text("Rohan: 12-year-old boy, blue t-shirt, short black hair. Mom: red saree…") },
                         minLines = 2, modifier = Modifier.fillMaxWidth()
                     )
-                    Label("Seconds per image: ${p.secondsPerImage}s")
+                    Label("Longest time on one visual: ${p.secondsPerImage}s")
+                    Text(
+                        "Every sentence gets its own visual. Longer lines and lists (a, b and c) are split into " +
+                            "several visuals. Tap 'Create scenes' again after changing this.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+                    )
                     Slider(
                         p.secondsPerImage.toFloat(), { v -> vm.update { it.copy(secondsPerImage = v.toInt()) } },
-                        valueRange = 3f..15f, steps = 11
+                        valueRange = 3f..12f, steps = 8
                     )
                     Label("Sketch speed: ${(p.sketchPortion * 100).toInt()}% of each scene draws the lines")
                     Slider(p.sketchPortion, { v -> vm.update { it.copy(sketchPortion = v) } }, valueRange = 0.25f..0.75f)
                     SwitchRow("Show subtitles", p.showCaptions) { v -> vm.update(true) { it.copy(showCaptions = v) } }
+                    SwitchRow("End card (title + Like & Subscribe)", p.outro) { v -> vm.update(true) { it.copy(outro = v) } }
+                    if (p.outro) OutlinedTextField(
+                        p.outroText, { v -> vm.update { it.copy(outroText = v) } },
+                        label = { Text("End card button text") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                    )
                     SwitchRow("1080p export (slower than 720p)", p.hd1080) { v -> vm.update(true) { it.copy(hd1080 = v) } }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("FPS", Modifier.weight(1f))

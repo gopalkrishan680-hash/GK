@@ -147,17 +147,17 @@ data class Project(
     val aspect: Aspect = Aspect.LANDSCAPE,
     val styleIndex: Int = 1,
     val characterNotes: String = "",
-    val secondsPerImage: Int = 6,
+    val secondsPerImage: Int = 4,
     val reveal: RevealStyle = RevealStyle.SKETCH_BRUSH,
     val sketchPortion: Float = 0.5f,
     val showCaptions: Boolean = true,
-    val hd1080: Boolean = false,
+    val hd1080: Boolean = true,
     val fps: Int = 30,
     val seed: Long = (Math.random() * 1_000_000).toLong(),
     /** Doodle board (free placement, VideoScribe style) or one full-screen scene at a time. */
     val boardMode: BoardMode = BoardMode.FREE,
     /** Most visuals on one board (the real number varies with the script). */
-    val maxPerBoard: Int = 5,
+    val maxPerBoard: Int = 4,
     /** Seed for board layouts; "Shuffle layouts" changes it. */
     val layoutSeed: Long = (Math.random() * 1_000_000_000).toLong(),
     val boardTransition: BoardTransition = BoardTransition.AUTO,
@@ -177,6 +177,9 @@ data class Project(
     val textAnim: TextAnim = TextAnim.AUTO,
     /** Captions highlight the word being spoken. */
     val karaoke: Boolean = true,
+    /** End card after the voiceover: title + "Like & Subscribe". */
+    val outro: Boolean = true,
+    val outroText: String = "Like & Subscribe",
     val yt: YtKit = YtKit(),
 ) {
     /** Doodle boards use cut-out objects → square images work best. */
@@ -186,6 +189,12 @@ data class Project(
     val isolatedObjects: Boolean get() = boardMode == BoardMode.FREE && cutout
 
     val style: ArtStyle get() = ART_STYLES[styleIndex.coerceIn(0, ART_STYLES.lastIndex)]
+
+    /** Length of the outro card after the voiceover. */
+    val outroMs: Long get() = if (outro && scenes.isNotEmpty()) 3500L else 0L
+
+    /** Length of the finished video (voiceover + outro). */
+    val videoDurationMs: Long get() = totalDurationMs + outroMs
 
     /** Video ki total lambai. */
     val totalDurationMs: Long
@@ -210,6 +219,7 @@ data class Project(
         .put("boardTransition", boardTransition.name).put("cameraMoves", cameraMoves).put("cutout", cutout)
         .put("fillMix", fillMix).put("fillStyle", fillStyle).put("fillFamilies", org.json.JSONArray(fillFamilies.toList()))
         .put("autoText", autoText).put("textAmount", textAmount).put("textAnim", textAnim.name).put("karaoke", karaoke)
+        .put("outro", outro).put("outroText", outroText)
         .put("yt", yt.toJson())
 
     companion object {
@@ -257,6 +267,8 @@ data class Project(
                 textAmount = o.optInt("textAmount", 1),
                 textAnim = runCatching { TextAnim.valueOf(o.optString("textAnim")) }.getOrDefault(TextAnim.AUTO),
                 karaoke = o.optBoolean("karaoke", false),
+                outro = o.optBoolean("outro", false),
+                outroText = o.optString("outroText", "Like & Subscribe"),
                 yt = o.optJSONObject("yt")?.let { YtKit.fromJson(it) } ?: YtKit(),
             )
         }

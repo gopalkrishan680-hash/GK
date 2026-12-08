@@ -36,7 +36,7 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all { t ->
-            listOf("testImage", "testOut", "testDir").forEach { k -> System.getProperty(k)?.let { t.systemProperty(k, it) } }
+            listOf("testImage", "testOut", "testDir", "testStory").forEach { k -> System.getProperty(k)?.let { t.systemProperty(k, it) } }
         }
     }
 }

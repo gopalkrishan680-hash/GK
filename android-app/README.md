@@ -8,6 +8,19 @@ is sketched, then colour is painted in. Export as MP4.
 
 📝 Script · 🎙 Voice · 🎨 Style (board + look) · 🖼 Scenes · 🎬 Video · ▶ YouTube Kit
 
+## Pacing
+
+- **One visual per sentence** by default (a new picture every ~3–5 s, like explainer channels).
+  Long lines and lists ("cars, construction dust, factories and stubble burning") are split into
+  several visuals timed to their words; very short lines join the next one. Style → "Longest time on
+  one visual" sets when a line is split.
+- Long lines are always **drawn** (Pop / Slide / Fade only for short ones), morphs keep drawing.
+- Nothing freezes: the camera slowly pushes in while a line is spoken and the current visual
+  "breathes" once it is complete.
+- **End card** after the voiceover: the title is written by hand, then a "Like & Subscribe" button
+  pops up (text editable, can be turned off).
+- Bolder outlines on board visuals, 1080p by default, higher export bitrate.
+
 ## Doodle boards (VideoScribe style)
 
 - Visuals appear **anywhere on the board**, each exactly when its line is spoken — no grid.

@@ -78,7 +78,8 @@ object Prompts {
     /** Prompt for one scene image. */
     /** Doodle boards: one cut-out-friendly subject (the app removes the plain background). */
     private const val ISOLATED =
-        "Show only the main subject (character or object) as a single isolated sticker-like illustration, centered, " +
+        "Show ONE single subject only (one character or one object, or one small group acting together) " +
+            "as a single isolated sticker-like illustration, centered — NOT a collage, NOT several small pictures, NOT panels. " +
             "fully visible with a little space around it, on a plain pure white background. " +
             "No background scenery, no frame, no border, no shadow on the ground."
 

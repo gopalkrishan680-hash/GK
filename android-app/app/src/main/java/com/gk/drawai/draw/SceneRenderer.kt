@@ -39,6 +39,8 @@ class SceneRenderer(val outW: Int, val outH: Int) {
     var kenBurns = true
     /** Pen colour for the outline. */
     var inkColor = Color.rgb(34, 34, 38)
+    /** Outline width as a share of the picture's short side (thicker for small board visuals). */
+    var penScale = 0.0045f
 
     private var color: Bitmap? = null
     private var plan: DrawingPlan? = null
@@ -60,8 +62,7 @@ class SceneRenderer(val outW: Int, val outH: Int) {
         plan = drawingPlan
         sketch.eraseColor(Color.TRANSPARENT)
         sketchDrawn = 0
-        val sc = drawingPlan?.let { outW / it.w.toFloat() } ?: 1f
-        pen.strokeWidth = max(1.6f, sc * 0.95f)
+        pen.strokeWidth = max(1.6f, min(outW, outH) * penScale)
         pen.color = inkColor
         painter.setup(fill, colorBitmap, drawingPlan)
     }

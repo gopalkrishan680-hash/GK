@@ -184,7 +184,7 @@ object StrokeExtractor {
                 visited[y * w + x] = true
                 pts.add(x.toFloat()); pts.add(y.toFloat())
             }
-            if (pts.size >= 10) chains.add(smoothChain(pts.toFloatArray()))
+            if (pts.size >= 16) chains.add(smoothChain(pts.toFloatArray())) // drop crumbs (< 8 points)
         }
 
         // Pehle line ke siron (endpoints) se shuru karo, phir bache hue loops.

@@ -57,37 +57,51 @@ import kotlinx.coroutines.delay
 class PlaybackClock(private val player: MediaPlayer?, private val durationMs: Long) {
     private var baseMs = 0L
     private var startedAt = 0L
+    /** After the voiceover ends (outro), time runs on the system clock. */
+    private var tail = false
+    private val audioMs: Long get() = player?.duration?.toLong()?.takeIf { it > 0 } ?: 0L
     var playing = false
         private set
 
     fun now(): Long {
-        val t = if (player != null) {
-            if (playing) player.currentPosition.toLong() else baseMs
-        } else if (playing) baseMs + (SystemClock.uptimeMillis() - startedAt) else baseMs
-        if (t >= durationMs && playing && player == null) { pause(); baseMs = durationMs }
+        val t = when {
+            !playing -> baseMs
+            player != null && !tail -> player.currentPosition.toLong()
+            else -> baseMs + (SystemClock.uptimeMillis() - startedAt)
+        }
+        if (t >= durationMs && playing && (player == null || tail)) { playing = false; baseMs = durationMs }
         return t.coerceIn(0, durationMs)
     }
 
     fun play() {
         if (now() >= durationMs - 50) seek(0)
         startedAt = SystemClock.uptimeMillis()
-        player?.start()
+        if (!tail) player?.start()
         playing = true
     }
 
     fun pause() {
-        baseMs = if (player != null) player.currentPosition.toLong() else now()
-        player?.pause()
+        baseMs = now()
+        if (!tail) player?.pause()
         playing = false
     }
 
     fun seek(ms: Long) {
         baseMs = ms.coerceIn(0, durationMs)
         startedAt = SystemClock.uptimeMillis()
-        player?.seekTo(baseMs.toInt())
+        tail = player != null && baseMs >= audioMs - 20
+        if (player != null && !tail) {
+            player.seekTo(baseMs.toInt())
+            if (playing && !player.isPlaying) player.start()
+        }
     }
 
-    fun onCompleted() { playing = false; baseMs = durationMs }
+    fun onCompleted() {
+        if (player != null && audioMs < durationMs - 100) {
+            // keep going: the outro plays after the voiceover
+            tail = true; baseMs = audioMs; startedAt = SystemClock.uptimeMillis()
+        } else { playing = false; baseMs = durationMs }
+    }
 }
 
 /** Canvas view jo har frame par FrameComposer se drawing banata hai. */
@@ -123,7 +137,7 @@ fun PlayerScreen(vm: MainViewModel) {
             runCatching { MediaPlayer().apply { setDataSource(vm.store.file(p, name).path); prepare() } }.getOrNull()
         }
     }
-    val clock = remember { PlaybackClock(player, p.totalDurationMs) }
+    val clock = remember { PlaybackClock(player, p.videoDurationMs) }
     var playing by remember { mutableStateOf(false) }
     var pos by remember { mutableLongStateOf(0L) }
     var dragging by remember { mutableStateOf(false) }
@@ -168,7 +182,7 @@ fun PlayerScreen(vm: MainViewModel) {
                 value = pos.toFloat(),
                 onValueChange = { dragging = true; pos = it.toLong() },
                 onValueChangeFinished = { clock.seek(pos); dragging = false },
-                valueRange = 0f..p.totalDurationMs.toFloat(),
+                valueRange = 0f..p.videoDurationMs.toFloat(),
                 modifier = Modifier.fillMaxWidth()
             )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -179,7 +193,7 @@ fun PlayerScreen(vm: MainViewModel) {
                         if (playing) Text("❚❚") else Icon(Icons.Default.PlayArrow, "Play")
                     }
                 }
-                Text(formatMs(p.totalDurationMs))
+                Text(formatMs(p.videoDurationMs))
             }
             if (player == null && p.audioFile != null) Text("Could not play the voiceover", color = MaterialTheme.colorScheme.error)
         }

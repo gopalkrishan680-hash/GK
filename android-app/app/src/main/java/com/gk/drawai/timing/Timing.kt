@@ -79,21 +79,57 @@ object Timing {
     }
 
     /** Cues ko jod kar scenes banao, har scene lagbhag secondsPerImage ka. */
+    private val CLAUSE_SPLIT = Regex(
+        "(?<=[,;:،])\\s+|\\s+(?=(?:and|or|but|then|aur|ya|lekin|phir|और|या|लेकिन|फिर)\\s)",
+        RegexOption.IGNORE_CASE
+    )
+
+    /** Splits a long or list-like line into clauses, timed by their share of letters. */
+    fun splitCue(c: Cue, maxMs: Long): List<Cue> {
+        val dur = c.endMs - c.startMs
+        var parts = c.text.split(CLAUSE_SPLIT).map { it.trim() }.filter { it.isNotEmpty() }
+        // tiny clauses (1–2 words, like "aur bachche") join the NEXT one ("aur bachche aur buzurg …");
+        // only a tiny last clause joins the one before
+        val merged = ArrayList<String>()
+        var carry = ""
+        for (part in parts) {
+            val cur = if (carry.isEmpty()) part else "$carry $part"
+            if (cur.split(' ').size < 3) carry = cur else { merged.add(cur); carry = "" }
+        }
+        if (carry.isNotEmpty()) { if (merged.isEmpty()) merged.add(carry) else merged[merged.lastIndex] = merged.last() + " " + carry }
+        parts = merged
+        val isList = parts.size >= 3
+        if (parts.size < 2 || (dur <= maxMs * 1.15 && !isList) || dur < 3000) return listOf(c)
+        val weights = parts.map { p -> p.count { it.isLetterOrDigit() }.coerceAtLeast(1).toFloat() }
+        val total = weights.sum()
+        val out = ArrayList<Cue>()
+        var t = c.startMs.toFloat()
+        parts.forEachIndexed { i, p ->
+            val end = if (i == parts.lastIndex) c.endMs.toFloat() else t + dur * weights[i] / total
+            out.add(Cue(t.toLong(), end.toLong(), p))
+            t = end
+        }
+        return out
+    }
+
+    /**
+     * One visual per sentence (the way explainer videos change pictures):
+     * long lines and lists are split into clauses, very short lines join the next one.
+     * @param secondsPerImage the longest a visual should stay alone before the line is split.
+     */
     fun groupIntoScenes(cues: List<Cue>, secondsPerImage: Int, totalMs: Long): List<Scene> {
         if (cues.isEmpty()) return emptyList()
-        val target = secondsPerImage * 1000L
+        val maxMs = secondsPerImage.coerceAtLeast(2) * 1000L
+        val minMs = 1800L
+        val pieces = cues.flatMap { splitCue(it, maxMs) }
         val groups = ArrayList<MutableList<Cue>>()
         var cur = ArrayList<Cue>()
-        for (c in cues) {
+        for (c in pieces) {
             cur.add(c)
-            if (c.endMs - cur.first().startMs >= target) {
-                groups.add(cur); cur = ArrayList()
-            }
+            if (c.endMs - cur.first().startMs >= minMs) { groups.add(cur); cur = ArrayList() }
         }
         if (cur.isNotEmpty()) {
-            // Bahut chhota aakhri group pichhle mein mila do.
-            val len = cur.last().endMs - cur.first().startMs
-            if (groups.isNotEmpty() && len < target / 3) groups.last().addAll(cur) else groups.add(cur)
+            if (groups.isNotEmpty() && cur.last().endMs - cur.first().startMs < minMs) groups.last().addAll(cur) else groups.add(cur)
         }
         val end = maxOf(totalMs, cues.last().endMs)
         return groups.mapIndexed { i, g ->

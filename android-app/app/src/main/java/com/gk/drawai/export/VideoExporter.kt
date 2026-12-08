@@ -30,7 +30,7 @@ class VideoExporter(
     fun export(out: File, onProgress: (Float, String) -> Unit, cancelled: () -> Boolean) {
         val (w, h) = project.aspect.videoSize(project.hd1080)
         val fps = project.fps
-        val durationMs = project.totalDurationMs
+        val durationMs = project.videoDurationMs
         val totalFrames = ceil(durationMs * fps / 1000.0).toInt()
 
         // 1) Audio → AAC
@@ -43,14 +43,23 @@ class VideoExporter(
         }
 
         // 2) Video encoder
-        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
+        fun videoFormat() = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
-            setInteger(MediaFormat.KEY_BIT_RATE, (w * h * 5).coerceAtMost(14_000_000))
+            setInteger(MediaFormat.KEY_BIT_RATE, (w * h * 6).coerceAtMost(16_000_000))
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         }
         val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-        encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        // Ask for variable bitrate (sharper lines); some encoders refuse it, then use their default
+        val configured = runCatching {
+            encoder.configure(videoFormat().apply {
+                setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
+            }, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        }.isSuccess
+        if (!configured) {
+            encoder.reset()
+            encoder.configure(videoFormat(), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        }
         encoder.start()
 
         out.delete()

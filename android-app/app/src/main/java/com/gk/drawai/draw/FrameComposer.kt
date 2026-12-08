@@ -188,6 +188,7 @@ class FrameComposer(private val project: Project, val outW: Int, val outH: Int) 
         colorEnd = (sketchEnd + 0.38f).coerceAtMost(0.93f)
         transparent = free
         kenBurns = !free
+        penScale = if (free) 0.009f else 0.0045f
     }
 
     private val paper = Color.rgb(253, 251, 245)
@@ -218,6 +219,55 @@ class FrameComposer(private val project: Project, val outW: Int, val outH: Int) 
 
     /** @return true if the frame is complete (all needed images were ready). */
     fun render(canvas: Canvas, tMs: Long, assets: (Int) -> SceneAsset?): Boolean {
+        val end = project.totalDurationMs
+        val outroT = tMs - end
+        if (project.outroMs <= 0L || outroT < 0) return renderBoard(canvas, tMs, assets, true)
+        // Outro: the finished last board stays behind the end card
+        val ok = renderBoard(canvas, end - 1, assets, false)
+        drawOutro(canvas, outroT)
+        return ok
+    }
+
+    private val outroTitle: String? = (project.yt.title.ifBlank { project.name })
+        .takeIf { it.isNotBlank() && !it.startsWith("New Video") && !it.startsWith("Video ") }
+    private val pill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(230, 33, 23) }
+    private val pillText = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE; typeface = android.graphics.Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER
+    }
+    private val veil = Paint().apply { color = paperColorForVeil() }
+
+    private fun paperColorForVeil() = Color.rgb(253, 251, 245)
+
+    /** End card: paper veil, the title written by hand, then a "Like & Subscribe" button pops up. */
+    private fun drawOutro(canvas: Canvas, t: Long) {
+        val v = ease(t / 600f)
+        veil.alpha = (225 * v).toInt()
+        canvas.drawRect(0f, 0f, outW.toFloat(), outH.toFloat(), veil)
+        val title = outroTitle
+        if (title != null) {
+            val item = com.gk.drawai.board.TextItem(title, NRect.FULL, com.gk.drawai.model.TextAnim.DRAW, Color.rgb(34, 34, 38), 0, 0f, true, false)
+            textRect.set(outW * 0.1f, outH * 0.2f, outW * 0.9f, outH * 0.46f)
+            textPainter.draw(canvas, item, textRect, ((t - 300) / 1600f).coerceIn(0f, 1f))
+        }
+        val label = project.outroText.ifBlank { "Like & Subscribe" }
+        val pt = ((t - (if (title != null) 1500 else 400)) / 600f).coerceIn(0f, 1f)
+        if (pt <= 0f) return
+        val s = BoardPlanner.backOut(pt)
+        pillText.textSize = minOf(outW, outH) / 13f
+        val tw = pillText.measureText(label)
+        val cy = outH * (if (title != null) 0.64f else 0.5f)
+        val h = pillText.textSize * 1.9f
+        val r = RectF(outW / 2f - tw / 2 - h * 0.6f, cy - h / 2, outW / 2f + tw / 2 + h * 0.6f, cy + h / 2)
+        canvas.save()
+        canvas.scale(s, s, r.centerX(), r.centerY())
+        canvas.drawRoundRect(r, h / 2, h / 2, pill)
+        canvas.drawText(label, r.centerX(), r.centerY() + pillText.textSize * 0.35f, pillText)
+        canvas.restore()
+    }
+
+    private var extraScale = 1f
+
+    private fun renderBoard(canvas: Canvas, tMs: Long, assets: (Int) -> SceneAsset?, withCaptions: Boolean): Boolean {
         val scenes = project.scenes
         val idx = Timing.sceneIndexAt(scenes, tMs)
         if (idx < 0 || boards.isEmpty()) {
@@ -250,8 +300,8 @@ class FrameComposer(private val project: Project, val outW: Int, val outH: Int) 
         // ---- the board, seen through the camera ----
         curCanvas.drawColor(paper)
         if (inTransition && spec.transition == BoardTransition.MORPH) {
-            // old board fades away under the morphing visual
-            bmpPaint.alpha = (255 * (1 - ease(tr))).toInt()
+            // old board clears quickly, so only the morphing visual travels (no ghosting)
+            bmpPaint.alpha = (255 * (1 - ease((tr * 2.5f).coerceAtMost(1f)))).toInt()
             curCanvas.drawBitmap(prev, 0f, 0f, bmpPaint)
             bmpPaint.alpha = 255
         }
@@ -278,8 +328,9 @@ class FrameComposer(private val project: Project, val outW: Int, val outH: Int) 
             val local = (tMs - sc.startMs).toFloat()
             val current = item.scene == idx
             // drawing progress: only DRAW really draws; the others show the finished picture
+            val drawn = item.anim == VisualAnim.DRAW || item.anim == VisualAnim.MORPH
             val p = when {
-                item.anim != VisualAnim.DRAW || !current -> 1f
+                !drawn || !current -> 1f
                 else -> (local / sc.durationMs).coerceIn(0f, 1f)
             }
             if (p >= 1f) {
@@ -288,7 +339,11 @@ class FrameComposer(private val project: Project, val outW: Int, val outH: Int) 
                 slot.renderer!!.render(slot.canvas!!, p); slot.done = false
             }
             if (hidden[k]) return@forEachIndexed
+            // the visual being talked about "breathes" a little once it is complete
+            val settled = if (drawn) p >= slot.renderer!!.colorEnd else local > 1200f
+            extraScale = if (current && settled) 1f + 0.012f * kotlin.math.sin(local / 2600f * 6.283f) else 1f
             drawEntering(item, slot.bmp!!, local, sc.durationMs.toFloat(), spec)
+            extraScale = 1f
         }
         // On-screen texts, each a moment after its visual starts
         spec.items.forEachIndexed { k, item ->
@@ -338,7 +393,7 @@ class FrameComposer(private val project: Project, val outW: Int, val outH: Int) 
             canvas.drawBitmap(cur, 0f, 0f, null)
         }
 
-        if (project.showCaptions) {
+        if (project.showCaptions && withCaptions) {
             val cue = Timing.cueAt(project.cues, tMs)
             val (text, a, b) = when {
                 cue != null -> Triple(cue.text, cue.startMs, cue.endMs)
@@ -414,7 +469,7 @@ class FrameComposer(private val project: Project, val outW: Int, val outH: Int) 
         if (alpha <= 0) return
         val rw = r.w * outW
         val rh = r.h * outH
-        val s = min(rw / bmp.width, rh / bmp.height) * scale
+        val s = min(rw / bmp.width, rh / bmp.height) * scale * extraScale
         m.reset()
         m.postTranslate(-bmp.width / 2f, -bmp.height / 2f)
         m.postScale(s, s)
@@ -442,6 +497,9 @@ class FrameComposer(private val project: Project, val outW: Int, val outH: Int) 
         val sc = project.scenes[idx]
         val from = if (k == 0) NRect.FULL else spec.focus[k - 1]
         var cam = NRect.lerp(from, spec.focus[k], ease((t - sc.startMs) / 900f))
+        // slow push-in while the line is spoken, so the picture never feels frozen
+        val push = 1f - 0.06f * ((t - sc.startMs).toFloat() / sc.durationMs.coerceAtLeast(1)).coerceIn(0f, 1f)
+        cam = NRect(cam.cx - cam.w * push / 2, cam.cy - cam.h * push / 2, cam.w * push, cam.h * push)
         if (idx == spec.last) {
             val back = min(1600f, sc.durationMs * 0.3f)
             val bs = sc.endMs - back
