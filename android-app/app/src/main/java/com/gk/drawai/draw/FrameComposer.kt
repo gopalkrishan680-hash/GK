@@ -96,7 +96,14 @@ class AsyncAssets(private val store: ProjectStore, private val composer: FrameCo
  * while the camera glides to it; then the board pulls back and the next board comes in.
  * Used by both preview and export, so both look identical.
  */
-class FrameComposer(private val project: Project, val outW: Int, val outH: Int) {
+class FrameComposer(
+    private val project: Project,
+    val outW: Int,
+    val outH: Int,
+    /** Loudness of the voiceover (from the offline sync), used to time on-screen text to the words. */
+    envelope: com.gk.drawai.timing.Envelope? = null,
+) {
+    private val timer = com.gk.drawai.timing.WordTimer(envelope)
     private val free = project.boardMode == BoardMode.FREE
     val boards: List<BoardSpec> = BoardPlanner.plan(project, outW / outH.toFloat())
     val sceneCount = project.scenes.size
@@ -111,9 +118,32 @@ class FrameComposer(private val project: Project, val outW: Int, val outH: Int) 
     private val textPainter = TextPainter()
     private val textRect = RectF()
 
+    /** When each scene's on-screen text appears: the moment its words are spoken. */
+    private val textStart = LongArray(sceneCount)
+    /** How long the text's animation takes: about as long as saying the words. */
+    private val textAnimMs = FloatArray(sceneCount) { 600f }
+
     init {
         boards.forEachIndexed { bi, b -> b.items.forEachIndexed { k, it -> boardOf[it.scene] = bi; itemOf[it.scene] = k } }
+        boards.forEach { b ->
+            b.items.forEach {
+                val tx = it.text ?: return@forEach
+                val sc = project.scenes[it.scene]
+                textStart[it.scene] = timer.phraseStart(sc, project.cues, tx.text)
+                val letters = { t: String -> t.count { c -> c.isLetterOrDigit() }.coerceAtLeast(1) }
+                val spoken = sc.durationMs * 0.85f * letters(tx.text) / letters(sc.text)
+                val cap = when (tx.anim) {
+                    com.gk.drawai.model.TextAnim.DRAW -> 1500f
+                    com.gk.drawai.model.TextAnim.TYPE, com.gk.drawai.model.TextAnim.BOUNCE, com.gk.drawai.model.TextAnim.WAVE -> 1200f
+                    else -> 700f
+                }
+                textAnimMs[it.scene] = (spoken + 250f).coerceIn(350f, cap)
+            }
+        }
     }
+
+    /** Time (ms) the on-screen text of [scene] starts (for tests and the editor). */
+    fun textStartOf(scene: Int): Long = textStart.getOrElse(scene) { 0L }
 
     fun boardFirstScene(scene: Int): Int = boards.getOrNull(boardOf.getOrElse(scene) { 0 })?.first ?: 0
 
@@ -350,14 +380,9 @@ class FrameComposer(private val project: Project, val outW: Int, val outH: Int) 
             val tx = item.text ?: return@forEachIndexed
             if (item.scene > idx || hidden[k]) return@forEachIndexed
             val sc = scenes[item.scene]
-            val dur = sc.durationMs.toFloat()
-            val delay = min(450f, dur * 0.15f)
-            val animMs = when (tx.anim) {
-                com.gk.drawai.model.TextAnim.DRAW -> min(1800f, dur * 0.55f)
-                com.gk.drawai.model.TextAnim.TYPE, com.gk.drawai.model.TextAnim.BOUNCE, com.gk.drawai.model.TextAnim.WAVE -> min(1400f, dur * 0.5f)
-                else -> min(800f, dur * 0.35f)
-            }.coerceAtLeast(1f)
-            val tt = if (item.scene < idx) 1f else ((tMs - sc.startMs - delay) / animMs).coerceIn(0f, 1f)
+            val animMs = textAnimMs[item.scene]
+            // starts exactly when its words are spoken (the text stays once shown)
+            val tt = if (item.scene < idx && tMs >= sc.endMs) 1f else ((tMs - textStart[item.scene]) / animMs).coerceIn(0f, 1f)
             textRect.set(tx.rect.x * outW, tx.rect.y * outH, tx.rect.right * outW, tx.rect.bottom * outH)
             textPainter.draw(curCanvas, tx, textRect, tt)
         }
@@ -400,7 +425,7 @@ class FrameComposer(private val project: Project, val outW: Int, val outH: Int) 
                 project.cues.isEmpty() -> Triple(scenes[idx].text, scenes[idx].startMs, scenes[idx].endMs)
                 else -> Triple(null, 0L, 1L)
             }
-            val prog = if (project.karaoke) ((tMs - a).toFloat() / (b - a).coerceAtLeast(1)).coerceIn(0f, 1f) else -1f
+            val prog = if (project.karaoke) timer.spokenShare(a, b, tMs) else -1f
             captions.draw(canvas, text, prog)
         }
         return complete

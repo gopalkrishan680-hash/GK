@@ -53,7 +53,6 @@ sealed interface Screen {
 }
 
 private const val ENV_FILE = "voiceover.env"
-const val GRID_SIZE = 4
 
 class ExportResult(val file: File, val savedTo: String?)
 
@@ -161,8 +160,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         p.copy(scenes = p.scenes.map { if (it.id == id) t(it) else it })
     }
 
-    fun gridScenes(p: Project, g: Int): List<Scene> = p.scenes.drop(g * GRID_SIZE).take(GRID_SIZE)
-    fun gridCount(p: Project): Int = (p.scenes.size + GRID_SIZE - 1) / GRID_SIZE
+    fun gridSize(p: Project): Int = p.gridLayout.size
+    fun gridScenes(p: Project, g: Int): List<Scene> = p.scenes.drop(g * gridSize(p)).take(gridSize(p))
+    fun gridCount(p: Project): Int = (p.scenes.size + gridSize(p) - 1) / gridSize(p)
 
     // ---------------- Imports ----------------
 
@@ -421,11 +421,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Splits a 2x2 grid image and gives each panel to the matching scene. */
+    /** Splits a grid image (2x2 / 3x2 / 3x3) and gives each panel to the matching scene. */
     private suspend fun saveGridImage(g: Int, grid: Bitmap) {
         val p = withContext(Dispatchers.Main) { project } ?: return
         val scenes = gridScenes(p, g)
-        val panels = withContext(Dispatchers.Default) { GridSplitter.split(grid) }
+        val panels = withContext(Dispatchers.Default) { GridSplitter.split(grid, p.gridLayout.cols, p.gridLayout.rows) }
         scenes.forEachIndexed { i, s -> saveSceneImage(s.id, panels[i]) }
     }
 
@@ -450,7 +450,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val key = gridKey(g)
         sceneStatus[key] = "Generating 2x2 grid…"
         return try {
-            val bmp = ImageGenerator(settings).generate(Prompts.gridPrompt(p, gridScenes(p, g)), p.imageAspect, p.seed + g, large = true)
+            val bmp = ImageGenerator(settings).generate(Prompts.gridPrompt(p, gridScenes(p, g)), p.gridImageAspect, p.seed + g, large = true)
             saveGridImage(g, bmp)
             sceneStatus.remove(key)
             true
@@ -473,7 +473,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 var lastError: String? = null
                 grids.forEachIndexed { i, g ->
                     if (!isActive) return@runTask
-                    busy = "Grid ${i + 1}/${grids.size} (scenes ${g * GRID_SIZE + 1}-${minOf((g + 1) * GRID_SIZE, p.scenes.size)})…"
+                    busy = "Grid ${i + 1}/${grids.size} (scenes ${g * gridSize(p) + 1}-${minOf((g + 1) * gridSize(p), p.scenes.size)})…"
                     progress = i / grids.size.toFloat()
                     if (generateGridImage(project ?: p, g)) ok++ else lastError = sceneStatus[gridKey(g)]
                 }

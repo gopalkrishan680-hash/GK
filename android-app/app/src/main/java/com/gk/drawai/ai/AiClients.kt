@@ -93,26 +93,32 @@ object Prompts {
         return sb.toString()
     }
 
-    /** Prompt for ONE image containing a 2x2 grid of up to 4 scenes (storyboard). */
+    private fun shapeName(a: Aspect) = when (a) {
+        Aspect.LANDSCAPE -> "16:9 landscape"
+        Aspect.PORTRAIT -> "9:16 portrait"
+        Aspect.SQUARE -> "square 1:1"
+    }
+
+    /** Prompt for ONE image containing a grid (2x2, 3x2 or 3x3) of scenes (storyboard). */
     fun gridPrompt(project: Project, scenes: List<Scene>): String {
-        val orientation = when (project.imageAspect) {
-            Aspect.LANDSCAPE -> "16:9 landscape"
-            Aspect.PORTRAIT -> "9:16 portrait"
-            Aspect.SQUARE -> "square 1:1"
-        }
-        val pos = listOf("top-left", "top-right", "bottom-left", "bottom-right")
+        val g = project.gridLayout
+        val n = g.size
+        val panel = if (project.isolatedObjects) "square" else shapeName(project.imageAspect)
+        val rowNames = when (g.rows) { 2 -> listOf("top", "bottom"); else -> listOf("top", "middle", "bottom") }
+        val colNames = when (g.cols) { 2 -> listOf("left", "right"); else -> listOf("left", "centre", "right") }
         return buildString {
-            append("Create ONE $orientation image laid out as a 2x2 grid of 4 equal panels (a storyboard), ")
-            append("separated by thin plain white gutters. Each panel is a complete $orientation illustration of one moment of the story. ")
-            append("Keep the same characters (same face, hair, clothes, colors) and the same art style in all 4 panels. ")
+            append("Create ONE ${shapeName(project.gridImageAspect)} image laid out as a grid of ${g.cols} columns × ${g.rows} rows = $n equal panels (a storyboard), ")
+            append("separated by thin plain white gutters, with exactly $n panels in ${g.rows} rows of ${g.cols}. ")
+            append("Each panel is a complete $panel illustration of one moment of the story. ")
+            append("Keep the same characters (same face, hair, clothes, colors) and the same art style in all $n panels. ")
             if (project.isolatedObjects) append("In EVERY panel: ").append(ISOLATED).append(" ")
             append(NO_TEXT).append(" No panel numbers.\n")
             append("Art style: ").append(project.style.prompt).append(".\n")
             if (project.characterNotes.isNotBlank()) append("Characters: ").append(project.characterNotes.trim()).append("\n")
-            for (i in 0 until 4) {
+            for (i in 0 until n) {
                 val desc = scenes.getOrNull(i)?.let { sceneDesc(it) }
-                    ?: "a closing scene that continues the story above"
-                append("Panel ${i + 1} (${pos[i]}): ").append(desc).append(".\n")
+                    ?: "a simple related object from the story"
+                append("Panel ${i + 1} (row ${i / g.cols + 1} ${rowNames[i / g.cols]}, ${colNames[i % g.cols]}): ").append(desc).append(".\n")
             }
         }.trim()
     }

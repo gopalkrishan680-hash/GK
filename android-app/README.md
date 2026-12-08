@@ -59,6 +59,13 @@ Stamp, Wave — mixed automatically or one for all; 4 fonts, ink colours, scribb
 Every scene's text can be edited, removed or given its own animation. Subtitles can highlight the
 spoken word (karaoke).
 
+**Timed to the voice:** each text appears the moment its words are spoken, not at the start of the
+scene. The app finds the words in the line and times them with the voiceover's loudness (pauses
+inside the line are skipped), and the text's animation lasts about as long as the words take to
+say. This needs the offline sync (the voiceover is analysed on *Create scenes*); with SRT or AI
+timing it falls back to spreading time over the letters. A typed text that is not in the line
+appears just after the scene starts.
+
 ## YouTube Kit
 
 - AI title ideas, description, tags and hashtags (English / Hindi / Hinglish); simple offline kit without a key.
@@ -78,8 +85,9 @@ spoken word (karaoke).
 4. Pick a **style**: video size (16:9 / 9:16 Shorts / 1:1), art style, characters
    (kept the same in every image), drawing animation, seconds per image.
 5. **🎬 Create scenes**.
-6. Make the images — **2x2 grid mode** is on by default: one image holds 4 scenes,
-   and the app cuts it into 4 scene images automatically (faster, characters stay consistent).
+6. Make the images — **grid mode** is on by default: one image holds 4 (2x2), 6 (3x2) or 9 (3x3)
+   scenes, and the app cuts it into scene images automatically (faster, characters stay
+   consistent; 3x3 panels have less detail).
    - **🎨 Generate** with an API key (Pollinations, Gemini or OpenAI), or
    - **No key:** tap **Copy prompt** (or **Copy → ChatGPT / Gemini**), make the image in
      that app, long-press it → **Copy**, come back and tap **📋 Paste**.
@@ -91,7 +99,7 @@ spoken word (karaoke).
 ## Features
 
 - Offline voiceover auto-sync (default), plus SRT and Gemini AI Sync.
-- 2x2 grid generation with automatic gutter detection and splitting; paste from clipboard,
+- 2x2 / 3x2 / 3x3 grid generation with automatic gutter detection and splitting; paste from clipboard,
   share-into-app, gallery, or per-scene images.
 - Image AI: Pollinations (free key), Google Gemini, OpenAI or any OpenAI-compatible API.
 - Smart prompts: AI writes an English visual prompt for every scene.

@@ -12,6 +12,10 @@ class ProjectStore(context: Context) {
 
     fun file(project: Project, name: String): File = File(dir(project.id), name)
 
+    /** Saved loudness envelope of the voiceover (made by the offline sync), if any. */
+    fun envelope(project: Project): com.gk.drawai.timing.Envelope? =
+        file(project, "voiceover.env").takeIf { it.exists() && project.audioFile != null }?.let { com.gk.drawai.timing.Envelope.load(it) }
+
     fun list(): List<Project> =
         root.listFiles()?.mapNotNull { load(it.name) }?.sortedByDescending { it.updatedAt } ?: emptyList()
 

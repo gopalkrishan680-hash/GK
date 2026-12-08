@@ -8,16 +8,16 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * Splits a 2x2 storyboard grid image (4 panels) into 4 separate images.
- * Finds the real gutters (thin white/black lines between panels) near the centre,
+ * Splits a storyboard grid image (2x2, 3x2, 3x3 panels) into separate images.
+ * Finds the real gutters (thin white/black lines between panels) near where they should be,
  * so panels are cut cleanly even when the grid is not perfectly even, and trims
  * plain outer borders.
  */
 object GridSplitter {
 
-    /** @return panels in reading order: top-left, top-right, bottom-left, bottom-right. */
-    fun split(src: Bitmap): List<Bitmap> {
-        val scale = min(1f, 640f / max(src.width, src.height))
+    /** @return panels in reading order (row by row, left to right). Works for 2x2, 3x2, 3x3… */
+    fun split(src: Bitmap, cols: Int = 2, rows: Int = 2): List<Bitmap> {
+        val scale = min(1f, 900f / max(src.width, src.height))
         val w = max(32, (src.width * scale).roundToInt())
         val h = max(32, (src.height * scale).roundToInt())
         val small = Bitmap.createScaledBitmap(src, w, h, true)
@@ -31,16 +31,27 @@ object GridSplitter {
 
         val colStd = FloatArray(w) { x -> stdLine(lum, w, h, x, vertical = true) }
         val rowStd = FloatArray(h) { y -> stdLine(lum, w, h, y, vertical = false) }
-        val (cx0, cx1) = gutter(colStd, w)
-        val (ry0, ry1) = gutter(rowStd, h)
-
         val fx = src.width / w.toFloat()
         val fy = src.height / h.toFloat()
-        val xs = intArrayOf(0, (cx0 * fx).toInt(), (cx1 * fx).toInt(), src.width)
-        val ys = intArrayOf(0, (ry0 * fy).toInt(), (ry1 * fy).toInt(), src.height)
+        // cut positions: [0, end of panel 1, start of panel 2, …, full size]
+        fun cuts(std: FloatArray, n: Int, parts: Int, f: Float): IntArray {
+            val out = IntArray(parts * 2)
+            out[0] = 0
+            out[parts * 2 - 1] = (n * f).toInt()
+            for (k in 1 until parts) {
+                val (a, b) = gutter(std, n, n * k / parts, n / parts / 5)
+                out[2 * k - 1] = (a * f).toInt()
+                out[2 * k] = (b * f).toInt()
+            }
+            return out
+        }
+        val xs = cuts(colStd, w, cols, fx)
+        val ys = cuts(rowStd, h, rows, fy)
+        xs[xs.lastIndex] = src.width
+        ys[ys.lastIndex] = src.height
 
-        val out = ArrayList<Bitmap>(4)
-        for (r in 0..1) for (c in 0..1) {
+        val out = ArrayList<Bitmap>(cols * rows)
+        for (r in 0 until rows) for (c in 0 until cols) {
             val left = xs[c * 2]; val right = xs[c * 2 + 1]
             val top = ys[r * 2]; val bottom = ys[r * 2 + 1]
             val panel = Bitmap.createBitmap(src, left, top, max(1, right - left), max(1, bottom - top))
@@ -62,17 +73,17 @@ object GridSplitter {
         return sqrt(max(0.0, s2 / n - m * m)).toFloat()
     }
 
-    /** Finds the gutter band near the middle; returns [start, end) of the band. */
-    private fun gutter(std: FloatArray, n: Int): Pair<Int, Int> {
-        val lo = (n * 0.40f).toInt()
-        val hi = (n * 0.60f).toInt()
-        // Lowest variation wins; a small penalty for being far from the centre
-        fun score(i: Int) = std[i] + abs(i - n / 2) * 40f / n
-        var best = n / 2
+    /** Finds the gutter band near [expected] (± [half]); returns [start, end) of the band. */
+    private fun gutter(std: FloatArray, n: Int, expected: Int, half: Int): Pair<Int, Int> {
+        val lo = max(1, expected - half)
+        val hi = min(n - 2, expected + half)
+        // Lowest variation wins; a small penalty for being far from where the line should be
+        fun score(i: Int) = std[i] + abs(i - expected) * 8f / max(1, half)
+        var best = expected
         for (i in lo..hi) if (score(i) < score(best)) best = i
         // A real gutter is a clean line: far flatter than a normal column/row of the picture.
         val median = std.sortedArray()[n / 2]
-        if (std[best] > 6f || std[best] > median * 0.3f) return n / 2 to n / 2 // no clear gutter: cut in half
+        if (std[best] > 6f || std[best] > median * 0.3f) return expected to expected // no clear gutter: even cut
         val limit = max(std[best] * 2f + 3f, 7f)
         val maxBand = (n * 0.06f).toInt()
         var a = best

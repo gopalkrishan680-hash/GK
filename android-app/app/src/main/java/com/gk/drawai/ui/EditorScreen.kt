@@ -275,8 +275,19 @@ fun EditorScreen(vm: MainViewModel) {
             3 -> {
             item {
                 Section("Scenes & AI images") {
-                    SwitchRow("2x2 grid mode — 4 scenes in one image (faster, same-looking characters)", p.gridMode) { v ->
+                    SwitchRow("Grid mode — several scenes in one image (faster, same-looking characters)", p.gridMode) { v ->
                         vm.update(true) { it.copy(gridMode = v) }
+                    }
+                    if (p.gridMode) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            com.gk.drawai.model.GridLayout.entries.forEach { gl ->
+                                FilterChip(p.gridLayout == gl, { vm.update(true) { it.copy(gridLayout = gl) } }, label = { Text(gl.label) })
+                            }
+                        }
+                        if (p.gridLayout == com.gk.drawai.model.GridLayout.G3x3) Text(
+                            "3x3 = 9 small panels per image: fewer images to make, but each picture has less detail.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+                        )
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { if (p.scenes.any { it.imageFile != null }) confirmRebuild = true else vm.buildScenes() }) { Text("🎬 Create scenes") }
@@ -295,7 +306,7 @@ fun EditorScreen(vm: MainViewModel) {
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "No API key? Tap 'Copy prompt' → paste it in the ChatGPT or Gemini app → long-press the image they make → Copy " +
-                            "(or Share → AI Draw Studio) → come back and tap 'Paste'. Grid images are cut into 4 scenes automatically.",
+                            "(or Share → AI Draw Studio) → come back and tap 'Paste'. Grid images are cut into their scenes automatically.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
                     )
                 }
@@ -611,7 +622,7 @@ private fun GridCard(vm: MainViewModel, g: Int, ctx: Context, openGallery: (Imag
     ) {
         Column(Modifier.padding(12.dp)) {
             Text(
-                "Grid ${g + 1} · scenes ${g * GRID_SIZE + 1}–${g * GRID_SIZE + scenes.size}",
+                "Grid ${g + 1} (${p.gridLayout.cols}x${p.gridLayout.rows}) · scenes ${g * vm.gridSize(p) + 1}–${g * vm.gridSize(p) + scenes.size}",
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(6.dp))
@@ -620,9 +631,10 @@ private fun GridCard(vm: MainViewModel, g: Int, ctx: Context, openGallery: (Imag
                 contentAlignment = Alignment.Center
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    for (r in 0..1) Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        for (c in 0..1) {
-                            val s = scenes.getOrNull(r * 2 + c)
+                    val cols = p.gridLayout.cols
+                    for (r in 0 until p.gridLayout.rows) Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        for (c in 0 until cols) {
+                            val s = scenes.getOrNull(r * cols + c)
                             Box(
                                 Modifier.weight(1f).aspectRatio(p.imageAspect.widthOverHeight).clip(RoundedCornerShape(6.dp))
                                     .background(MaterialTheme.colorScheme.surfaceVariant),
@@ -632,7 +644,7 @@ private fun GridCard(vm: MainViewModel, g: Int, ctx: Context, openGallery: (Imag
                                     vm.store.file(p, s.imageFile), vm.imageVersion, Modifier.fillMaxSize(),
                                     cutout = p.isolatedObjects && s.removeBg
                                 )
-                                else Text(if (s == null) "—" else "${r * 2 + c + 1}", color = MaterialTheme.colorScheme.outline)
+                                else Text(if (s == null) "—" else "${r * cols + c + 1}", color = MaterialTheme.colorScheme.outline)
                             }
                         }
                     }

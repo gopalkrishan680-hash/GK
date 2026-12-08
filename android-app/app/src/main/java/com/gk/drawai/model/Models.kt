@@ -143,6 +143,7 @@ data class Project(
     val syncMode: String = "",
     /** true = images are made 4 at a time as one 2x2 grid image, then split. */
     val gridMode: Boolean = true,
+    val gridLayout: GridLayout = GridLayout.G2x2,
     val scenes: List<Scene> = emptyList(),
     val aspect: Aspect = Aspect.LANDSCAPE,
     val styleIndex: Int = 1,
@@ -186,6 +187,17 @@ data class Project(
     val imageAspect: Aspect
         get() = if (boardMode == BoardMode.FREE) Aspect.SQUARE else aspect
 
+    /** Shape of one whole grid image: panel shape × columns / rows, nearest shape the AI can make. */
+    val gridImageAspect: Aspect
+        get() {
+            val r = imageAspect.widthOverHeight * gridLayout.cols / gridLayout.rows
+            return when {
+                r > 1.3f -> Aspect.LANDSCAPE
+                r < 0.77f -> Aspect.PORTRAIT
+                else -> Aspect.SQUARE
+            }
+        }
+
     val isolatedObjects: Boolean get() = boardMode == BoardMode.FREE && cutout
 
     val style: ArtStyle get() = ART_STYLES[styleIndex.coerceIn(0, ART_STYLES.lastIndex)]
@@ -219,7 +231,7 @@ data class Project(
         .put("boardTransition", boardTransition.name).put("cameraMoves", cameraMoves).put("cutout", cutout)
         .put("fillMix", fillMix).put("fillStyle", fillStyle).put("fillFamilies", org.json.JSONArray(fillFamilies.toList()))
         .put("autoText", autoText).put("textAmount", textAmount).put("textAnim", textAnim.name).put("karaoke", karaoke)
-        .put("outro", outro).put("outroText", outroText)
+        .put("outro", outro).put("outroText", outroText).put("gridLayout", gridLayout.name)
         .put("yt", yt.toJson())
 
     companion object {
@@ -268,6 +280,7 @@ data class Project(
                 textAnim = runCatching { TextAnim.valueOf(o.optString("textAnim")) }.getOrDefault(TextAnim.AUTO),
                 karaoke = o.optBoolean("karaoke", false),
                 outro = o.optBoolean("outro", false),
+                gridLayout = runCatching { GridLayout.valueOf(o.optString("gridLayout")) }.getOrDefault(GridLayout.G2x2),
                 outroText = o.optString("outroText", "Like & Subscribe"),
                 yt = o.optJSONObject("yt")?.let { YtKit.fromJson(it) } ?: YtKit(),
             )
@@ -288,6 +301,12 @@ enum class BoardTransition(val label: String) {
 enum class BoardMode(val label: String) {
     FREE("Doodle board (free placement)"),
     SINGLE("One scene per screen"),
+}
+
+/** How many scenes one generated grid image holds. */
+enum class GridLayout(val cols: Int, val rows: Int, val label: String) {
+    G2x2(2, 2, "2x2 (4 scenes)"), G3x2(3, 2, "3x2 (6 scenes)"), G3x3(3, 3, "3x3 (9 scenes)");
+    val size get() = cols * rows
 }
 
 /** How on-screen text appears. */
