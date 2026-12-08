@@ -44,6 +44,8 @@ data class TextItem(
     val sticker: Boolean,
     /** The words as spoken in the script: used to time the text with the voice. */
     val source: String = text,
+    /** Marker mark on a key point: 0 none, 1 circle around the text, 2 arrow to the visual, 3 box. */
+    val emphasis: Int = 0,
 )
 
 /** One visual on a board. */
@@ -84,9 +86,36 @@ object BoardPlanner {
         if (p.scenes.isEmpty()) return emptyList()
         val sources = TextPicker.plan(p)
         val texts = Array(sources.size) { i -> sources[i]?.let { TextPicker.display(p, i, it) } }
+        val strong = TextPicker.strong(p)
+        val chalk = p.boardTheme.dark
         return planShown(p, boardAspect, texts).map { b ->
-            b.copy(items = b.items.map { it.copy(text = it.text?.copy(source = sources[it.scene] ?: it.text.text)) })
+            b.copy(items = b.items.map { item ->
+                val t = item.text ?: return@map item
+                val r = Random(p.layoutSeed * 7 + item.scene * 131L)
+                val emphasis = when {
+                    !p.emphasis || !strong.getOrElse(item.scene) { false } -> 0
+                    p.boardMode == BoardMode.SINGLE -> if (r.nextBoolean()) 1 else 3
+                    else -> listOf(1, 2, 2, 3)[r.nextInt(4)]
+                }
+                item.copy(text = t.copy(
+                    source = sources[item.scene] ?: t.text,
+                    emphasis = emphasis,
+                    color = if (chalk) chalkOf(t.color) else t.color,
+                    // a box or circle replaces the underline, so the mark stays clean
+                    underline = t.underline && emphasis == 0,
+                ))
+            })
         }
+    }
+
+    /** Chalk colours for a dark board. */
+    private fun chalkOf(c: Int): Int = when (c) {
+        INKS[0] -> 0xFFF4F1E8.toInt()          // black ink → white chalk
+        INKS[1] -> 0xFFFF9A8B.toInt()          // red → pink chalk
+        INKS[2] -> 0xFF9AD3FF.toInt()          // blue → light blue
+        INKS[3] -> 0xFFA8E6A1.toInt()          // green
+        INKS[4] -> 0xFFFFD27A.toInt()          // orange → yellow chalk
+        else -> 0xFFD9B8FF.toInt()             // purple → lilac
     }
 
     private fun planShown(p: Project, boardAspect: Float, texts: Array<String?>): List<BoardSpec> {

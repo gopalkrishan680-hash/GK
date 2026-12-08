@@ -105,6 +105,18 @@ object TextPicker {
         }
     }
 
+    /** Scenes whose on-screen text is a key point (number, amount, quote, CAPS, short line, or typed by you). */
+    fun strong(p: Project): BooleanArray {
+        val counts = WORD.findAll(p.script.ifBlank { p.scenes.joinToString(" ") { it.text } }.lowercase())
+            .map { it.value }.groupingBy { it }.eachCount()
+        val texts = plan(p)
+        return BooleanArray(p.scenes.size) { i ->
+            val t = texts[i] ?: return@BooleanArray false
+            if (p.scenes[i].onText != null) true
+            else candidate(p.scenes[i].text, counts)?.let { it.strong && it.text.take(40) == t } ?: false
+        }
+    }
+
     // ---------------- language ----------------
 
     private val HINGLISH_HINTS = setOf(

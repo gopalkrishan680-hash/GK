@@ -112,6 +112,15 @@ class TextPainter {
 
     private fun ease(x: Float) = BoardPlanner.ease(x)
 
+    /** Where the letters really are inside the box [r] (for marker circles and boxes). */
+    fun inkBounds(item: TextItem, r: RectF): RectF {
+        val p = prepare(item, r)
+        if (p.lines.isEmpty()) return RectF(r)
+        val l = p.lines.minOf { it.x }
+        val rt = p.lines.maxOf { it.x + it.width }
+        return RectF(r.left + l, r.top + p.top + p.paint.textSize * 0.15f, r.left + rt, r.top + p.bottom)
+    }
+
     /**
      * @param r text box in canvas pixels
      * @param t animation progress 0..1 (≥1 = fully shown)

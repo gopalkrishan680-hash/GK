@@ -73,6 +73,29 @@ word by word; numbers, ₹ amounts, names and acronyms (AQI) are kept. Every tra
 corrected by hand in the Scenes tab, and it is saved with the project. The translated text still
 appears exactly when its original words are spoken. Texts you type yourself are shown as typed.
 
+## Music & sound effects
+
+- **Background music made by the app** (no samples, no copyright claims): Calm, Curious, Upbeat,
+  Inspiring, Suspense — chords, pad, plucks or piano, bass and light drums in a seamless loop.
+  Or use **your own music** file (it loops). Listen to a mood before choosing it.
+- **Auto-ducking:** the music goes down about 12 dB while the narrator speaks (it starts going down
+  a quarter second before each sentence) and comes back up in the pauses; fades in and out.
+- **Sound effects** at the moment things happen: pen scribbles while a picture or text is drawn, a
+  pop when something pops in, a ding on key numbers, a soft low boom under the hook title, and a
+  **whoosh** on board changes — kept low on purpose, with its own volume slider.
+- Preview and export use the same mixed soundtrack; it is mixed once and only again after a change.
+
+## Board look & extras
+
+- **Board backgrounds:** White, Paper (warm grain and fibres), Grid notebook, Lined page (with margin),
+  Chalkboard (chalk-coloured lines and texts). The texture moves with the camera. Soft vignette.
+- **Marker marks on key points:** numbers, amounts, words in caps and your own texts get a hand-drawn
+  circle, box or an arrow to their picture, drawn right after the text appears.
+- **Hook intro:** the first 2–3 seconds show a big title that punches in while the board zooms out
+  (title = YouTube title / video name / first line, or your own).
+- **Sharper images:** small pictures (grid panels) are enlarged in steps and sharpened when saved, so
+  they stay crisp in 1080p; a button sharpens the images already made.
+
 ## YouTube Kit
 
 - AI title ideas, description, tags and hashtags (English / Hindi / Hinglish); simple offline kit without a key.

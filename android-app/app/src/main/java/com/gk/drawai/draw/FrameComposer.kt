@@ -8,6 +8,8 @@ import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
+import com.gk.drawai.audio.SfxBank
+import com.gk.drawai.audio.SoundEvent
 import com.gk.drawai.board.BoardItem
 import com.gk.drawai.board.BoardPlanner
 import com.gk.drawai.board.BoardSpec
@@ -219,9 +221,21 @@ class FrameComposer(
         transparent = free
         kenBurns = !free
         penScale = if (free) 0.009f else 0.0045f
+        paperColor = theme.paper
+        if (theme.dark) inkColor = Color.rgb(240, 238, 230) // chalk lines
     }
 
-    private val paper = Color.rgb(253, 251, 245)
+    private val theme = project.boardTheme
+    private val paper = theme.paper
+    /** Board texture (paper grain, grid, lines, chalkboard), drawn in board space so it moves with the camera. */
+    private val boardBg: Bitmap? = BoardBackground.make(theme, outW, outH)
+    private val vignette: Paint? = if (!project.vignette) null else Paint().apply {
+        shader = android.graphics.RadialGradient(
+            outW / 2f, outH / 2f, kotlin.math.hypot(outW / 2f, outH / 2f),
+            intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, Color.argb(if (theme.dark) 110 else 62, 20, 16, 10)),
+            floatArrayOf(0f, 0.62f, 1f), android.graphics.Shader.TileMode.CLAMP,
+        )
+    }
     private val cur = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
     private val curCanvas = Canvas(cur)
     private val prev = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
@@ -249,6 +263,16 @@ class FrameComposer(
 
     /** @return true if the frame is complete (all needed images were ready). */
     fun render(canvas: Canvas, tMs: Long, assets: (Int) -> SceneAsset?): Boolean {
+        if (hookMs > 0 && tMs < hookMs + 700) {
+            // Hook: the board starts zoomed in and eases out while the big title punches in
+            val z = 1f + 0.14f * (1 - ease((tMs / (hookMs + 700f)).coerceIn(0f, 1f)))
+            canvas.save()
+            canvas.scale(z, z, outW / 2f, outH / 2f)
+            val ok = renderBoard(canvas, tMs, assets, tMs > hookMs)
+            canvas.restore()
+            drawHook(canvas, tMs)
+            return ok
+        }
         val end = project.totalDurationMs
         val outroT = tMs - end
         if (project.outroMs <= 0L || outroT < 0) return renderBoard(canvas, tMs, assets, true)
@@ -264,9 +288,34 @@ class FrameComposer(
     private val pillText = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE; typeface = android.graphics.Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER
     }
-    private val veil = Paint().apply { color = paperColorForVeil() }
+    private val veil = Paint().apply { color = paper }
+    private val inkDark = if (theme.dark) Color.rgb(244, 241, 232) else Color.rgb(34, 34, 38)
 
-    private fun paperColorForVeil() = Color.rgb(253, 251, 245)
+    /** Title of the hook ("" in the project = automatic), null = no hook. */
+    val hookTitle: String? = if (!project.hook || project.scenes.isEmpty()) null else project.hookText.trim()
+        .ifBlank { project.yt.title.trim() }
+        .ifBlank { project.name.trim().takeIf { !it.startsWith("New Video") && !it.startsWith("Video ") } ?: "" }
+        .ifBlank { project.scenes.first().text.trim().split(Regex("\\s+")).take(7).joinToString(" ").trimEnd('.', '।', ',') }
+        .take(60).ifBlank { null }
+    /** How long the hook title stays (ms); 0 = no hook. */
+    val hookMs: Long = if (hookTitle == null) 0L else min(2800L, max(1500L, project.totalDurationMs / 3))
+
+    private fun drawHook(canvas: Canvas, t: Long) {
+        val title = hookTitle ?: return
+        val out = ((t - (hookMs - 500)) / 500f).coerceIn(0f, 1f)
+        val a = ((t / 250f).coerceIn(0f, 1f) * (1 - ease(out)))
+        if (a <= 0f) return
+        veil.alpha = (205 * a).toInt()
+        canvas.drawRect(0f, 0f, outW.toFloat(), outH.toFloat(), veil)
+        veil.alpha = 255
+        val item = com.gk.drawai.board.TextItem(title, NRect.FULL, com.gk.drawai.model.TextAnim.STAMP, inkDark, 0, -1.5f, true, false)
+        canvas.saveLayerAlpha(0f, 0f, outW.toFloat(), outH.toFloat(), (255 * a).toInt())
+        val sc = 1f + 0.05f * (t / hookMs.toFloat()).coerceIn(0f, 1f) // keeps moving a little
+        canvas.scale(sc, sc, outW / 2f, outH / 2f)
+        textRect.set(outW * 0.08f, outH * 0.27f, outW * 0.92f, outH * 0.68f)
+        textPainter.draw(canvas, item, textRect, ((t - 60) / 420f).coerceIn(0f, 1f))
+        canvas.restore()
+    }
 
     /** End card: paper veil, the title written by hand, then a "Like & Subscribe" button pops up. */
     private fun drawOutro(canvas: Canvas, t: Long) {
@@ -275,7 +324,7 @@ class FrameComposer(
         canvas.drawRect(0f, 0f, outW.toFloat(), outH.toFloat(), veil)
         val title = outroTitle
         if (title != null) {
-            val item = com.gk.drawai.board.TextItem(title, NRect.FULL, com.gk.drawai.model.TextAnim.DRAW, Color.rgb(34, 34, 38), 0, 0f, true, false)
+            val item = com.gk.drawai.board.TextItem(title, NRect.FULL, com.gk.drawai.model.TextAnim.DRAW, inkDark, 0, 0f, true, false)
             textRect.set(outW * 0.1f, outH * 0.2f, outW * 0.9f, outH * 0.46f)
             textPainter.draw(canvas, item, textRect, ((t - 300) / 1600f).coerceIn(0f, 1f))
         }
@@ -329,13 +378,20 @@ class FrameComposer(
 
         // ---- the board, seen through the camera ----
         curCanvas.drawColor(paper)
+        val cam = camera(spec, idx, tMs)
+        if (boardBg != null) {
+            curCanvas.save()
+            curCanvas.scale(1f / cam.w, 1f / cam.h)
+            curCanvas.translate(-cam.x * outW, -cam.y * outH)
+            curCanvas.drawBitmap(boardBg, 0f, 0f, bmpPaint)
+            curCanvas.restore()
+        }
         if (inTransition && spec.transition == BoardTransition.MORPH) {
             // old board clears quickly, so only the morphing visual travels (no ghosting)
             bmpPaint.alpha = (255 * (1 - ease((tr * 2.5f).coerceAtMost(1f)))).toInt()
             curCanvas.drawBitmap(prev, 0f, 0f, bmpPaint)
             bmpPaint.alpha = 255
         }
-        val cam = camera(spec, idx, tMs)
         curCanvas.save()
         curCanvas.scale(1f / cam.w, 1f / cam.h)
         curCanvas.translate(-cam.x * outW, -cam.y * outH)
@@ -385,6 +441,11 @@ class FrameComposer(
             val tt = if (item.scene < idx && tMs >= sc.endMs) 1f else ((tMs - textStart[item.scene]) / animMs).coerceIn(0f, 1f)
             textRect.set(tx.rect.x * outW, tx.rect.y * outH, tx.rect.right * outW, tx.rect.bottom * outH)
             textPainter.draw(curCanvas, tx, textRect, tt)
+            if (tx.emphasis > 0) {
+                val shown = if (item.scene < idx && tMs >= sc.endMs) 1f
+                else ((tMs - emphasisStart(item.scene)) / 550f).coerceIn(0f, 1f)
+                if (shown > 0f) drawEmphasis(item, textRect, shown)
+            }
         }
         curCanvas.restore()
 
@@ -417,6 +478,8 @@ class FrameComposer(
         } else {
             canvas.drawBitmap(cur, 0f, 0f, null)
         }
+
+        vignette?.let { canvas.drawRect(0f, 0f, outW.toFloat(), outH.toFloat(), it) }
 
         if (project.showCaptions && withCaptions) {
             val cue = Timing.cueAt(project.cues, tMs)
@@ -510,6 +573,153 @@ class FrameComposer(
         r.inset(r.width() * 0.08f, r.height() * 0.08f)
         curCanvas.drawRoundRect(r, 18f, 18f, dash)
         curCanvas.drawText("(No image yet)", r.centerX(), r.centerY(), hint)
+    }
+
+    // ---------- marker marks on key points ----------
+
+    /** When the marker mark of [scene] starts: right after its text has appeared. */
+    private fun emphasisStart(scene: Int): Long = textStart[scene] + textAnimMs[scene].toLong() + 150
+
+    private val marker = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+        color = if (theme.dark) Color.rgb(255, 214, 102) else Color.argb(235, 214, 48, 49)
+        strokeWidth = max(3f, minOf(outW, outH) / 150f)
+    }
+    private val markPaths = HashMap<Int, android.graphics.PathMeasure>()
+    private val markHeads = HashMap<Int, FloatArray>()
+    private val segment = android.graphics.Path()
+
+    private fun drawEmphasis(item: BoardItem, tr: RectF, t: Float) {
+        val tx = item.text ?: return
+        val pm = markPaths.getOrPut(item.scene) { markPath(item, tx.emphasis, textPainter.inkBounds(tx, tr)) }
+        segment.reset()
+        pm.getSegment(0f, pm.length * ease(t), segment, true)
+        curCanvas.drawPath(segment, marker)
+        val head = markHeads[item.scene]
+        if (head != null && t > 0.8f) {
+            val hl = marker.strokeWidth * 5f * (t - 0.8f) / 0.2f
+            for (sgn in intArrayOf(-1, 1)) {
+                val ang = head[2] + Math.PI.toFloat() + sgn * 0.5f
+                curCanvas.drawLine(head[0], head[1], head[0] + kotlin.math.cos(ang) * hl, head[1] + kotlin.math.sin(ang) * hl, marker)
+            }
+        }
+    }
+
+    /** Where a line from ([fx],[fy]) in direction ([dx],[dy]) leaves [r] (0..1 of the direction). */
+    private fun exitT(r: RectF, fx: Float, fy: Float, dx: Float, dy: Float): Float {
+        var best = 1f
+        if (dx != 0f) for (x in floatArrayOf(r.left, r.right)) {
+            val t = (x - fx) / dx
+            if (t > 0 && t < best && kotlin.math.abs(fy + dy * t - r.centerY()) <= r.height() / 2) best = t
+        }
+        if (dy != 0f) for (y in floatArrayOf(r.top, r.bottom)) {
+            val t = (y - fy) / dy
+            if (t > 0 && t < best && kotlin.math.abs(fx + dx * t - r.centerX()) <= r.width() / 2) best = t
+        }
+        return best
+    }
+
+    private fun markPath(item: BoardItem, kind: Int, tr: RectF): android.graphics.PathMeasure {
+        val rnd = kotlin.random.Random(project.layoutSeed + item.scene * 977L)
+        val path = android.graphics.Path()
+        val vis = RectF(item.rect.x * outW, item.rect.y * outH, item.rect.right * outW, item.rect.bottom * outH)
+        var k = kind
+        if (k == 2) {
+            // arrow from the text to its picture; if they are too close, circle the text instead
+            val sx = tr.centerX(); val sy = tr.centerY()
+            val dx = vis.centerX() - sx; val dy = vis.centerY() - sy
+            val dist = kotlin.math.hypot(dx, dy)
+            val pad = marker.strokeWidth * 3
+            val t0 = exitT(RectF(tr).apply { inset(-pad, -pad) }, sx, sy, dx, dy)
+            val inner = RectF(vis).apply { inset(vis.width() * 0.16f, vis.height() * 0.16f) }
+            val t1 = 1f - exitT(inner, vis.centerX(), vis.centerY(), -dx, -dy)
+            if (t1 - t0 > 0.12f && dist * (t1 - t0) > minOf(outW, outH) * 0.06f) {
+                val ax = sx + dx * t0; val ay = sy + dy * t0
+                val bx = sx + dx * t1; val by = sy + dy * t1
+                val bend = (if (rnd.nextBoolean()) 1 else -1) * 0.22f
+                val cx = (ax + bx) / 2 - (by - ay) * bend; val cy = (ay + by) / 2 + (bx - ax) * bend
+                path.moveTo(ax, ay)
+                path.quadTo(cx, cy, bx, by)
+                markHeads[item.scene] = floatArrayOf(bx, by, kotlin.math.atan2(by - cy, bx - cx))
+                return android.graphics.PathMeasure(path, false)
+            }
+            k = 1
+        }
+        val r = RectF(tr).apply { inset(-tr.height() * 0.35f - marker.strokeWidth * 2, -tr.height() * 0.3f - marker.strokeWidth * 2) }
+        if (k == 3) {
+            // a quick hand-drawn box, corners overshooting a little
+            val j = { rnd.nextFloat() * marker.strokeWidth * 1.5f }
+            path.moveTo(r.left - j(), r.top + j())
+            path.lineTo(r.right + j() * 2, r.top - j())
+            path.lineTo(r.right - j(), r.bottom + j())
+            path.lineTo(r.left + j(), r.bottom - j())
+            path.lineTo(r.left + j(), r.top - j() * 2)
+        } else {
+            // a circle in one stroke, a bit more than once round
+            val phase = rnd.nextFloat() * 6.28f
+            val a0 = -2.6 + rnd.nextDouble() * 0.6
+            val steps = 72
+            for (i in 0..steps) {
+                val f = i / steps.toFloat()
+                val ang = a0 + f * 2 * Math.PI * 1.12
+                val wob = 1f + 0.035f * kotlin.math.sin(3 * ang.toFloat() + phase) + 0.05f * f
+                val x = r.centerX() + kotlin.math.cos(ang).toFloat() * r.width() / 2 * 1.12f * wob
+                val y = r.centerY() + kotlin.math.sin(ang).toFloat() * r.height() / 2 * 1.22f * wob
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+        }
+        return android.graphics.PathMeasure(path, false)
+    }
+
+    // ---------- sound ----------
+
+    /** Every sound effect of the video, at the moment its picture, text or mark appears. */
+    fun soundEvents(): List<SoundEvent> {
+        val S = SfxBank.Kind.SCRIBBLE
+        val P = SfxBank.Kind.POP
+        val W = SfxBank.Kind.WHOOSH
+        val D = SfxBank.Kind.DING
+        fun ev(k: SfxBank.Kind, at: Long, dur: Long = 0, gain: Float = 1f, pan: Float = 0f) = SoundEvent(k, max(0L, at), dur, gain, pan)
+        val out = ArrayList<SoundEvent>()
+        val sketch = project.sketchPortion.coerceIn(0.2f, 0.8f)
+        val scenes = project.scenes
+        if (hookMs > 0) out.add(ev(SfxBank.Kind.IMPACT, 60))
+        boards.forEachIndexed { bi, b ->
+            if (bi > 0) when (b.transition) {
+                BoardTransition.SLIDE, BoardTransition.ZOOM -> out.add(ev(W, scenes[b.first].startMs - 80))
+                BoardTransition.MORPH -> out.add(ev(W, scenes[b.first].startMs, gain = 0.7f))
+                else -> {}
+            }
+            for (item in b.items) {
+                val sc = scenes[item.scene]
+                val pan = ((item.rect.cx - 0.5f) * 0.6f).coerceIn(-0.4f, 0.4f)
+                when (item.anim) {
+                    VisualAnim.DRAW, VisualAnim.MORPH -> out.add(ev(S, sc.startMs + 60, min(7000L, (sc.durationMs * sketch).toLong()), pan = pan))
+                    VisualAnim.POP -> out.add(ev(P, sc.startMs, pan = pan))
+                    VisualAnim.SLIDE -> out.add(ev(W, sc.startMs - 60, gain = 0.6f, pan = pan))
+                    else -> {}
+                }
+                val tx = item.text ?: continue
+                val ts = textStart[item.scene]
+                val tp = ((tx.rect.cx - 0.5f) * 0.6f).coerceIn(-0.4f, 0.4f)
+                when (tx.anim) {
+                    com.gk.drawai.model.TextAnim.DRAW -> out.add(ev(S, ts, (textAnimMs[item.scene] * 0.9f).toLong(), 0.8f, tp))
+                    com.gk.drawai.model.TextAnim.POP, com.gk.drawai.model.TextAnim.STAMP, com.gk.drawai.model.TextAnim.BOUNCE,
+                    com.gk.drawai.model.TextAnim.ZOOM -> out.add(ev(P, ts, gain = 0.6f, pan = tp))
+                    else -> {}
+                }
+                if (tx.emphasis > 0) {
+                    out.add(ev(D, ts + 80, gain = 0.9f, pan = tp))
+                    out.add(ev(S, emphasisStart(item.scene), 480, 0.9f, tp))
+                }
+            }
+        }
+        if (project.outroMs > 0) {
+            val end = project.totalDurationMs
+            if (outroTitle != null) out.add(ev(S, end + 300, 1500, 0.8f))
+            out.add(ev(P, end + (if (outroTitle != null) 1500 else 400)))
+        }
+        return out.sortedBy { it.atMs }
     }
 
     /**

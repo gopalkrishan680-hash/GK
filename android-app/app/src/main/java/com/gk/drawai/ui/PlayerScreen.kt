@@ -127,14 +127,52 @@ class DrawPlayerView(context: Context, project: Project, store: com.gk.drawai.da
     }
 }
 
+/** Mixes the music and sound effects first (only when something changed), then plays. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(vm: MainViewModel) {
     val p = vm.project ?: return
+    val store = vm.store
+    var ready by remember { mutableStateOf(!com.gk.drawai.audio.SoundTrack.wanted(p) || com.gk.drawai.audio.SoundTrack.ready(store, p) != null) }
+    var mixed by remember { mutableStateOf(com.gk.drawai.audio.SoundTrack.ready(store, p)?.path) }
+    var progress by remember { mutableStateOf(0f) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        if (ready) return@LaunchedEffect
+        val job = coroutineContext[kotlinx.coroutines.Job]
+        mixed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { com.gk.drawai.audio.SoundTrack.build(store, p, { progress = it }, { job?.isActive == false })?.path }
+                .getOrElse { error = "Music & sounds could not be mixed (${it.message?.take(60)}) — playing the voiceover only"; null }
+        }
+        ready = true
+    }
+    if (!ready) {
+        Scaffold(topBar = {
+            TopAppBar(
+                title = { Text("Preview") },
+                navigationIcon = { IconButton(onClick = { vm.screen = Screen.Editor }) { Icon(Icons.Default.ArrowBack, "Back") } }
+            )
+        }) { pad ->
+            Column(Modifier.fillMaxSize().padding(pad).padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("🎵 Mixing music & sound effects…", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(12.dp))
+                androidx.compose.material3.LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                Text("Only needed again when you change something.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        return
+    }
+    PlayerContent(vm, p, mixed ?: p.audioFile?.let { store.file(p, it).path }, error)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlayerContent(vm: MainViewModel, p: com.gk.drawai.model.Project, audioPath: String?, mixError: String?) {
     val ctx = LocalView.current.context
     val player = remember {
-        p.audioFile?.let { name ->
-            runCatching { MediaPlayer().apply { setDataSource(vm.store.file(p, name).path); prepare() } }.getOrNull()
+        audioPath?.let { path ->
+            runCatching { MediaPlayer().apply { setDataSource(path); prepare() } }.getOrNull()
         }
     }
     val clock = remember { PlaybackClock(player, p.videoDurationMs) }
@@ -195,7 +233,8 @@ fun PlayerScreen(vm: MainViewModel) {
                 }
                 Text(formatMs(p.videoDurationMs))
             }
-            if (player == null && p.audioFile != null) Text("Could not play the voiceover", color = MaterialTheme.colorScheme.error)
+            if (player == null && audioPath != null) Text("Could not play the voiceover", color = MaterialTheme.colorScheme.error)
+            mixError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         }
     }
 }

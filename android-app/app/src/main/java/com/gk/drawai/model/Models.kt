@@ -182,6 +182,30 @@ data class Project(
     val textLang: TextLang = TextLang.SAME,
     /** Translations of on-screen texts: key "LANG|source text" → text shown. Made by AI, editable. */
     val textTr: Map<String, String> = emptyMap(),
+    /** Background music: a built-in mood, your own file (CUSTOM) or none. */
+    val music: MusicMood = MusicMood.CURIOUS,
+    /** Your own music file in the project folder (for CUSTOM). */
+    val musicFile: String? = null,
+    val musicName: String = "",
+    /** 0..1 */
+    val musicVolume: Float = 0.5f,
+    /** Music gets quieter while the narrator speaks. */
+    val duck: Boolean = true,
+    /** Pen scribbles, pops, dings and soft whooshes. */
+    val sfx: Boolean = true,
+    val sfxVolume: Float = 0.6f,
+    /** Whooshes on their own, kept low by default. */
+    val whooshVolume: Float = 0.2f,
+    val boardTheme: BoardTheme = BoardTheme.PAPER,
+    val vignette: Boolean = true,
+    /** Marker circles / arrows on key points (numbers, amounts, words in caps). */
+    val emphasis: Boolean = true,
+    /** Big title + zoom in the first seconds. */
+    val hook: Boolean = true,
+    /** Title of the hook ("" = automatic). */
+    val hookText: String = "",
+    /** Upscale and sharpen small images (grid panels) when they are saved. */
+    val enhance: Boolean = true,
     /** End card after the voiceover: title + "Like & Subscribe". */
     val outro: Boolean = true,
     val outroText: String = "Like & Subscribe",
@@ -236,6 +260,10 @@ data class Project(
         .put("fillMix", fillMix).put("fillStyle", fillStyle).put("fillFamilies", org.json.JSONArray(fillFamilies.toList()))
         .put("autoText", autoText).put("textAmount", textAmount).put("textAnim", textAnim.name).put("karaoke", karaoke)
         .put("outro", outro).put("outroText", outroText).put("gridLayout", gridLayout.name)
+        .put("music", music.name).put("musicFile", musicFile ?: JSONObject.NULL).put("musicName", musicName)
+        .put("musicVolume", musicVolume.toDouble()).put("duck", duck).put("sfx", sfx).put("sfxVolume", sfxVolume.toDouble())
+        .put("whooshVolume", whooshVolume.toDouble()).put("boardTheme", boardTheme.name).put("vignette", vignette)
+        .put("emphasis", emphasis).put("hook", hook).put("hookText", hookText).put("enhance", enhance)
         .put("textLang", textLang.name).put("textTr", JSONObject().apply { textTr.forEach { (k, v) -> put(k, v) } })
         .put("yt", yt.toJson())
 
@@ -287,6 +315,21 @@ data class Project(
                 outro = o.optBoolean("outro", false),
                 gridLayout = runCatching { GridLayout.valueOf(o.optString("gridLayout")) }.getOrDefault(GridLayout.G2x2),
                 outroText = o.optString("outroText", "Like & Subscribe"),
+                // Old projects stay as they were: no music, sounds, theme, hook or marks
+                music = runCatching { MusicMood.valueOf(o.optString("music")) }.getOrDefault(MusicMood.OFF),
+                musicFile = o.optString("musicFile").takeIf { o.has("musicFile") && !o.isNull("musicFile") && it.isNotBlank() },
+                musicName = o.optString("musicName", ""),
+                musicVolume = o.optDouble("musicVolume", 0.5).toFloat(),
+                duck = o.optBoolean("duck", true),
+                sfx = o.optBoolean("sfx", false),
+                sfxVolume = o.optDouble("sfxVolume", 0.6).toFloat(),
+                whooshVolume = o.optDouble("whooshVolume", 0.2).toFloat(),
+                boardTheme = runCatching { BoardTheme.valueOf(o.optString("boardTheme")) }.getOrDefault(BoardTheme.WHITE),
+                vignette = o.optBoolean("vignette", false),
+                emphasis = o.optBoolean("emphasis", false),
+                hook = o.optBoolean("hook", false),
+                hookText = o.optString("hookText", ""),
+                enhance = o.optBoolean("enhance", true),
                 textLang = runCatching { TextLang.valueOf(o.optString("textLang")) }.getOrDefault(TextLang.SAME),
                 textTr = o.optJSONObject("textTr")?.let { j -> j.keys().asSequence().associateWith { j.optString(it) } } ?: emptyMap(),
                 yt = o.optJSONObject("yt")?.let { YtKit.fromJson(it) } ?: YtKit(),
@@ -314,6 +357,21 @@ enum class BoardMode(val label: String) {
 enum class GridLayout(val cols: Int, val rows: Int, val label: String) {
     G2x2(2, 2, "2x2 (4 scenes)"), G3x2(3, 2, "3x2 (6 scenes)"), G3x3(3, 3, "3x3 (9 scenes)");
     val size get() = cols * rows
+}
+
+/** Background music. Built-in moods are made by the app itself (no copyright issues). */
+enum class MusicMood(val label: String) {
+    OFF("No music"), CALM("Calm"), CURIOUS("Curious"), UPBEAT("Upbeat"), INSPIRING("Inspiring"),
+    SUSPENSE("Suspense"), CUSTOM("My music"),
+}
+
+/** What the board looks like. */
+enum class BoardTheme(val label: String, val paper: Int, val dark: Boolean) {
+    WHITE("White", 0xFFFDFBF5.toInt(), false),
+    PAPER("Paper", 0xFFF8F3E6.toInt(), false),
+    NOTEBOOK("Grid notebook", 0xFFFCFCF8.toInt(), false),
+    LINED("Lined page", 0xFFFDFCF6.toInt(), false),
+    CHALK("Chalkboard", 0xFF2E3B36.toInt(), true),
 }
 
 /** Language of the on-screen texts. */

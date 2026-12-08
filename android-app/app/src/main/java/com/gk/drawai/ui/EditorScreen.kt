@@ -131,6 +131,7 @@ fun EditorScreen(vm: MainViewModel) {
     LaunchedEffect(vm.busy) { view.keepScreenOn = vm.busy != null }
 
     val pickAudio = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(vm::importAudio) }
+    val pickMusic = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(vm::importMusic) }
     val pickSrt = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(vm::importSrt) }
     val pickScript = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(vm::importScript) }
     var pickTarget by remember { mutableStateOf<ImageTarget?>(null) }
@@ -222,6 +223,8 @@ fun EditorScreen(vm: MainViewModel) {
             item { BoardSection(vm) }
             item { FillSection(vm) }
             item { TextSection(vm) }
+            item { MusicSection(vm) { pickMusic.launch("audio/*") } }
+            item { LookSection(vm) }
             item {
                 Section("Look") {
                     Label("Video size")

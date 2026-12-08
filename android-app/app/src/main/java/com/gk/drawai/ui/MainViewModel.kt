@@ -307,6 +307,44 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------------- Music & look ----------------
+
+    fun importMusic(uri: Uri) = runTask("Adding your music…") {
+        val p = project ?: return@runTask
+        val name = displayName(uri) ?: "music.mp3"
+        val ext = name.substringAfterLast('.', "mp3").lowercase().take(5)
+        val fileName = "music.$ext"
+        store.dir(p.id).listFiles()?.filter { it.name.startsWith("music.") }?.forEach { it.delete() }
+        val f = store.file(p, fileName)
+        app.contentResolver.openInputStream(uri)!!.use { input -> FileOutputStream(f).use { input.copyTo(it) } }
+        // check the phone can read it
+        com.gk.drawai.audio.DecodedSource(f).close()
+        withContext(Dispatchers.Main) {
+            update(true) { it.copy(music = com.gk.drawai.model.MusicMood.CUSTOM, musicFile = fileName, musicName = name) }
+            message = "Music added ✓ — it gets quieter while you speak"
+        }
+    }
+
+    /** Small images already in the project: enlarge + sharpen them. */
+    fun enhanceAllImages() {
+        val p = project ?: return
+        runTask("Sharpening small images…") {
+            var done = 0
+            val todo = p.scenes.filter { it.imageFile != null }
+            todo.forEachIndexed { i, s ->
+                progress = i / todo.size.toFloat()
+                val f = store.file(p, s.imageFile!!)
+                val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(f.path, o)
+                if (o.outWidth <= 0 || maxOf(o.outWidth, o.outHeight) >= com.gk.drawai.draw.ImageEnhance.MIN_SIDE) return@forEachIndexed
+                val b = BitmapFactory.decodeFile(f.path) ?: return@forEachIndexed
+                saveSceneImage(s.id, com.gk.drawai.draw.ImageEnhance.enhance(b))
+                done++
+            }
+            withContext(Dispatchers.Main) { message = if (done == 0) "All images are already big enough ✓" else "$done images sharpened ✓" }
+        }
+    }
+
     // ---------------- On-screen text language ----------------
 
     fun setTextLang(lang: com.gk.drawai.model.TextLang) {
@@ -443,9 +481,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun saveSceneImage(sceneId: String, bmp: Bitmap) {
+    private suspend fun saveSceneImage(sceneId: String, src: Bitmap) {
         val p = withContext(Dispatchers.Main) { project } ?: return
         val name = "img_${sceneId}_${System.currentTimeMillis()}.jpg"
+        // small pictures (grid panels) are enlarged and sharpened so they stay crisp in 1080p
+        val bmp = if (p.enhance) withContext(Dispatchers.Default) { com.gk.drawai.draw.ImageEnhance.enhance(src) } else src
         withContext(Dispatchers.IO) { FileOutputStream(store.file(p, name)).use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) } }
         withContext(Dispatchers.Main) {
             val oldName = project?.scenes?.firstOrNull { it.id == sceneId }?.imageFile

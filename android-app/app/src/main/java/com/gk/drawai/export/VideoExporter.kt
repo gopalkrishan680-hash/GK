@@ -35,11 +35,16 @@ class VideoExporter(
 
         // 1) Audio → AAC
         var audioTmp: File? = null
-        val audioSrc = project.audioFile?.let { store.file(project, it) }?.takeIf { it.exists() }
+        // voiceover + music + sound effects (or just the voiceover)
+        val mixed = if (com.gk.drawai.audio.SoundTrack.wanted(project)) {
+            onProgress(0f, "Mixing music & sound effects…")
+            com.gk.drawai.audio.SoundTrack.build(store, project, { onProgress(it * 0.05f, "Mixing music & sound effects…") }, cancelled)
+        } else null
+        val audioSrc = mixed ?: project.audioFile?.let { store.file(project, it) }?.takeIf { it.exists() }
         if (audioSrc != null) {
             onProgress(0f, "Preparing voiceover…")
             audioTmp = File(cacheDir, "export_audio.m4a").apply { delete() }
-            AudioTranscoder.toAac(audioSrc, audioTmp, { onProgress(it * 0.08f, "Preparing voiceover…") }, cancelled)
+            AudioTranscoder.toAac(audioSrc, audioTmp, { onProgress(0.05f + it * 0.05f, "Preparing audio…") }, cancelled)
         }
 
         // 2) Video encoder
