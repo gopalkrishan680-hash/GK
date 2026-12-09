@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                 cm.setPrimaryClip(ClipData.newPlainText("script", text));
-                Toast.makeText(MainActivity.this, "Copy ho gaya", Toast.LENGTH_SHORT).show();
+                Toast.makeText(MainActivity.this, "Copied", Toast.LENGTH_SHORT).show();
             });
         }
 
@@ -120,7 +120,7 @@ public class MainActivity extends Activity {
                 Intent i = new Intent(Intent.ACTION_SEND);
                 i.setType("text/plain");
                 i.putExtra(Intent.EXTRA_TEXT, text);
-                startActivity(Intent.createChooser(i, "Script bhejo"));
+                startActivity(Intent.createChooser(i, "Share script"));
             });
         }
 
@@ -135,16 +135,16 @@ public class MainActivity extends Activity {
                     v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/KahaniStudio");
                     Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                     try (OutputStream os = getContentResolver().openOutputStream(uri)) { os.write(data); }
-                    toast("Downloads/KahaniStudio/" + name + " mein save hua");
+                    toast("Saved to Downloads/KahaniStudio/" + name);
                 } else {
                     File dir = new File(getExternalFilesDir(null), "scripts");
                     dir.mkdirs();
                     File f = new File(dir, name);
                     try (FileOutputStream fo = new FileOutputStream(f)) { fo.write(data); }
-                    toast("Save hua: " + f.getAbsolutePath());
+                    toast("Saved: " + f.getAbsolutePath());
                 }
             } catch (Exception e) {
-                toast("Save nahi hua: " + e.getMessage());
+                toast("Could not save: " + e.getMessage());
             }
         }
 
