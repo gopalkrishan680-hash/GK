@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Tune
@@ -53,13 +54,15 @@ fun LibraryScreen(vm: AppViewModel) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(o.title, fontWeight = FontWeight.SemiBold)
                     Text("${fmt.format(Date(o.createdAt))} · ${o.voiceName} · ${o.styleName} · ${fmtTime(o.durationSec)}" +
-                        (o.similarity?.let { " · match $it%" } ?: ""),
+                        (o.similarity?.let { " · match $it%" } ?: "") + (if (o.kind == "script") " · from script" else "") +
+                        (if (o.hasMusic) " · music" else "") + (if (o.srtFile.exists()) " · subtitles" else ""),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         PlayButton(o.finalFile, "Play")
                         IconButton(onClick = { vm.export(o) }) { Icon(Icons.Default.SaveAlt, "Save to Music") }
-                        IconButton(onClick = { ctx.startActivity(vm.shareIntent(o)) }) { Icon(Icons.Default.Share, "Share") }
-                        IconButton(onClick = { vm.openInConvert(o) }) { Icon(Icons.Default.Tune, "Change style") }
+                        IconButton(onClick = { ctx.startActivity(vm.shareAll(o)) }) { Icon(Icons.Default.Share, "Share") }
+                        IconButton(onClick = { vm.openResult(o) }) { Icon(Icons.Default.Tune, "Style, music & more") }
+                        if (o.scriptFile.exists()) IconButton(onClick = { vm.loadScriptFrom(o) }) { Icon(Icons.Default.EditNote, "Edit script") }
                         IconButton(onClick = { toDelete = o }) { Icon(Icons.Default.Delete, "Delete") }
                     }
                 }

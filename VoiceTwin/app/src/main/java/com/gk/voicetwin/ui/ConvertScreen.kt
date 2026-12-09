@@ -14,6 +14,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -97,11 +105,16 @@ fun ConvertScreen(vm: AppViewModel) {
 fun ResultCard(vm: AppViewModel, item: OutputItem) {
     val ctx = LocalContext.current
     val v = vm.currentVoice
+    var musicDb by remember(item.id) { mutableFloatStateOf((item.musicDb ?: -14.0).toFloat()) }
+    var duckDb by remember(item.id) { mutableFloatStateOf(item.duckDb.toFloat()) }
+    val musicPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let { vm.addMusic(item, it, musicDb.toDouble(), duckDb.toDouble()) }
+    }
     StepCard("✓", "Result: ${item.title}", "Voice: ${item.voiceName} · Style: ${item.styleName} · ${fmtTime(item.durationSec)}" +
         (item.similarity?.let { " · Voice match $it%" } ?: "")) {
         Text("Compare (A/B)", style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PlayButton(item.inputFile, "Original")
+            PlayButton(item.inputFile, if (item.kind == "script") "Actor" else "Original")
             PlayButton(item.finalFile, "My voice")
         }
         Text("Try another style instantly (no re-conversion needed):", style = MaterialTheme.typography.labelLarge)
@@ -110,15 +123,35 @@ fun ResultCard(vm: AppViewModel, item: OutputItem) {
                 FilterChip(selected = item.styleName == s.name, onClick = { vm.restyle(item, s) }, label = { Text(s.name) }, enabled = vm.busy == null)
             }
         }
+
+        HorizontalDivider()
+        Text("Background music", style = MaterialTheme.typography.labelLarge)
+        LabeledSlider("Music volume", musicDb, -30f..-4f, { "%.0f dB".format(it) }) { musicDb = it }
+        LabeledSlider("Dip while speaking (ducking)", duckDb, 0f..24f, { "-%.0f dB".format(it) }) { duckDb = it }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { vm.export(item) }, enabled = vm.busy == null) {
-                Icon(Icons.Default.SaveAlt, null); Spacer(Modifier.width(6.dp)); Text("Save to Music")
+            OutlinedButton(onClick = { musicPicker.launch("audio/*") }, enabled = vm.busy == null) {
+                Icon(Icons.Default.MusicNote, null); Spacer(Modifier.width(6.dp)); Text(if (item.hasMusic) "Change music" else "Add music")
             }
-            OutlinedButton(onClick = { ctx.startActivity(vm.shareIntent(item)) }) {
-                Icon(Icons.Default.Share, null); Spacer(Modifier.width(6.dp)); Text("Share")
+            if (item.hasMusic) {
+                OutlinedButton(onClick = { vm.setMusicLevel(item, musicDb.toDouble(), duckDb.toDouble()) }, enabled = vm.busy == null) { Text("Apply") }
+                TextButton(onClick = { vm.removeMusic(item) }, enabled = vm.busy == null) { Text("Remove") }
             }
         }
-        Text("Exported as 44.1 kHz WAV with an inaudible AI watermark. On YouTube, tick \"Altered or synthetic content\" if your video could make viewers believe something real happened that did not.",
+
+        HorizontalDivider()
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { vm.export(item) }, enabled = vm.busy == null) {
+                Icon(Icons.Default.SaveAlt, null); Spacer(Modifier.width(6.dp)); Text("Save")
+            }
+            OutlinedButton(onClick = { ctx.startActivity(vm.shareAll(item)) }) {
+                Icon(Icons.Default.Share, null); Spacer(Modifier.width(6.dp)); Text("Share")
+            }
+            if (item.srtFile.exists()) OutlinedButton(onClick = { vm.exportSrt(item) }, enabled = vm.busy == null) {
+                Icon(Icons.Default.Subtitles, null); Spacer(Modifier.width(6.dp)); Text("SRT")
+            }
+        }
+        Text("Save = WAV to Music/VoiceTwin" + (if (item.srtFile.exists()) " + subtitles (.srt) to Download/VoiceTwin" else "") +
+            ". Every export carries an inaudible AI watermark. On YouTube, tick \"Altered or synthetic content\" if your video could make viewers believe something real happened that did not.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

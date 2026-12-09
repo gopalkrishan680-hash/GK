@@ -17,20 +17,34 @@ No internet permission, no account, no API key, no subscription.
   **Save to Music/VoiceTwin**, **Share**, and "Share audio → VoiceTwin" from other apps.
 - **Responsible AI**: consent checkbox before a voice can be created, an inaudible **AI watermark** in every export
   (survives MP3/AAC, resampling, volume changes, trimming) and a built-in **watermark checker**.
+- **Script → Voiceover (new in 1.1)**: paste a script (English, Hindi, Hinglish), tap **Auto emotions** and every
+  sentence gets an emotion (Excited, Happy, Sad, Angry, Calm, Serious, Suspense, Whisper, Curious, Surprised…).
+  Change any line, add `[pause 1.5]`, preview a single line, set emotion strength and speed, then generate the whole
+  voiceover **in your voice** — offline (Kokoro-82M actor → pitch matched to you → OpenVoice → per-line emotion colouring).
+- **Subtitles (.srt)** with exact sentence timings for every script voiceover.
+- **Background music** with automatic ducking (music dips while you speak), loop + fades.
+- **Pronunciation fixes** dictionary (e.g. `GK → जी के`), share text from any app straight into the Script tab.
 - Multiple voice profiles.
 
 ## Install
 Download `VoiceTwin-apk` from the latest run of the **VoiceTwin APK** workflow (GitHub → Actions), unzip, and
 install `app-arm64-v8a-release.apk` on your phone (allow "Install unknown apps"). Use
 `app-armeabi-v7a-release.apk` only for very old 32-bit phones. Android 8.0+.
-The APK is ~85 MB because the AI model is inside it (weights stored as fp16, no audible difference).
+The APK is ~210 MB because both AI models are inside it; on first use they are copied once to app storage
+(needs ~250 MB free space).
 
 ## Build yourself
 ```bash
-pip install torch onnx numpy
+pip install torch onnx numpy patchelf
 ./model-export/prepare_models.sh     # downloads OpenVoice V2 and exports ONNX into app/src/main/assets/models
+./model-export/prepare_tts.sh        # Kokoro TTS model + sherpa-onnx library
 ./gradlew assembleRelease
 ```
+
+### Updating the installed app
+Android only installs an update that is signed with the **same key** as the installed version. Put that keystore at
+`keystore/voicetwin.keystore` (git-ignored) — or, for GitHub Actions, store it base64-encoded in the repository secret
+`VT_KEYSTORE_B64` — and bump `versionCode`.
 
 ## How it works
 | Step | Where | What |
@@ -52,4 +66,6 @@ AI voices. Use YouTube Studio's "Altered or synthetic content" label when conten
 something real. Never clone someone else's voice without permission.
 
 ## Licenses
-OpenVoice V2 © MyShell.ai & MIT — MIT License. ONNX Runtime © Microsoft — MIT License.
+OpenVoice V2 © MyShell.ai & MIT — MIT. Kokoro-82M — Apache-2.0. sherpa-onnx — Apache-2.0. ONNX Runtime — MIT.
+espeak-ng (phonemizer inside sherpa-onnx) — GPL-3.0: if you redistribute the app, publish its source under GPL-3.0.
+Audio you generate is yours; these licenses do not restrict using it in monetized videos.

@@ -17,6 +17,7 @@ data class VoiceProfile(
     val styleId: String = VoiceStyle.NATURAL.id,
     val customStyle: VoiceStyle? = null,
     val consent: Boolean = false,
+    val f0: Double? = null,   // median speaking pitch in Hz
 ) {
     val rawFile get() = File(dir, "raw.wav")
     val cleanFile get() = File(dir, "clean.wav")
@@ -35,10 +36,18 @@ data class OutputItem(
     val styleName: String,
     val durationSec: Double,
     val similarity: Int? = null,
+    val kind: String = "convert",          // "convert" or "script"
+    val musicDb: Double? = null,           // background music level (null = no music)
+    val duckDb: Double = 12.0,
 ) {
     val inputFile get() = File(dir, "input.wav")       // voiceover as recorded/imported (22.05 kHz)
     val convertedFile get() = File(dir, "converted.wav") // raw AI output, before style
     val finalFile get() = File(dir, "final.wav")       // styled, 44.1 kHz, watermarked
+    val linesFile get() = File(dir, "lines.json")      // sentence timings (script voiceovers)
+    val srtFile get() = File(dir, "subtitles.srt")
+    val musicFile get() = File(dir, "music.wav")
+    val scriptFile get() = File(dir, "script.txt")
+    val hasMusic get() = musicDb != null && musicFile.exists()
 }
 
 object Json {
@@ -59,7 +68,7 @@ object Json {
         p.embedding?.let { e -> put("embedding", JSONArray().apply { e.forEach { put(it.toDouble()) } }) }
         p.qualityScore?.let { put("quality", it) }
         p.cleanQualityScore?.let { put("cleanQuality", it) }
-        put("styleId", p.styleId); put("consent", p.consent)
+        put("styleId", p.styleId); put("consent", p.consent); p.f0?.let { put("f0", it) }
         p.customStyle?.let { put("customStyle", style(it)) }
     }
 
@@ -72,15 +81,20 @@ object Json {
         styleId = o.optString("styleId", VoiceStyle.NATURAL.id),
         customStyle = o.optJSONObject("customStyle")?.let { style(it) },
         consent = o.optBoolean("consent"),
+        f0 = if (o.has("f0")) o.getDouble("f0") else null,
     )
 
     fun output(i: OutputItem) = JSONObject().apply {
         put("id", i.id); put("title", i.title); put("createdAt", i.createdAt); put("voiceName", i.voiceName)
         put("styleName", i.styleName); put("duration", i.durationSec); i.similarity?.let { put("similarity", it) }
+        put("kind", i.kind); i.musicDb?.let { put("musicDb", it) }; put("duckDb", i.duckDb)
     }
 
     fun output(o: JSONObject, dir: File) = OutputItem(
         o.getString("id"), o.getString("title"), o.getLong("createdAt"), dir, o.optString("voiceName"),
         o.optString("styleName"), o.optDouble("duration"), if (o.has("similarity")) o.getInt("similarity") else null,
+        kind = o.optString("kind", "convert"),
+        musicDb = if (o.has("musicDb")) o.getDouble("musicDb") else null,
+        duckDb = o.optDouble("duckDb", 12.0),
     )
 }

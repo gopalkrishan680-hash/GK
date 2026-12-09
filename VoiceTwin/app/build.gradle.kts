@@ -12,8 +12,8 @@ android {
         applicationId = "com.gk.voicetwin"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     splits {
@@ -26,9 +26,30 @@ android {
         }
     }
 
+    packaging {
+        // Compress native libraries inside the APK (smaller download; extracted once at install).
+        jniLibs { useLegacyPackaging = true }
+    }
+
     androidResources {
         // The AI model is copied out of the APK once; keep it uncompressed so that is fast.
         noCompress += "onnx"
+    }
+
+    signingConfigs {
+        // Updates must be signed with the SAME key as the version already installed on the phone.
+        // Put that keystore at keystore/voicetwin.keystore (or set VT_KEYSTORE); falls back to the debug key.
+        create("voicetwin") {
+            val ks = System.getenv("VT_KEYSTORE")?.let(::file) ?: rootProject.file("keystore/voicetwin.keystore")
+            if (ks.exists()) {
+                storeFile = ks
+                storePassword = System.getenv("VT_KEYSTORE_PASSWORD") ?: "android"
+                keyAlias = System.getenv("VT_KEY_ALIAS") ?: "androiddebugkey"
+                keyPassword = System.getenv("VT_KEY_PASSWORD") ?: "android"
+            } else {
+                initWith(getByName("debug"))
+            }
+        }
     }
 
     buildTypes {
@@ -36,8 +57,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with the debug key so the release APK installs directly. Use your own keystore for Play Store.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("voicetwin")
         }
     }
     compileOptions {
@@ -47,6 +67,15 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    testOptions {
+        unitTests.all { test ->
+            // Optional: native sherpa-onnx libs for running the TTS pipeline test on a desktop JVM.
+            System.getenv("VT_SHERPA_JNI")?.let { test.systemProperty("java.library.path", it) }
+            System.getenv("VT_FIXTURES")?.let { test.environment("VT_FIXTURES", it) }
+            test.maxHeapSize = "3g"
+        }
+    }
+
     buildFeatures {
         compose = true
     }
@@ -64,6 +93,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
+    // sherpa-onnx (offline TTS runtime) with its own renamed ONNX Runtime, prepared by model-export/prepare_tts.sh
+    implementation(files("libs/sherpa-onnx.aar"))
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")

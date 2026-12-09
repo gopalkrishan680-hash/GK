@@ -6,3 +6,6 @@ local.properties
 *.iml
 .kotlin/
 app/src/main/assets/models/
+app/libs/
+app/src/main/assets/tts/
+keystore/

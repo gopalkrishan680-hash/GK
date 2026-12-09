@@ -39,6 +39,17 @@ jobs:
           pip install onnx numpy
           ./model-export/prepare_models.sh
 
+      - name: Fetch offline text-to-speech (Kokoro + sherpa-onnx)
+        run: |
+          pip install patchelf
+          ./model-export/prepare_tts.sh
+
+      - name: Restore signing key (must match the installed app for updates)
+        env:
+          VT_KEYSTORE_B64: ${{ secrets.VT_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$VT_KEYSTORE_B64" ]; then mkdir -p keystore && echo "$VT_KEYSTORE_B64" | base64 -d > keystore/voicetwin.keystore; fi
+
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --no-daemon
 
