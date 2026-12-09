@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kahani Studio</title>
+<style>
+:root{
+  --bg:#14110F; --card:#1F1B18; --card2:#29231F; --line:#3A322C;
+  --cream:#F3E9D7; --muted:#B5A894; --red:#E63B2E; --red2:#FF5A4C;
+  --green:#3FB27F; --yellow:#F2C14E; --cyan:#4CC9F0;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--cream);font-family:system-ui,"Noto Sans Devanagari",sans-serif;font-size:15px;line-height:1.5}
+.serif{font-family:Georgia,"Noto Serif Devanagari","Noto Serif",serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 16px 8px;border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:22px;font-style:italic;letter-spacing:.2px}
+header h1 b{color:var(--red);font-style:normal}
+header p{margin:2px 0 0;color:var(--muted);font-size:12px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0E0C0B;border-top:1px solid var(--line);z-index:6;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--muted);padding:9px 0 10px;font-size:12px}
+nav button .ic{display:block;font-size:19px;line-height:1.2}
+nav button.on{color:var(--cream)}
+nav button.on .ic{color:var(--red)}
+main{padding:14px 14px 90px}
+.page{display:none}.page.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px;font-weight:600;letter-spacing:.3px;text-transform:uppercase}
+label:first-child{margin-top:0}
+input,textarea,select{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--cream);border-radius:10px;padding:10px 12px;font:inherit}
+textarea{min-height:70px;resize:vertical}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--red);border-color:transparent}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--card2);color:var(--cream);border-radius:999px;padding:6px 12px;font-size:13px}
+.chip.on{background:var(--red);border-color:var(--red);color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:12px 16px;font:inherit;font-weight:700;background:var(--red);color:#fff;width:100%;margin-top:14px}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:var(--card2);color:var(--cream);border:1px solid var(--line);font-weight:600}
+.btn.small{width:auto;padding:8px 12px;margin:0;font-size:13px;border-radius:10px}
+.btn:disabled{opacity:.5}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.hint{color:var(--muted);font-size:13px}
+.formula{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px}
+.formula .n{color:var(--red);font-weight:800}
+.section{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--red);border-radius:12px;margin-bottom:12px;overflow:hidden}
+.section h3{margin:0;padding:10px 12px;font-size:17px;display:flex;align-items:center;gap:8px;background:var(--card2)}
+.section h3 .t{flex:1;font-style:italic}
+.section h3 .tm{font-size:11px;color:var(--muted);font-style:normal;font-family:system-ui}
+.section h3 button{background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:3px 8px;font-size:12px}
+.ln{padding:10px 12px;border-top:1px solid var(--line)}
+.vo{font-size:16px;line-height:1.6;outline:none}
+.vo:focus,.vis:focus{background:#00000040;border-radius:6px}
+.vis{margin-top:6px;font-size:12.5px;color:var(--cyan);outline:none}
+.vis:before{content:"🎬 ";}
+.hidevis .vis{display:none}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.pill{background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px;color:var(--muted)}
+.list-title{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin:4px 0 6px;font-weight:700}
+.opt{padding:8px 10px;background:var(--card2);border-radius:10px;margin-bottom:6px;font-size:14px}
+.opt .serif{font-style:italic}
+.saved-item{display:flex;align-items:center;gap:10px}
+.saved-item .info{flex:1;min-width:0}
+.saved-item .info b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.saved-item .info span{font-size:12px;color:var(--muted)}
+.hook{padding:10px 12px;background:var(--card2);border-radius:10px;margin-bottom:8px}
+.hook small{color:var(--yellow);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+.hook p{margin:4px 0 0;font-size:15.5px}
+.loading{display:none;position:fixed;inset:0;background:#000000b0;z-index:20;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:30px}
+.loading.on{display:flex}
+.spin{width:44px;height:44px;border:4px solid var(--line);border-top-color:var(--red);border-radius:50%;animation:s 1s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--cream);color:#111;padding:8px 14px;border-radius:10px;font-size:13px;z-index:30;display:none;max-width:90%}
+.err{background:#3a1512;border:1px solid var(--red);color:#ffd2cc;border-radius:10px;padding:10px;font-size:13px;margin-top:10px;white-space:pre-wrap;display:none}
+.toggle{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.toggle input{width:auto}
+.empty{text-align:center;color:var(--muted);padding:30px 10px}
+pre.prompt{white-space:pre-wrap;background:var(--card2);border-radius:10px;padding:10px;font-size:12px;max-height:200px;overflow:auto;color:var(--muted)}
+a{color:var(--cyan)}
+</style>
+</head>
+<body>
+<header>
+  <h1 class="serif">Kahani <b>Studio</b></h1>
+  <p>Aapka idea → video-essay style storytelling script</p>
+</header>
+
+<main>
+<!-- ============ NEW SCRIPT ============ -->
+<section class="page on" id="p-new">
+  <div class="card">
+    <label>Video ka idea / topic</label>
+    <textarea id="topic" placeholder="Jaise: Log jeetne ke liye talent nahi, ye 3 aadatein use karte hain"></textarea>
+
+    <label>Aapki apni kahani / experience (optional, par isse script sabse asli lagegi)</label>
+    <textarea id="story" placeholder="Jaise: 12th mein maths mein fail hua tha, phir roz 1 ghanta practice karke..."></textarea>
+
+    <label>Audience</label>
+    <input id="audience" placeholder="Jaise: 18–30 saal ke students aur naye job wale">
+
+    <label>Video ki length</label>
+    <div class="chips" id="len">
+      <button class="chip" data-v="short">Short (≤60 sec)</button>
+      <button class="chip" data-v="2">~2 min</button>
+      <button class="chip on" data-v="6">5–7 min</button>
+      <button class="chip" data-v="10">~10 min</button>
+    </div>
+
+    <label>Bhasha</label>
+    <div class="chips" id="lang">
+      <button class="chip on" data-v="hindi">हिंदी (देवनागरी)</button>
+      <button class="chip" data-v="hinglish">Hinglish (Roman)</button>
+      <button class="chip" data-v="english">English</button>
+    </div>
+
+    <label>Tone</label>
+    <div class="chips" id="tone">
+      <button class="chip on" data-v="calm">Shaant & confident</button>
+      <button class="chip" data-v="intense">Josh wala</button>
+      <button class="chip" data-v="dark">Dark / mysterious</button>
+      <button class="chip" data-v="friendly">Dost jaisa</button>
+    </div>
+
+    <label>Framework mein kitne steps</label>
+    <div class="chips" id="steps">
+      <button class="chip" data-v="3">3</button>
+      <button class="chip on" data-v="auto">AI decide kare</button>
+      <button class="chip" data-v="5">5</button>
+    </div>
+
+    <button class="btn" id="genBtn">✦ Script banao</button>
+    <div class="err" id="genErr"></div>
+  </div>
+
+  <div class="card">
+    <div class="list-title">Formula jo app follow karti hai</div>
+    <div class="formula">
+      <span class="n">1</span><span><b>Hook (0–15 sec)</b> – koi ulti ya chaunkane wali baat. "Namaste doston" nahi.</span>
+      <span class="n">2</span><span><b>Promise</b> – end tak dekhne par kya milega.</span>
+      <span class="n">3</span><span><b>Kahani</b> – ek asli, specific pal (umar, jagah, number) jo topic se jude.</span>
+      <span class="n">4</span><span><b>Framework</b> – 3–5 naam wale steps / chapters.</span>
+      <span class="n">5</span><span><b>Misaal</b> – har step ka example alag duniya se: khel, padhai, gym, business, itihaas.</span>
+      <span class="n">6</span><span><b>Summary</b> – sab ek line mein, shuru wali kahani se joda hua.</span>
+      <span class="n">7</span><span><b>CTA</b> – ek hi, content se juda.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SCRIPT VIEW ============ -->
+<section class="page" id="p-script">
+  <div class="btns" style="margin:0 0 10px">
+    <button class="btn small ghost" id="backBtn">← Wapas</button>
+    <label class="toggle" style="margin:0;text-transform:none;letter-spacing:0"><input type="checkbox" id="showVis" checked> Visual notes dikhao</label>
+  </div>
+  <div id="scriptOut"></div>
+  <div class="card">
+    <div class="btns" style="margin-top:0">
+      <button class="btn small" id="copyVO">📋 Sirf voiceover copy</button>
+      <button class="btn small ghost" id="copyAll">📋 Visuals ke saath copy</button>
+      <button class="btn small ghost" id="copyImg">🖼 Image prompts copy</button>
+      <button class="btn small ghost" id="shareBtn">↗ Share</button>
+      <button class="btn small ghost" id="saveTxt">⬇ .txt save</button>
+      <button class="btn small ghost" id="saveBtn">★ Save</button>
+    </div>
+    <p class="hint" style="margin:10px 0 0">Kisi bhi line par tap karke use badal sakte ho. Kisi section ko dobara likhwana ho to uske "↻" button dabao.</p>
+  </div>
+</section>
+
+<!-- ============ HOOKS ============ -->
+<section class="page" id="p-hooks">
+  <div class="card">
+    <label>Topic</label>
+    <textarea id="hookTopic" placeholder="Jaise: Subah jaldi uthna overrated hai"></textarea>
+    <button class="btn" id="hookBtn">⚡ 10 hooks banao</button>
+    <div class="err" id="hookErr"></div>
+  </div>
+  <div id="hookOut"></div>
+</section>
+
+<!-- ============ SAVED ============ -->
+<section class="page" id="p-saved">
+  <div id="savedOut"></div>
+</section>
+
+<!-- ============ SETTINGS ============ -->
+<section class="page" id="p-set">
+  <div class="card">
+    <label>AI kaun likhega?</label>
+    <div class="chips" id="prov">
+      <button class="chip on" data-v="gemini">Gemini (free key)</button>
+      <button class="chip" data-v="claude">Claude (paid key)</button>
+      <button class="chip" data-v="manual">Bina key (copy-paste)</button>
+    </div>
+
+    <div id="set-gemini">
+      <label>Gemini API key</label>
+      <input id="gKey" type="password" placeholder="AIza...">
+      <p class="hint">Free key yahan se: <a href="#" data-url="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a> → "Create API key".</p>
+      <label>Model</label>
+      <input id="gModel" placeholder="gemini-2.5-flash">
+    </div>
+
+    <div id="set-claude" style="display:none">
+      <label>Claude API key</label>
+      <input id="cKey" type="password" placeholder="sk-ant-...">
+      <p class="hint">Key yahan se: <a href="#" data-url="https://console.anthropic.com/settings/keys">console.anthropic.com</a> (isme paise lagte hain).</p>
+      <label>Model</label>
+      <input id="cModel" placeholder="claude-sonnet-5-5">
+    </div>
+
+    <div id="set-manual" style="display:none">
+      <p class="hint">Is mode mein app ek poora prompt banayegi. Use ChatGPT, Gemini ya Claude app mein paste karo, aur jo jawab aaye use wapas app mein paste kar do. Koi key nahi chahiye.</p>
+    </div>
+
+    <button class="btn" id="saveSet">Settings save karo</button>
+    <button class="btn ghost" id="testKey">Key check karo</button>
+    <div class="err" id="setErr"></div>
+  </div>
+  <div class="card">
+    <div class="list-title">Backup</div>
+    <div class="btns" style="margin-top:0">
+      <button class="btn small ghost" id="exportAll">⬇ Saare scripts backup (.txt)</button>
+    </div>
+    <p class="hint">Kahani Studio v1.0.0</p>
+  </div>
+</section>
+
+<!-- ============ MANUAL MODE ============ -->
+<section class="page" id="p-manual">
+  <div class="card">
+    <div class="list-title">Step 1 – Prompt copy karo</div>
+    <p class="hint">Ise ChatGPT / Gemini / Claude app mein paste karo.</p>
+    <pre class="prompt" id="manPrompt"></pre>
+    <button class="btn" id="manCopy">📋 Prompt copy karo</button>
+  </div>
+  <div class="card">
+    <div class="list-title">Step 2 – Jawab yahan paste karo</div>
+    <textarea id="manReply" style="min-height:140px" placeholder="AI ka poora jawab yahan paste karo"></textarea>
+    <div class="btns">
+      <button class="btn small ghost" id="manPaste">Clipboard se paste</button>
+      <button class="btn small" id="manDone">✓ Script dikhao</button>
+      <button class="btn small ghost" id="manCancel">Cancel</button>
+    </div>
+    <div class="err" id="manErr"></div>
+  </div>
+</section>
+</main>
+
+<nav>
+  <button class="on" data-p="new"><span class="ic">✦</span>Naya script</button>
+  <button data-p="hooks"><span class="ic">⚡</span>Hooks</button>
+  <button data-p="saved"><span class="ic">★</span>Saved</button>
+  <button data-p="set"><span class="ic">⚙</span>Settings</button>
+</nav>
+
+<div class="loading" id="loading"><div class="spin"></div><div id="loadMsg">Kahani likhi ja rahi hai…</div><div class="hint">Lambi script mein 30–90 second lag sakte hain</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ localStorage.setItem(k, JSON.stringify(v)); }
+};
+const HAS_BRIDGE = typeof window.Android !== "undefined";
+
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.style.display="block"; clearTimeout(toast._t); toast._t=setTimeout(()=>t.style.display="none",2200); }
+function loading(on,msg){ $("#loading").classList.toggle("on",on); if(msg) $("#loadMsg").textContent=msg; }
+function showErr(el,msg){ el.textContent=msg; el.style.display=msg?"block":"none"; }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function copyText(t){ if(HAS_BRIDGE) Android.copy(t); else navigator.clipboard.writeText(t).then(()=>toast("Copy ho gaya")); }
+
+/* ---------- chips ---------- */
+function chipGroup(id, onChange){
+  const box=$("#"+id);
+  box.addEventListener("click",e=>{
+    const b=e.target.closest(".chip"); if(!b) return;
+    box.querySelectorAll(".chip").forEach(x=>x.classList.remove("on"));
+    b.classList.add("on"); onChange && onChange(b.dataset.v);
+  });
+  return {
+    get:()=>box.querySelector(".chip.on").dataset.v,
+    set:v=>box.querySelectorAll(".chip").forEach(x=>x.classList.toggle("on",x.dataset.v===v))
+  };
+}
+const ui = { len:chipGroup("len"), lang:chipGroup("lang"), tone:chipGroup("tone"), steps:chipGroup("steps"), prov:chipGroup("prov", showProvider) };
+
+/* ---------- navigation ---------- */
+let current="new", prevPage="new";
+function go(p){
+  if(p!==current) prevPage=current;
+  current=p;
+  $$(".page").forEach(x=>x.classList.toggle("on",x.id==="p-"+p));
+  $$("nav button").forEach(b=>b.classList.toggle("on",b.dataset.p===p));
+  if(p==="saved") renderSaved();
+  window.scrollTo(0,0);
+}
+$$("nav button").forEach(b=>b.onclick=()=>go(b.dataset.p));
+window.goBack = function(){
+  if(current==="script"||current==="manual"){ go(prevPage==="script"?"new":prevPage); return true; }
+  if(current!=="new"){ go("new"); return true; }
+  return false;
+};
+$$("a[data-url]").forEach(a=>a.onclick=e=>{ e.preventDefault(); HAS_BRIDGE?Android.openUrl(a.dataset.url):window.open(a.dataset.url); });
+
+/* ---------- settings ---------- */
+function showProvider(v){ ["gemini","claude","manual"].forEach(p=>$("#set-"+p).style.display=p===v?"block":"none"); $("#testKey").style.display=v==="manual"?"none":"flex"; }
+function loadSettings(){
+  const s=store.get("settings",{prov:"gemini",gKey:"",gModel:"",cKey:"",cModel:""});
+  ui.prov.set(s.prov); showProvider(s.prov);
+  $("#gKey").value=s.gKey||""; $("#gModel").value=s.gModel||""; $("#cKey").value=s.cKey||""; $("#cModel").value=s.cModel||"";
+  return s;
+}
+function readSettings(){ return {prov:ui.prov.get(), gKey:$("#gKey").value.trim(), gModel:$("#gModel").value.trim(), cKey:$("#cKey").value.trim(), cModel:$("#cModel").value.trim()}; }
+$("#saveSet").onclick=()=>{ store.set("settings",readSettings()); toast("Settings save ho gayi"); showErr($("#setErr"),""); };
+$("#testKey").onclick=async()=>{
+  const s=readSettings(); store.set("settings",s); showErr($("#setErr"),"");
+  loading(true,"Key check ho rahi hai…");
+  try{
+    const r = await callAI("Reply with exactly: OK", "Say OK", 20, false);
+    loading(false); toast("Key sahi hai ✓ ("+r.trim().slice(0,20)+")");
+  }catch(e){ loading(false); showErr($("#setErr"),e.message); }
+};
+
+/* ---------- HTTP (bridge on phone, fetch in browser) ---------- */
+const pending={}; let reqId=0;
+window.__httpDone=(id,status,body)=>{ const p=pending[id]; if(p){ delete pending[id]; p({status,body}); } };
+function http(method,url,headers,body){
+  if(HAS_BRIDGE){
+    return new Promise(res=>{ const id="r"+(++reqId); pending[id]=res; Android.http(id,method,url,JSON.stringify(headers||{}),body||""); });
+  }
+  return fetch(url,{method,headers,body}).then(async r=>({status:r.status,body:await r.text()})).catch(e=>({status:0,body:JSON.stringify({error:{message:"Network error: "+e.message}})}));
+}
+function apiErr(status,body){
+  let m=""; try{ const j=JSON.parse(body); m=(j.error&&(j.error.message||j.error.type))||""; }catch(e){ m=String(body).slice(0,300); }
+  if(status===400&&/API key not valid|API_KEY_INVALID/i.test(m)) return "Gemini key galat hai. Settings mein dobara paste karo.";
+  if(status===401) return "Key galat hai ya expire ho gayi (401). Settings check karo.";
+  if(status===429) return "Limit khatam (429). Thodi der baad try karo, ya doosra model/key use karo.\n"+m;
+  if(status===404) return "Model nahi mila (404). Settings mein model ka naam check karo.\n"+m;
+  if(status===0) return m||"Internet nahi mila.";
+  return "Error "+status+": "+m;
+}
+async function geminiModel(s){
+  if(s.gModel) return s.gModel;
+  const cached=store.get("gAutoModel",""); if(cached) return cached;
+  const r=await http("GET","https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key="+encodeURIComponent(s.gKey));
+  if(r.status!==200) throw new Error(apiErr(r.status,r.body));
+  const ms=(JSON.parse(r.body).models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")).map(m=>m.name.replace("models/",""));
+  const flash=ms.filter(n=>/flash/.test(n)&&!/lite|image|tts|live|audio|thinking|exp|preview/.test(n));
+  const pick=(flash.sort((a,b)=>verNum(b)-verNum(a))[0])||ms.find(n=>/flash/.test(n))||ms[0];
+  if(!pick) throw new Error("Is key par koi model nahi mila.");
+  store.set("gAutoModel",pick); return pick;
+}
+function verNum(n){ const m=n.match(/(\d+(?:\.\d+)?)/); return m?parseFloat(m[1]):0; }
+
+async function callAI(system,user,maxTokens,wantJson){
+  const s=store.get("settings",{prov:"gemini"});
+  if(s.prov==="gemini"){
+    if(!s.gKey) throw new Error("Settings mein Gemini API key daalo (free hai). Ya 'Bina key' mode chuno.");
+    const model=await geminiModel(s);
+    const body={ systemInstruction:{parts:[{text:system}]}, contents:[{role:"user",parts:[{text:user}]}],
+      generationConfig:{ temperature:0.9, maxOutputTokens:maxTokens } };
+    if(wantJson) body.generationConfig.responseMimeType="application/json";
+    const r=await http("POST","https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent?key="+encodeURIComponent(s.gKey),{"Content-Type":"application/json"},JSON.stringify(body));
+    if(r.status===404&&!s.gModel){ store.set("gAutoModel",""); }
+    if(r.status!==200) throw new Error(apiErr(r.status,r.body));
+    const j=JSON.parse(r.body); const c=j.candidates&&j.candidates[0];
+    const text=c&&c.content&&(c.content.parts||[]).map(p=>p.text||"").join("");
+    if(!text) throw new Error("AI ne khaali jawab diya"+(c&&c.finishReason?" ("+c.finishReason+")":"")+". Dobara try karo.");
+    return text;
+  }
+  if(s.prov==="claude"){
+    if(!s.cKey) throw new Error("Settings mein Claude API key daalo.");
+    const body={ model:s.cModel||"claude-sonnet-5-5", max_tokens:maxTokens, system, messages:[{role:"user",content:user}] };
+    const r=await http("POST","https://api.anthropic.com/v1/messages",{"Content-Type":"application/json","x-api-key":s.cKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},JSON.stringify(body));
+    if(r.status!==200) throw new Error(apiErr(r.status,r.body));
+    const j=JSON.parse(r.body); return (j.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");
+  }
+  throw new Error("MANUAL");
+}
+
+/* ---------- prompts ---------- */
+const LEN = {
+  short:{words:"130–170", label:"60 second Short", steps:"2", min:1},
+  "2":{words:"260–320", label:"lagbhag 2 minute", steps:"3", min:2},
+  "6":{words:"800–950", label:"5–7 minute", steps:"3 se 5", min:6},
+  "10":{words:"1300–1500", label:"lagbhag 10 minute", steps:"4 se 5", min:10}
+};
+const LANG = {
+  hindi:"Saari voiceover lines shuddh-saral bolchaal ki Hindi mein, DEVANAGARI lipi mein likho. Aam English shabd (jaise gym, phone, result, YouTube) Devanagari mein hi likh sakte ho. Visual notes Roman Hinglish mein.",
+  hinglish:"Saari voiceover lines Roman lipi wali Hinglish mein likho (jaise log WhatsApp par likhte hain). Visual notes bhi Hinglish mein.",
+  english:"Write all voiceover lines in simple spoken English. Visual notes in English."
+};
+const TONE = { calm:"shaant, confident, dheemi raftaar, beech mein dramatic pause (… ya nayi line se dikhao)", intense:"josh bhara, tez, chhote punchy vaakya", dark:"rahasyamay, dheema, suspense wala", friendly:"dost jaisa, halka-phulka, 'tum' wala lehja" };
+
+const SYSTEM = `Tum ek top video-essay scriptwriter ho. Tumhari scripts faceless YouTube channels ke liye hoti hain jahan sirf voiceover chalta hai aur screen par tez-tez badalte visuals (movie/stock clips, AI images, bade bold serif text cards) aate hain. Tumhari storytelling ka style:
+
+STRUCTURE (isi kram mein, har baar):
+1. HOOK (0–15 sec): ek ulti/chaunkane wali baat jo aam soch todti hai, ya ek zinda scene. KABHI "Namaste doston", channel ka naam ya intro se shuru mat karna. Pehli line hi rok de.
+2. PROMISE: 1–2 line mein batao ki end tak dekhne par viewer ko kya milega.
+3. KAHANI: ek specific, asli lagne wala pal — umar, jagah, number, ehsaas ke saath — jo topic se juda ho. Agar creator ne apni kahani di hai to USI ko first-person mein dramatic tareeke se sunao, kuch nayi jhoothi baat mat jodo. Agar kahani nahi di hai to creator ki jhoothi personal kahani MAT banao; uski jagah kisi asli, mashhoor insaan/itihaas ki sachchi ghatna lo, ya saaf hypothetical scene ("Socho ek ladka hai…") banao.
+4. FRAMEWORK: topic ko naam wale steps/chapters mein todo. Har chapter ka chhota, yaad rehne wala naam ho (jaise "Notice", "Takraao", "Aage Dhakelo").
+5. Har step ke andar: samjhao → ek misaal ALAG duniya se (khel/chess/cricket, padhai, gym, business, YouTube, itihaas, vigyaan) → "aur ye sirf X mein nahi, har jagah dikhta hai" type connection → agle step ke liye open loop (curiosity).
+6. SUMMARY: saare steps ek line mein jodo aur shuru wali kahani/hook par wapas aao (callback).
+7. CTA: sirf ek, content se juda (jaise "agar ye kaam aaya to…"). Chhota.
+
+LIKHNE KE NIYAM:
+- Chhote vaakya. Bolne mein aasan. Har line ka kaam: viewer ko agli line sunne par majboor karna.
+- Exact numbers aur specifics ("73%", "13 saal", "4 round") — par sirf sachche/aam taur par maane hue tathya; pakka na ho to number mat do.
+- Har 20–30 second mein kuch naya: fact, misaal, tone change ya sawaal.
+- Har voiceover line ke saath ek "visual" note do: kya dikhana hai — B-roll/stock clip ka description, ya AI image ka idea, ya bada text card (kaunse shabd). Visual chhota aur shoot/generate karne layak ho. Copyrighted movie ka naam mat likho; scene ka description do.
+
+OUTPUT: sirf valid JSON, koi extra text ya markdown nahi.`;
+
+function scriptPrompt(o){
+  const L=LEN[o.len];
+  const steps=o.steps==="auto"?L.steps:o.steps;
+  return `Video idea / topic: ${o.topic}
+${o.story?("Creator ki apni kahani/experience (isko KAHANI section mein use karo): "+o.story):"Creator ne apni kahani nahi di."}
+Audience: ${o.audience||"aam Indian YouTube viewers, 18–35 saal"}
+Length: ${L.label} — kul voiceover lagbhag ${L.words} shabd.
+Framework steps: ${steps}
+Tone: ${TONE[o.tone]}
+Bhasha: ${LANG[o.lang]}
+
+Is JSON format mein do:
+{
+  "title_options": ["3 clickable YouTube titles, curiosity wale, 60 characters se kam"],
+  "thumbnail_text": ["3 thumbnail text, har ek 2–4 shabd"],
+  "big_idea": "poori video ka ek line ka saar",
+  "sections": [
+    {"key":"hook","name":"Hook","lines":[{"vo":"voiceover line","visual":"visual note"}]},
+    {"key":"promise","name":"Promise","lines":[...]},
+    {"key":"story","name":"Kahani","lines":[...]},
+    {"key":"step1","name":"Chapter 1: <chapter ka naam>","lines":[...]},
+    ... (har framework step ka alag section, key step1, step2, ...)
+    {"key":"summary","name":"Summary","lines":[...]},
+    {"key":"cta","name":"CTA","lines":[...]}
+  ]
+}
+Har line mein 1–3 chhote vaakya. ${o.len==="short"?"Short hai, isliye Promise aur Kahani bahut chhote rakho (1–2 line), aur steps tez rakho.":""}`;
+}
+
+function sectionPrompt(script,sec,extra){
+  return `Ye ek poori video script ka JSON hai:
+${JSON.stringify({topic:script.topic, big_idea:script.big_idea, sections:script.sections.map(s=>({key:s.key,name:s.name,lines:s.lines}))})}
+
+Sirf "${sec.name}" (key: ${sec.key}) section ko dobara, aur behtar likho — wahi style, wahi bhasha, baaki script se juda hua.${extra?(" Khaas nirdesh: "+extra):""}
+Sirf ye JSON do: {"name":"section ka naam","lines":[{"vo":"...","visual":"..."}]}`;
+}
+
+/* ---------- JSON parsing ---------- */
+function parseJSON(text){
+  let t=String(text).trim().replace(/^```(?:json)?\s*/i,"").replace(/```\s*$/,"").trim();
+  try{ return JSON.parse(t); }catch(e){}
+  const a=t.indexOf("{"), b=t.lastIndexOf("}");
+  if(a>=0&&b>a){ const sub=t.slice(a,b+1); try{ return JSON.parse(sub); }catch(e){ try{ return JSON.parse(sub.replace(/,\s*([}\]])/g,"$1")); }catch(e2){} } }
+  return null;
+}
+function normalizeScript(j,opts){
+  if(!j||!Array.isArray(j.sections)) return null;
+  j.sections=j.sections.filter(s=>s&&Array.isArray(s.lines)).map((s,i)=>({key:s.key||("s"+i),name:s.name||s.key||("Section "+(i+1)),lines:s.lines.map(l=>typeof l==="string"?{vo:l,visual:""}:{vo:l.vo||l.text||"",visual:l.visual||""}).filter(l=>l.vo)}));
+  if(!j.sections.length) return null;
+  return Object.assign({id:Date.now().toString(36),created:Date.now(),topic:opts.topic,opts,title_options:[],thumbnail_text:[],big_idea:""},j);
+}
+function plainToScript(text,opts){
+  const paras=String(text).split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
+  return {id:Date.now().toString(36),created:Date.now(),topic:opts.topic,opts,title_options:[],thumbnail_text:[],big_idea:"",
+    sections:[{key:"all",name:"Script",lines:paras.map(p=>({vo:p,visual:""}))}]};
+}
+
+/* ---------- generate ---------- */
+function readOpts(){
+  return { topic:$("#topic").value.trim(), story:$("#story").value.trim(), audience:$("#audience").value.trim(),
+    len:ui.len.get(), lang:ui.lang.get(), tone:ui.tone.get(), steps:ui.steps.get() };
+}
+function maxTok(len){ return {short:3000,"2":5000,"6":12000,"10":16000}[len]||12000; }
+
+$("#genBtn").onclick=async()=>{
+  const o=readOpts(); const err=$("#genErr"); showErr(err,"");
+  if(!o.topic){ showErr(err,"Pehle video ka idea likho."); return; }
+  store.set("lastOpts",o);
+  const s=store.get("settings",{prov:"gemini"});
+  if(s.prov==="manual"){ openManual(o); return; }
+  loading(true,"Kahani likhi ja rahi hai…");
+  try{
+    const text=await callAI(SYSTEM,scriptPrompt(o),maxTok(o.len),true);
+    const sc=normalizeScript(parseJSON(text),o)||plainToScript(text,o);
+    loading(false); openScript(sc);
+  }catch(e){ loading(false); showErr(err,e.message); }
+};
+
+/* ---------- manual mode ---------- */
+let manualOpts=null;
+function openManual(o){
+  manualOpts=o;
+  $("#manPrompt").textContent=SYSTEM+"\n\n---\n\n"+scriptPrompt(o);
+  $("#manReply").value=""; showErr($("#manErr"),"");
+  go("manual");
+}
+$("#manCopy").onclick=()=>copyText($("#manPrompt").textContent);
+$("#manPaste").onclick=()=>{ if(HAS_BRIDGE){ $("#manReply").value=Android.paste(); } else navigator.clipboard.readText().then(t=>$("#manReply").value=t); };
+$("#manCancel").onclick=()=>go("new");
+$("#manDone").onclick=()=>{
+  const t=$("#manReply").value.trim();
+  if(!t){ showErr($("#manErr"),"Pehle AI ka jawab paste karo."); return; }
+  const sc=normalizeScript(parseJSON(t),manualOpts)||plainToScript(t,manualOpts);
+  openScript(sc);
+};
+
+/* ---------- script view ---------- */
+let cur=null;
+function wordCount(sc){ return sc.sections.reduce((n,s)=>n+s.lines.reduce((m,l)=>m+l.vo.split(/\s+/).filter(Boolean).length,0),0); }
+function secMinutes(sec){ const w=sec.lines.reduce((m,l)=>m+l.vo.split(/\s+/).filter(Boolean).length,0); const sec_=Math.round(w/2.3); return sec_<60?sec_+" sec":(Math.floor(sec_/60)+":"+String(sec_%60).padStart(2,"0")+" min"); }
+function openScript(sc){ cur=sc; renderScript(); go("script"); }
+function renderScript(){
+  const sc=cur, w=wordCount(sc), mins=(w/140).toFixed(1);
+  let h=`<div class="card"><div class="meta"><span class="pill">${w} shabd</span><span class="pill">~${mins} min voiceover</span>${sc.opts&&sc.opts.lang?`<span class="pill">${esc(sc.opts.lang)}</span>`:""}</div>
+  <div class="serif" style="font-size:19px;font-style:italic;margin-bottom:6px">${esc(sc.topic)}</div>
+  ${sc.big_idea?`<div class="hint">💡 ${esc(sc.big_idea)}</div>`:""}`;
+  if(sc.title_options&&sc.title_options.length){ h+=`<div class="list-title" style="margin-top:12px">Title options</div>`+sc.title_options.map(t=>`<div class="opt"><span class="serif">${esc(t)}</span></div>`).join(""); }
+  if(sc.thumbnail_text&&sc.thumbnail_text.length){ h+=`<div class="list-title" style="margin-top:10px">Thumbnail text</div><div class="chips">`+sc.thumbnail_text.map(t=>`<span class="chip" style="font-weight:800">${esc(t)}</span>`).join("")+`</div>`; }
+  h+=`</div>`;
+  sc.sections.forEach((s,si)=>{
+    h+=`<div class="section" data-si="${si}"><h3><span class="t serif">${esc(s.name)}</span><span class="tm">${secMinutes(s)}</span><button data-act="regen" data-si="${si}">↻</button></h3>`;
+    s.lines.forEach((l,li)=>{ h+=`<div class="ln"><div class="vo serif" contenteditable="true" data-si="${si}" data-li="${li}" data-f="vo">${esc(l.vo)}</div>${l.visual?`<div class="vis" contenteditable="true" data-si="${si}" data-li="${li}" data-f="visual">${esc(l.visual)}</div>`:""}</div>`; });
+    h+=`</div>`;
+  });
+  $("#scriptOut").innerHTML=h;
+  $("#scriptOut").classList.toggle("hidevis",!$("#showVis").checked);
+}
+$("#scriptOut").addEventListener("input",e=>{
+  const d=e.target.dataset; if(d.si==null) return;
+  cur.sections[+d.si].lines[+d.li][d.f]=e.target.innerText.trim();
+  if(isSaved(cur)) saveScript(cur,true);
+});
+$("#scriptOut").addEventListener("click",async e=>{
+  const b=e.target.closest("button[data-act=regen]"); if(!b) return;
+  const si=+b.dataset.si, sec=cur.sections[si];
+  const extra=prompt("'"+sec.name+"' ko dobara likhna hai.\nKoi khaas baat? (khaali chhod sakte ho)\nJaise: aur dramatic, chhota karo, cricket ka misaal do","");
+  if(extra===null) return;
+  const s=store.get("settings",{prov:"gemini"});
+  if(s.prov==="manual"){ copyText(SYSTEM+"\n\n---\n\n"+sectionPrompt(cur,sec,extra)); toast("Prompt copy hua. AI ka jawab line par tap karke khud badlo."); return; }
+  loading(true,"'"+sec.name+"' dobara likha ja raha hai…");
+  try{
+    const text=await callAI(SYSTEM,sectionPrompt(cur,sec,extra),4000,true);
+    const j=parseJSON(text);
+    if(!j||!Array.isArray(j.lines)) throw new Error("AI ka jawab samajh nahi aaya, dobara try karo.");
+    cur.sections[si]={key:sec.key,name:j.name||sec.name,lines:j.lines.map(l=>typeof l==="string"?{vo:l,visual:""}:{vo:l.vo||"",visual:l.visual||""}).filter(l=>l.vo)};
+    if(isSaved(cur)) saveScript(cur,true);
+    loading(false); renderScript(); toast("Section badal gaya");
+  }catch(err){ loading(false); alert(err.message); }
+});
+$("#showVis").onchange=()=>$("#scriptOut").classList.toggle("hidevis",!$("#showVis").checked);
+$("#backBtn").onclick=()=>go(prevPage==="saved"?"saved":"new");
+
+function voText(sc){ return sc.sections.map(s=>s.lines.map(l=>l.vo).join("\n")).join("\n\n"); }
+function fullText(sc){
+  let t=sc.topic+"\n"+"=".repeat(Math.min(40,sc.topic.length))+"\n";
+  if(sc.title_options&&sc.title_options.length) t+="\nTITLES:\n"+sc.title_options.map(x=>"- "+x).join("\n")+"\n";
+  if(sc.thumbnail_text&&sc.thumbnail_text.length) t+="\nTHUMBNAIL TEXT: "+sc.thumbnail_text.join(" | ")+"\n";
+  sc.sections.forEach(s=>{ t+="\n## "+s.name.toUpperCase()+"\n"; s.lines.forEach(l=>{ t+=l.vo+"\n"; if(l.visual) t+="   [VISUAL: "+l.visual+"]\n"; }); });
+  return t;
+}
+function imgPrompts(sc){
+  let n=0, out=[];
+  sc.sections.forEach(s=>s.lines.forEach(l=>{ if(l.visual) out.push((++n)+". "+l.visual+" — cinematic, moody lighting, high detail, 16:9, no text"); }));
+  return out.join("\n");
+}
+$("#copyVO").onclick=()=>copyText(voText(cur));
+$("#copyAll").onclick=()=>copyText(fullText(cur));
+$("#copyImg").onclick=()=>{ const t=imgPrompts(cur); t?copyText(t):toast("Is script mein visual notes nahi hain"); };
+$("#shareBtn").onclick=()=>{ const t=fullText(cur); HAS_BRIDGE?Android.share(t):(navigator.share?navigator.share({text:t}):copyText(t)); };
+function fileName(sc){ return (sc.topic.replace(/[^\wऀ-ॿ]+/g,"_").slice(0,40)||"script")+".txt"; }
+$("#saveTxt").onclick=()=>downloadText(fileName(cur),fullText(cur));
+function downloadText(name,text){
+  if(HAS_BRIDGE){ Android.saveFile(name,text); return; }
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type:"text/plain"})); a.download=name; a.click();
+}
+$("#saveBtn").onclick=()=>{ saveScript(cur); toast("Saved ★"); };
+
+/* ---------- saved ---------- */
+function allSaved(){ return store.get("scripts",[]); }
+function isSaved(sc){ return allSaved().some(x=>x.id===sc.id); }
+function saveScript(sc,quiet){
+  const list=allSaved().filter(x=>x.id!==sc.id); list.unshift(sc); store.set("scripts",list.slice(0,200));
+}
+function renderSaved(){
+  const list=allSaved();
+  if(!list.length){ $("#savedOut").innerHTML=`<div class="empty">Abhi koi script save nahi hai.<br>Script banakar "★ Save" dabao.</div>`; return; }
+  $("#savedOut").innerHTML=list.map((s,i)=>`<div class="card saved-item"><div class="info"><b class="serif">${esc(s.topic)}</b><span>${new Date(s.created).toLocaleDateString("hi-IN")} · ${wordCount(s)} shabd</span></div><button class="btn small" data-open="${i}">Kholo</button><button class="btn small ghost" data-del="${i}">✕</button></div>`).join("");
+}
+$("#savedOut").addEventListener("click",e=>{
+  const o=e.target.closest("[data-open]"), d=e.target.closest("[data-del]");
+  const list=allSaved();
+  if(o){ openScript(list[+o.dataset.open]); }
+  if(d&&confirm("Ye script delete karein?")){ list.splice(+d.dataset.del,1); store.set("scripts",list); renderSaved(); }
+});
+$("#exportAll").onclick=()=>{ const l=allSaved(); if(!l.length){toast("Koi saved script nahi");return;} downloadText("KahaniStudio_backup.txt",l.map(fullText).join("\n\n"+"#".repeat(40)+"\n\n")); };
+
+/* ---------- hooks ---------- */
+$("#hookBtn").onclick=async()=>{
+  const topic=$("#hookTopic").value.trim()||$("#topic").value.trim(); const err=$("#hookErr"); showErr(err,"");
+  if(!topic){ showErr(err,"Topic likho."); return; }
+  const lang=ui.lang.get();
+  const p=`Topic: ${topic}
+Bhasha: ${LANG[lang]}
+Is topic par 10 alag-alag video HOOKS likho (har ek 1–2 vaakya, 0–10 second mein bolne layak). Har hook alag type ka ho: ulti baat (common belief todna), chaunkane wala fact, sawaal, result pehle, zinda scene, number/stat, "sab galat kar rahe hain", personal confession, future-pacing, rahasya.
+Sirf JSON: {"hooks":[{"type":"hook ka type (2–3 shabd)","text":"hook"}]}`;
+  const s=store.get("settings",{prov:"gemini"});
+  if(s.prov==="manual"){ copyText(p+"\n\n(Sirf list do, JSON zaroori nahi.)"); toast("Prompt copy hua – ChatGPT/Gemini app mein paste karo"); return; }
+  loading(true,"Hooks ban rahe hain…");
+  try{
+    const text=await callAI("Tum viral YouTube video-essay hooks ke expert ho. Copyrighted naam mat lo. Sirf sachche ya aam taur par maane hue facts. Output sirf valid JSON.",p,3000,true);
+    const j=parseJSON(text); loading(false);
+    if(!j||!Array.isArray(j.hooks)){ $("#hookOut").innerHTML=`<div class="card" style="white-space:pre-wrap">${esc(text)}</div>`; return; }
+    $("#hookOut").innerHTML=j.hooks.map((h,i)=>`<div class="hook"><small>${esc(h.type||"Hook")}</small><p class="serif">${esc(h.text)}</p><div class="btns" style="margin-top:6px"><button class="btn small ghost" data-hc="${i}">📋 Copy</button><button class="btn small ghost" data-hu="${i}">✦ Is hook se script</button></div></div>`).join("");
+    $("#hookOut").dataset.hooks=JSON.stringify(j.hooks); $("#hookOut").dataset.topic=topic;
+  }catch(e){ loading(false); showErr(err,e.message); }
+};
+$("#hookOut").addEventListener("click",e=>{
+  const hooks=JSON.parse($("#hookOut").dataset.hooks||"[]");
+  const c=e.target.closest("[data-hc]"), u=e.target.closest("[data-hu]");
+  if(c) copyText(hooks[+c.dataset.hc].text);
+  if(u){ $("#topic").value=$("#hookOut").dataset.topic+"\n(Is hook se shuru karo: \""+hooks[+u.dataset.hu].text+"\")"; go("new"); toast("Topic mein hook jud gaya – ab Script banao dabao"); }
+});
+
+/* ---------- init ---------- */
+loadSettings();
+const lo=store.get("lastOpts",null);
+if(lo){ $("#audience").value=lo.audience||""; ui.len.set(lo.len||"6"); ui.lang.set(lo.lang||"hindi"); ui.tone.set(lo.tone||"calm"); ui.steps.set(lo.steps||"auto"); }
+window.onSharedText=t=>{ if(t){ $("#topic").value=t; go("new"); toast("Shared text topic mein aa gaya"); } };
+if(HAS_BRIDGE){ const t=Android.takeSharedText(); if(t) window.onSharedText(t); }
+if(!store.get("settings",null)) setTimeout(()=>toast("Pehle Settings mein AI chuno (Gemini key free hai)"),800);
+</script>
+</body>
+</html>
