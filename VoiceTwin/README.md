@@ -21,8 +21,9 @@ No internet permission, no account, no API key, no subscription.
 
 ## Install
 Download `VoiceTwin-apk` from the latest run of the **VoiceTwin APK** workflow (GitHub → Actions), unzip, and
-install `app-release.apk` on your phone (allow "Install unknown apps"). Android 8.0+, ARM phones.
-The APK is ~165 MB because the AI model is inside it; first launch of the AI copies it once to app storage.
+install `app-arm64-v8a-release.apk` on your phone (allow "Install unknown apps"). Use
+`app-armeabi-v7a-release.apk` only for very old 32-bit phones. Android 8.0+.
+The APK is ~85 MB because the AI model is inside it (weights stored as fp16, no audible difference).
 
 ## Build yourself
 ```bash

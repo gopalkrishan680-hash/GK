@@ -14,7 +14,16 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+    }
+
+    splits {
+        // One smaller APK per phone type: arm64-v8a = almost all phones from 2017+, armeabi-v7a = older 32-bit phones.
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = false
+        }
     }
 
     androidResources {
