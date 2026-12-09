@@ -11,6 +11,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.speech.tts.TextToSpeech;
+import java.util.Locale;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -33,6 +35,8 @@ import java.util.Iterator;
 public class MainActivity extends Activity {
     private WebView web;
     private String sharedText = null;
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -56,6 +60,7 @@ public class MainActivity extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "Android");
+        tts = new TextToSpeech(this, st -> ttsReady = (st == TextToSpeech.SUCCESS));
         handleIntent(getIntent());
         web.loadUrl("file:///android_asset/index.html");
     }
@@ -74,6 +79,12 @@ public class MainActivity extends Activity {
         if (intent != null && Intent.ACTION_SEND.equals(intent.getAction())) {
             sharedText = intent.getStringExtra(Intent.EXTRA_TEXT);
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (tts != null) { tts.stop(); tts.shutdown(); }
+        super.onDestroy();
     }
 
     @Override
@@ -147,6 +158,36 @@ public class MainActivity extends Activity {
                 toast("Could not save: " + e.getMessage());
             }
         }
+
+        /** Reads text aloud. lang: "hi" or "en". Returns false if no TTS engine is ready. */
+        @JavascriptInterface
+        public boolean speak(String text, String lang) {
+            if (tts == null || !ttsReady) return false;
+            Locale loc = "en".equals(lang) ? new Locale("en", "IN") : new Locale("hi", "IN");
+            int r = tts.setLanguage(loc);
+            if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) tts.setLanguage(Locale.ENGLISH);
+            tts.setSpeechRate(0.95f);
+            tts.stop();
+            int max = Math.max(500, TextToSpeech.getMaxSpeechInputLength() - 100);
+            String[] paras = text.split("\\n+");
+            StringBuilder chunk = new StringBuilder();
+            int n = 0;
+            for (String p : paras) {
+                if (chunk.length() + p.length() + 1 > max && chunk.length() > 0) {
+                    tts.speak(chunk.toString(), TextToSpeech.QUEUE_ADD, null, "k" + (n++));
+                    chunk.setLength(0);
+                }
+                chunk.append(p.length() > max ? p.substring(0, max) : p).append("\n");
+            }
+            if (chunk.length() > 0) tts.speak(chunk.toString(), TextToSpeech.QUEUE_ADD, null, "k" + n);
+            return true;
+        }
+
+        @JavascriptInterface
+        public void stopSpeak() { if (tts != null) tts.stop(); }
+
+        @JavascriptInterface
+        public boolean isSpeaking() { return tts != null && tts.isSpeaking(); }
 
         @JavascriptInterface
         public void openUrl(String url) {

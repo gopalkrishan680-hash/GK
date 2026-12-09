@@ -21,7 +21,7 @@ header p{margin:2px 0 0;color:var(--muted);font-size:12px}
 .busy.on{display:flex}
 .busy .spin{width:18px;height:18px;border-width:3px}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0E0C0B;border-top:1px solid var(--line);z-index:6;padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;background:none;border:0;color:var(--muted);padding:9px 0 10px;font-size:11.5px;position:relative}
+nav button{flex:1;background:none;border:0;color:var(--muted);padding:9px 0 10px;font-size:11px;position:relative}
 nav button .ic{display:block;font-size:19px;line-height:1.2}
 nav button.on{color:var(--cream)}
 nav button.on .ic{color:var(--red)}
@@ -80,6 +80,38 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--red);border-colo
 .empty{text-align:center;color:var(--muted);padding:30px 10px}
 pre.prompt{white-space:pre-wrap;background:var(--card2);border-radius:10px;padding:10px;font-size:12px;max-height:200px;overflow:auto;color:var(--muted)}
 a{color:var(--cyan)}
+.topic{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:8px}
+.topic .top{display:flex;gap:8px;align-items:flex-start}
+.topic .top .x{flex:1;min-width:0}
+.topic b{font-size:15.5px}
+.topic .d{font-size:13px;color:var(--muted);margin-top:2px}
+.topic .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.tag{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--card2);color:var(--muted);border:1px solid var(--line)}
+.tag.done{color:var(--green);border-color:var(--green)}
+.tag.mine{color:var(--yellow);border-color:var(--yellow)}
+.star{background:none;border:0;font-size:20px;color:var(--muted);padding:0 2px;line-height:1}
+.star.on{color:var(--yellow)}
+.topic .more{display:none;margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+.topic.open .more{display:block}
+.angles{display:flex;flex-wrap:wrap;gap:6px}
+.angles .chip{font-size:12px;padding:5px 10px}
+.progress{height:6px;background:var(--card2);border-radius:999px;overflow:hidden;margin-top:6px}
+.progress i{display:block;height:100%;background:var(--green)}
+.scroller{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.scroller::-webkit-scrollbar{display:none}
+.scroller .chip{white-space:nowrap;flex:none}
+.linked{display:none;align-items:center;gap:8px;background:#2a1d10;border:1px solid var(--yellow);color:var(--yellow);border-radius:10px;padding:7px 10px;font-size:13px;margin-bottom:10px}
+.linked.on{display:flex}
+.linked span{flex:1}
+.linked button{background:none;border:0;color:var(--yellow);font-size:16px}
+.prompter{display:none;position:fixed;inset:0;background:#000;z-index:40;flex-direction:column}
+.prompter.on{display:flex}
+.prompter .txt{flex:1;overflow:hidden;position:relative}
+.prompter .inner{position:absolute;left:0;right:0;padding:45vh 22px 60vh;font-size:30px;line-height:1.5;color:#fff;white-space:pre-wrap;font-family:Georgia,"Noto Serif Devanagari",serif}
+.prompter .guide{position:absolute;left:0;right:0;top:42vh;height:3px;background:#E63B2E80;pointer-events:none}
+.prompter .bar{display:flex;gap:8px;align-items:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#111;border-top:1px solid #333;flex-wrap:wrap}
+.prompter .bar input[type=range]{flex:1;min-width:90px}
+.prompter .bar span{font-size:12px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -92,6 +124,7 @@ a{color:var(--cyan)}
 <main>
 <!-- ============ NEW SCRIPT ============ -->
 <section class="page on" id="p-new">
+  <div class="linked" id="linked"><span id="linkedTxt"></span><button id="unlink" title="Unlink">✕</button></div>
   <div class="card">
     <label>Video idea / topic</label>
     <textarea id="topic" placeholder="e.g. Winners don't rely on talent, they use these 3 habits"></textarea>
@@ -133,6 +166,7 @@ a{color:var(--cyan)}
     </div>
 
     <button class="btn" id="genBtn">✦ Generate script</button>
+    <button class="btn ghost" id="pickTopicBtn" style="margin-top:8px">🌍 Need an idea? Pick from 100 problem topics</button>
     <div class="err" id="genErr"></div>
   </div>
 
@@ -150,6 +184,31 @@ a{color:var(--cyan)}
   </div>
 </section>
 
+<!-- ============ TOPICS ============ -->
+<section class="page" id="p-topics">
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:8px"><div style="flex:1"><b class="serif" style="font-size:17px;font-style:italic">Problem topics</b><div class="hint" id="topicProg"></div></div>
+      <button class="btn small" id="randTopic">🎲 Surprise me</button></div>
+    <div class="progress"><i id="topicBar" style="width:0"></i></div>
+    <input id="topicSearch" placeholder="Search topics…" style="margin-top:10px">
+    <div class="scroller" id="topicCats" style="margin-top:8px"></div>
+    <div class="chips" id="topicFilter" style="margin-top:8px">
+      <button class="chip on" data-v="all">All</button>
+      <button class="chip" data-v="todo">Not done</button>
+      <button class="chip" data-v="done">Done</button>
+      <button class="chip" data-v="fav">★ Favourites</button>
+      <button class="chip" data-v="mine">My topics</button>
+    </div>
+  </div>
+  <div id="topicList"></div>
+  <div class="card">
+    <div class="list-title">Add your own problem topic</div>
+    <input id="newTopicT" placeholder="Topic, e.g. Fake reviews on shopping apps">
+    <input id="newTopicD" placeholder="One line about it (optional)" style="margin-top:8px">
+    <button class="btn ghost" id="addTopic">＋ Add topic</button>
+  </div>
+</section>
+
 <!-- ============ SCRIPT VIEW ============ -->
 <section class="page" id="p-script">
   <div id="scriptEmpty" class="empty">No script open yet.<br>Generate one from the <b>New</b> tab, or open one from <b>Saved</b>.</div>
@@ -160,7 +219,9 @@ a{color:var(--cyan)}
     <div id="scriptOut"></div>
     <div class="card">
       <div class="btns" style="margin-top:0">
-        <button class="btn small" id="copyVO">📋 Copy voiceover only</button>
+        <button class="btn small" id="listenBtn">🔊 Listen</button>
+        <button class="btn small" id="prompterBtn">🎙 Teleprompter</button>
+        <button class="btn small ghost" id="copyVO">📋 Copy voiceover only</button>
         <button class="btn small ghost" id="copyAll">📋 Copy with visuals</button>
         <button class="btn small ghost" id="copyImg">🖼 Copy image prompts</button>
         <button class="btn small ghost" id="shareBtn">↗ Share</button>
@@ -226,7 +287,7 @@ a{color:var(--cyan)}
     <div class="btns" style="margin-top:0">
       <button class="btn small ghost" id="exportAll">⬇ Back up all scripts (.txt)</button>
     </div>
-    <p class="hint">Kahani Studio v1.1.0</p>
+    <p class="hint">Kahani Studio v1.2.0</p>
   </div>
 </section>
 
@@ -253,12 +314,22 @@ a{color:var(--cyan)}
 
 <nav>
   <button class="on" data-p="new"><span class="ic">✦</span>New</button>
+  <button data-p="topics"><span class="ic">🌍</span>Topics</button>
   <button data-p="script"><span class="ic">📜</span>Script<span class="dot"></span></button>
   <button data-p="hooks"><span class="ic">⚡</span>Hooks</button>
   <button data-p="saved"><span class="ic">★</span>Saved</button>
   <button data-p="set"><span class="ic">⚙</span>Settings</button>
 </nav>
 
+<div class="prompter" id="prompter">
+  <div class="txt" id="pTxt"><div class="guide"></div><div class="inner" id="pInner"></div></div>
+  <div class="bar">
+    <button class="btn small" id="pPlay">▶ Start</button>
+    <span>Speed</span><input type="range" id="pSpeed" min="10" max="120" value="40">
+    <span>Size</span><input type="range" id="pSize" min="20" max="48" value="30">
+    <button class="btn small ghost" id="pClose">✕ Close</button>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -309,6 +380,8 @@ function go(p){
   $$("nav button").forEach(b=>b.classList.toggle("on",b.dataset.p===navP));
   if(p==="script") $("nav button[data-p=script]").classList.remove("new-dot");
   if(p==="saved") renderSaved();
+  if(p==="topics") renderTopics();
+  if(p!=="script"&&typeof stopListen==="function"&&speaking) stopListen();
   window.scrollTo(0,0);
 }
 $$("nav button").forEach(b=>b.onclick=()=>{
@@ -317,6 +390,7 @@ $$("nav button").forEach(b=>b.onclick=()=>{
   go(b.dataset.p);
 });
 window.goBack = function(){
+  if($("#prompter").classList.contains("on")){ $("#pClose").click(); return true; }
   if(current==="manual"){ go("new"); return true; }
   if(current!=="new"){ go(manualOpts?"manual":"new"); return true; }
   return false;
@@ -324,8 +398,9 @@ window.goBack = function(){
 $$("a[data-url]").forEach(a=>a.onclick=e=>{ e.preventDefault(); HAS_BRIDGE?Android.openUrl(a.dataset.url):window.open(a.dataset.url); });
 
 /* ---------- form draft (kept across tabs and restarts) ---------- */
+let linkedTopic=null;
 function readOpts(){
-  return { topic:$("#topic").value.trim(), story:$("#story").value.trim(), audience:$("#audience").value.trim(),
+  return { topicId:linkedTopic, topic:$("#topic").value.trim(), story:$("#story").value.trim(), audience:$("#audience").value.trim(),
     len:ui.len.get(), lang:ui.lang.get(), tone:ui.tone.get(), steps:ui.steps.get() };
 }
 function saveDraft(){ store.set("draft",readOpts()); }
@@ -508,8 +583,10 @@ function plainToScript(text,opts){
 /* ---------- generate ---------- */
 function maxTok(len){ return {short:3000,"2":5000,"6":12000,"10":16000}[len]||12000; }
 
-$("#genBtn").onclick=async()=>{
-  const o=readOpts(); const err=$("#genErr"); showErr(err,"");
+$("#genBtn").onclick=()=>generate(readOpts());
+async function generate(o){
+  const err=$("#genErr"); showErr(err,"");
+  if(jobs>0){ toast("Please wait, a script is already being written"); return; }
   if(!o.topic){ showErr(err,"Write your video idea first."); return; }
   saveDraft();
   const s=store.get("settings",{prov:"gemini"});
@@ -521,7 +598,7 @@ $("#genBtn").onclick=async()=>{
     deliverScript(sc);
   }catch(e){ showErr(err,e.message); if(current!=="new") toast("Script failed. See the New tab."); }
   finally{ busy(false); }
-};
+}
 
 /* A finished script is saved first, then shown. If the user moved to another tab, it waits in the Script tab. */
 function deliverScript(sc){
@@ -567,6 +644,7 @@ function renderScript(){
   const sc=cur, w=wordCount(sc), mins=(w/140).toFixed(1);
   let h=`<div class="card"><div class="meta"><span class="pill">${w} words</span><span class="pill">~${mins} min voiceover</span>${sc.opts&&sc.opts.lang?`<span class="pill">${esc(LANG_LABEL[sc.opts.lang]||sc.opts.lang)}</span>`:""}</div>
   <div class="serif" style="font-size:19px;font-style:italic;margin-bottom:6px">${esc(sc.topic)}</div>
+  ${sc.opts&&sc.opts.topicId&&topicById(sc.opts.topicId)?`<div class="hint" style="margin-bottom:4px">🌍 From topic: <a href="#" data-goto-topic="${sc.opts.topicId}">${esc(topicById(sc.opts.topicId).t)}</a></div>`:""}
   ${sc.big_idea?`<div class="hint">💡 ${esc(sc.big_idea)}</div>`:""}`;
   if(sc.title_options&&sc.title_options.length){ h+=`<div class="list-title" style="margin-top:12px">Title options</div>`+sc.title_options.map(t=>`<div class="opt"><span class="serif">${esc(t)}</span></div>`).join(""); }
   if(sc.thumbnail_text&&sc.thumbnail_text.length){ h+=`<div class="list-title" style="margin-top:10px">Thumbnail text</div><div class="chips">`+sc.thumbnail_text.map(t=>`<span class="chip" style="font-weight:800">${esc(t)}</span>`).join("")+`</div>`; }
@@ -604,6 +682,7 @@ $("#scriptOut").addEventListener("click",async e=>{
   }catch(err){ alert(err.message); }
   finally{ busy(false); }
 });
+$("#scriptOut").addEventListener("click",e=>{ const a=e.target.closest("[data-goto-topic]"); if(!a) return; e.preventDefault(); openTopic=a.dataset.gotoTopic; topicCat="all"; go("topics"); const el=document.querySelector(`.topic[data-id="${openTopic}"]`); if(el) el.scrollIntoView({block:"center"}); });
 $("#showVis").onchange=()=>$("#scriptOut").classList.toggle("hidevis",!$("#showVis").checked);
 
 function voText(sc){ return sc.sections.map(s=>s.lines.map(l=>l.vo).join("\n")).join("\n\n"); }
@@ -640,7 +719,7 @@ function saveScript(sc){
 function renderSaved(){
   const list=allSaved();
   if(!list.length){ $("#savedOut").innerHTML=`<div class="empty">No scripts yet.<br>Every script you generate is saved here automatically.</div>`; return; }
-  $("#savedOut").innerHTML=list.map(s=>`<div class="card saved-item${cur&&cur.id===s.id?" cur":""}"><div class="info"><b class="serif">${esc(s.topic)}</b><span>${new Date(s.created).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})} · ${wordCount(s)} words</span></div><button class="btn small" data-open="${s.id}">Open</button><button class="btn small ghost" data-del="${s.id}">✕</button></div>`).join("");
+  $("#savedOut").innerHTML=list.map(s=>`<div class="card saved-item${cur&&cur.id===s.id?" cur":""}"><div class="info"><b class="serif">${esc(s.topic)}</b><span>${new Date(s.created).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})} · ${wordCount(s)} words${s.opts&&s.opts.topicId&&topicById(s.opts.topicId)?" · 🌍 "+esc(topicById(s.opts.topicId).c):""}</span></div><button class="btn small" data-open="${s.id}">Open</button><button class="btn small ghost" data-del="${s.id}">✕</button></div>`).join("");
 }
 $("#savedOut").addEventListener("click",e=>{
   const o=e.target.closest("[data-open]"), d=e.target.closest("[data-del]");
@@ -687,11 +766,265 @@ $("#hookOut").addEventListener("click",e=>{
   if(u){ $("#topic").value=hd.topic+"\n(Open with this hook: \""+hd.hooks[+u.dataset.hu].text+"\")"; saveDraft(); go("new"); toast("Hook added to your topic. Now tap Generate script"); }
 });
 
+/* ---------- 100 problem topics ---------- */
+const TOPIC_CATS = ["Environment","Health","Society","Money & Jobs","Education","Technology","City Life","Governance","Farming & Food","Mind & Lifestyle"];
+const TOPICS_RAW = {
+"Environment":[
+ ["Air pollution","Why the air in Indian cities keeps getting worse every winter"],
+ ["Plastic waste","Plastic we use for 5 minutes stays for hundreds of years"],
+ ["Water scarcity","Cities running out of water while it still rains every year"],
+ ["River pollution","How holy rivers turned into drains"],
+ ["Heatwaves & climate change","Summers that are becoming deadly"],
+ ["Deforestation","Forests cut faster than they can ever grow back"],
+ ["Garbage mountains (landfills)","Landfills taller than buildings, and still growing"],
+ ["E-waste","What really happens to your old phone"],
+ ["Noise pollution","The silent damage of constant honking and loudspeakers"],
+ ["Stubble burning","Why farmers burn fields, and who pays the price"]],
+"Health":[
+ ["Diabetes epidemic","Why India is called the diabetes capital of the world"],
+ ["Mental health stigma","Why we still don't talk about depression"],
+ ["Junk food & obesity","How cheap junk food is reshaping our bodies"],
+ ["Antibiotic resistance","When medicines stop working"],
+ ["Costly healthcare","One hospital bill that can wipe out a family's savings"],
+ ["No doctors in villages","Why good doctors don't stay in rural India"],
+ ["Malnutrition & anaemia","Hidden hunger in a country with full godowns"],
+ ["Fake & substandard medicines","The medicine you trust may not be real"],
+ ["Tobacco & smoking","The addiction that is sold openly at every corner"],
+ ["Sleep deprivation","A whole generation that doesn't sleep enough"]],
+"Society":[
+ ["Dowry","An illegal practice that still decides marriages"],
+ ["Gender inequality","Equal on paper, unequal in daily life"],
+ ["Caste discrimination","The invisible walls that still exist"],
+ ["Child labour","Childhoods spent in shops, farms and factories"],
+ ["Loneliness of the elderly","Parents left alone as children move away"],
+ ["Lack of civic sense","Spitting, littering, jumping queues: why we do it"],
+ ["Women's safety","Why many women still plan their day around fear"],
+ ["Alcoholism","How one bottle can break an entire family"],
+ ["Superstition & blind faith","When belief turns into exploitation"],
+ ["Big fat weddings & debt","Families taking loans for a 3-day show"]],
+"Money & Jobs":[
+ ["Unemployment among graduates","Degrees in hand, no jobs in sight"],
+ ["Inflation & rising prices","Why your salary feels smaller every year"],
+ ["Easy loans & debt traps","Buy now, pay later, regret forever"],
+ ["No security for informal workers","Millions of workers with no safety net"],
+ ["Brain drain","Why the brightest minds leave the country"],
+ ["Low salaries vs high cost of living","Working full time and still not saving"],
+ ["Gig worker exploitation","Delivery partners racing against an algorithm"],
+ ["Middle-class squeeze","Too rich for help, too poor for comfort"],
+ ["Financial illiteracy","Why most people never learn how money works"],
+ ["Get-rich-quick scams","Why smart people still fall for them"]],
+"Education":[
+ ["Rote learning","Students who memorise everything and understand nothing"],
+ ["Coaching factory culture","Teenagers turned into rank-producing machines"],
+ ["Exam paper leaks","Years of hard work undone by one leak"],
+ ["Exam pressure & student stress","When marks start to feel like life and death"],
+ ["Degrees without skills","Graduates that companies call unemployable"],
+ ["English-medium pressure","When a language becomes a status symbol"],
+ ["Teacher shortage","Schools with buildings but no teachers"],
+ ["Expensive school fees","Paying more for school than for college"],
+ ["No time for sports & play","A generation that never plays outside"],
+ ["Dying reading habit","Why we stopped reading books"]],
+"Technology":[
+ ["Smartphone addiction","The device designed to never let you go"],
+ ["Social media & self-esteem","Comparing your real life to others' highlight reels"],
+ ["Online fraud & scams","One OTP that can empty your bank account"],
+ ["Fake news & deepfakes","When you can't trust what you see"],
+ ["Data privacy","Free apps where you are the product"],
+ ["Online betting & gaming addiction","Apps that turn entertainment into debt"],
+ ["AI replacing jobs","Which jobs will survive the AI wave"],
+ ["Cyberbullying","Bullying that follows you home"],
+ ["Short-video attention span","Why we can't focus for more than 15 seconds"],
+ ["Kids' screen time","Toddlers raised by YouTube"]],
+"City Life":[
+ ["Traffic jams","Hours of life lost on the road every week"],
+ ["Potholes & bad roads","Roads that are rebuilt every year and break every year"],
+ ["Unaffordable housing","A lifetime of EMI for a small flat"],
+ ["Slums","Cities built by people who can't live in them"],
+ ["Urban flooding","One hour of rain and the city stops"],
+ ["Weak public transport","Why more cars are not the solution"],
+ ["Stray animal management","Balancing animal welfare and public safety"],
+ ["Parking chaos","More cars than space to keep them"],
+ ["Power cuts","Still in the dark in a digital country"],
+ ["No space for pedestrians","Footpaths that nobody can walk on"]],
+"Governance":[
+ ["Corruption & bribery","The hidden tax every citizen pays"],
+ ["Court case backlog","When justice takes decades"],
+ ["Red tape","Why simple work needs ten signatures"],
+ ["Freebies vs development","What free schemes really cost a state"],
+ ["Population pressure","Too many people, too few resources?"],
+ ["Voter apathy","Why many educated people don't vote"],
+ ["Black money & tax evasion","Money that never shows up on paper"],
+ ["Illegal encroachment","When public land quietly becomes private"],
+ ["Road accidents","Why our roads are among the deadliest in the world"],
+ ["Food adulteration","Milk, spices, oil: what are we really eating?"]],
+"Farming & Food":[
+ ["Farmer debt & distress","Feeding the country but unable to feed the family"],
+ ["Water-guzzling crops in dry regions","Growing thirsty crops where water is running out"],
+ ["Pesticide overuse","Poison that reaches our plates"],
+ ["Food wastage","Wasted food in a country where many go hungry"],
+ ["Tiny land holdings","Why small farms can't make a living"],
+ ["Middlemen & low crop prices","Farmers get little, buyers pay a lot"],
+ ["Soil degradation","Land that is slowly losing its life"],
+ ["Crop loss from extreme weather","One storm can wipe out a year of work"],
+ ["Youth leaving farming","Who will grow our food tomorrow?"],
+ ["Post-harvest losses","Crops that rot before they reach the market"]],
+"Mind & Lifestyle":[
+ ["Loneliness in big cities","Surrounded by people, but alone"],
+ ["Burnout & toxic work culture","When hustle becomes harm"],
+ ["Comparison culture","Why someone else's success feels like your failure"],
+ ["Procrastination","Why we delay what matters most"],
+ ["Fear of failure","The fear that stops people from even trying"],
+ ["Overthinking & anxiety","When the mind won't switch off"],
+ ["EMI lifestyle & consumerism","Buying things we don't need with money we don't have"],
+ ["Sedentary lifestyle","Sitting is the new smoking"],
+ ["Instant gratification","Why long-term goals feel impossible"],
+ ["Loss of family time","Living together but not talking"]]
+};
+const BASE_TOPICS = [];
+TOPIC_CATS.forEach((c,ci)=>TOPICS_RAW[c].forEach((x,i)=>BASE_TOPICS.push({id:"t"+(ci*10+i+1),t:x[0],d:x[1],c})));
+const ANGLES = [
+ "Why does it really happen?",
+ "The hidden cost nobody talks about",
+ "Who is really responsible?",
+ "How another country solved it",
+ "What you can do starting today",
+ "What happens by 2035 if nothing changes",
+ "The surprising history behind it"
+];
+
+function allTopics(){ return BASE_TOPICS.concat(store.get("customTopics",[]).map(x=>Object.assign({mine:true,c:"My topics"},x))); }
+function topicById(id){ return allTopics().find(x=>x.id===id); }
+function scriptsForTopic(id){ return allSaved().filter(s=>s.opts&&s.opts.topicId===id); }
+let topicCat="all", topicFilt="all", openTopic=null;
+function renderTopicCats(){
+  const cats=["all"].concat(TOPIC_CATS); if(store.get("customTopics",[]).length) cats.push("My topics");
+  $("#topicCats").innerHTML=cats.map(c=>`<button class="chip${c===topicCat?" on":""}" data-c="${esc(c)}">${c==="all"?"All categories":esc(c)}</button>`).join("");
+}
+function renderTopics(){
+  renderTopicCats();
+  const favs=store.get("favTopics",[]), q=$("#topicSearch").value.trim().toLowerCase();
+  const list=allTopics();
+  const counts={}; allSaved().forEach(s=>{ const id=s.opts&&s.opts.topicId; if(id) counts[id]=(counts[id]||0)+1; });
+  const done=list.filter(t=>counts[t.id]).length;
+  $("#topicProg").textContent=`${done} of ${list.length} topics covered`;
+  $("#topicBar").style.width=(list.length?done*100/list.length:0)+"%";
+  const shown=list.filter(t=>(topicCat==="all"||t.c===topicCat)
+    &&(!q||(t.t+" "+t.d+" "+t.c).toLowerCase().includes(q))
+    &&(topicFilt==="all"||(topicFilt==="done"&&counts[t.id])||(topicFilt==="todo"&&!counts[t.id])||(topicFilt==="fav"&&favs.includes(t.id))||(topicFilt==="mine"&&t.mine)));
+  if(!shown.length){ $("#topicList").innerHTML=`<div class="empty">No topics match.</div>`; return; }
+  $("#topicList").innerHTML=shown.map(t=>{
+    const n=counts[t.id]||0;
+    return `<div class="topic${openTopic===t.id?" open":""}" data-id="${t.id}">
+      <div class="top"><div class="x" data-act="toggle"><b class="serif">${esc(t.t)}</b><div class="d">${esc(t.d||"")}</div>
+        <div class="tags"><span class="tag${t.mine?" mine":""}">${esc(t.c)}</span>${n?`<span class="tag done">✓ ${n} script${n>1?"s":""}</span>`:""}</div></div>
+        <button class="star${favs.includes(t.id)?" on":""}" data-act="fav">${favs.includes(t.id)?"★":"☆"}</button></div>
+      <div class="more">
+        <div class="list-title">Pick an angle (optional)</div>
+        <div class="angles">${ANGLES.map((a,i)=>`<button class="chip" data-angle="${i}">${esc(a)}</button>`).join("")}</div>
+        <div class="btns">
+          <button class="btn small" data-act="gen">⚡ Generate now</button>
+          <button class="btn small ghost" data-act="use">✎ Use in New</button>
+          ${n?`<button class="btn small ghost" data-act="open">📜 Open latest script</button>`:""}
+          <button class="btn small ghost" data-act="hooks">⚡ Hooks</button>
+          ${t.mine?`<button class="btn small ghost" data-act="del">🗑 Delete</button>`:""}
+        </div>
+      </div></div>`;
+  }).join("");
+}
+function topicText(t,el){
+  const a=el&&el.querySelector(".angles .chip.on");
+  return t.t+(t.d?" — "+t.d:"")+(a?"\nAngle: "+ANGLES[+a.dataset.angle]:"");
+}
+function linkTopic(t,text){
+  linkedTopic=t?t.id:null;
+  if(text!=null) $("#topic").value=text;
+  saveDraft(); renderLinked();
+}
+function renderLinked(){
+  const t=linkedTopic&&topicById(linkedTopic);
+  $("#linked").classList.toggle("on",!!t);
+  if(t) $("#linkedTxt").textContent="🌍 Linked to topic: "+t.t;
+}
+$("#unlink").onclick=()=>{ linkedTopic=null; saveDraft(); renderLinked(); };
+$("#pickTopicBtn").onclick=()=>go("topics");
+$("#topicSearch").addEventListener("input",renderTopics);
+$("#topicCats").addEventListener("click",e=>{ const b=e.target.closest("[data-c]"); if(!b) return; topicCat=b.dataset.c; renderTopics(); });
+$("#topicFilter").addEventListener("click",e=>{ const b=e.target.closest(".chip"); if(!b) return; $$("#topicFilter .chip").forEach(x=>x.classList.toggle("on",x===b)); topicFilt=b.dataset.v; renderTopics(); });
+$("#topicList").addEventListener("click",e=>{
+  const card=e.target.closest(".topic"); if(!card) return;
+  const t=topicById(card.dataset.id); if(!t) return;
+  const ang=e.target.closest("[data-angle]");
+  if(ang){ const was=ang.classList.contains("on"); card.querySelectorAll(".angles .chip").forEach(x=>x.classList.remove("on")); if(!was) ang.classList.add("on"); return; }
+  const act=(e.target.closest("[data-act]")||{}).dataset; if(!act) return;
+  if(act.act==="toggle"){ openTopic=openTopic===t.id?null:t.id; renderTopics(); }
+  else if(act.act==="fav"){ let f=store.get("favTopics",[]); f=f.includes(t.id)?f.filter(x=>x!==t.id):f.concat(t.id); store.set("favTopics",f); renderTopics(); }
+  else if(act.act==="use"){ linkTopic(t,topicText(t,card)); go("new"); toast("Topic added. Set length/language, then Generate"); }
+  else if(act.act==="gen"){ linkTopic(t,topicText(t,card)); go("new"); generate(readOpts()); }
+  else if(act.act==="open"){ const l=scriptsForTopic(t.id).sort((a,b)=>b.created-a.created)[0]; if(l){ setCurrent(l); go("script"); } }
+  else if(act.act==="hooks"){ $("#hookTopic").value=t.t+(t.d?" — "+t.d:""); store.set("hookTopic",$("#hookTopic").value); go("hooks"); }
+  else if(act.act==="del"&&confirm("Delete this topic? Its scripts stay in Saved.")){ store.set("customTopics",store.get("customTopics",[]).filter(x=>x.id!==t.id)); renderTopics(); }
+});
+$("#randTopic").onclick=()=>{
+  const counts=new Set(allSaved().map(s=>s.opts&&s.opts.topicId));
+  let pool=allTopics().filter(t=>!counts.has(t.id)); if(!pool.length) pool=allTopics();
+  const t=pool[Math.floor(Math.random()*pool.length)];
+  topicCat="all"; topicFilt="all"; $$("#topicFilter .chip").forEach(x=>x.classList.toggle("on",x.dataset.v==="all")); $("#topicSearch").value="";
+  openTopic=t.id; renderTopics();
+  const el=document.querySelector(`.topic[data-id="${t.id}"]`); if(el) el.scrollIntoView({behavior:"smooth",block:"center"});
+};
+$("#addTopic").onclick=()=>{
+  const t=$("#newTopicT").value.trim(); if(!t){ toast("Write a topic first"); return; }
+  const l=store.get("customTopics",[]); const id="c"+newId(); l.unshift({id,t,d:$("#newTopicD").value.trim()}); store.set("customTopics",l);
+  $("#newTopicT").value=""; $("#newTopicD").value=""; topicCat="all"; openTopic=id; renderTopics(); toast("Topic added");
+};
+
+/* ---------- listen (text-to-speech) ---------- */
+let speaking=false;
+function stopListen(){ speaking=false; $("#listenBtn").textContent="🔊 Listen"; if(HAS_BRIDGE) Android.stopSpeak(); else if(window.speechSynthesis) speechSynthesis.cancel(); }
+$("#listenBtn").onclick=()=>{
+  if(!cur) return;
+  if(speaking){ stopListen(); return; }
+  const lang=(cur.opts&&cur.opts.lang)==="english"?"en":"hi";
+  const text=voText(cur);
+  let ok=false;
+  if(HAS_BRIDGE) ok=Android.speak(text,lang);
+  else if(window.speechSynthesis){ const u=new SpeechSynthesisUtterance(text); u.lang=lang==="en"?"en-IN":"hi-IN"; u.onend=()=>stopListen(); speechSynthesis.speak(u); ok=true; }
+  if(!ok){ toast("No text-to-speech voice found. Install Google Speech Services from Play Store."); return; }
+  speaking=true; $("#listenBtn").textContent="⏹ Stop";
+  if(HAS_BRIDGE){ clearInterval(window._spk); window._spk=setInterval(()=>{ if(!Android.isSpeaking()){ clearInterval(window._spk); stopListen(); } },1500); }
+};
+
+/* ---------- teleprompter ---------- */
+let pRun=false, pPos=0, pLast=0;
+function pTick(ts){
+  if(!pRun) return;
+  if(pLast) pPos+= (+$("#pSpeed").value)*(ts-pLast)/1000;
+  pLast=ts;
+  const inner=$("#pInner"), max=inner.scrollHeight-window.innerHeight*0.5;
+  if(pPos>=max){ pPos=max; pRun=false; $("#pPlay").textContent="▶ Start"; }
+  inner.style.transform=`translateY(${-pPos}px)`;
+  if(pRun) requestAnimationFrame(pTick);
+}
+$("#prompterBtn").onclick=()=>{
+  if(!cur) return; stopListen();
+  $("#pInner").textContent=voText(cur); $("#pInner").style.fontSize=$("#pSize").value+"px";
+  pPos=0; pRun=false; pLast=0; $("#pInner").style.transform="translateY(0)"; $("#pPlay").textContent="▶ Start";
+  $("#prompter").classList.add("on");
+};
+$("#pPlay").onclick=()=>{ pRun=!pRun; $("#pPlay").textContent=pRun?"⏸ Pause":"▶ Start"; pLast=0; if(pRun) requestAnimationFrame(pTick); };
+$("#pSize").oninput=()=>$("#pInner").style.fontSize=$("#pSize").value+"px";
+$("#pClose").onclick=()=>{ pRun=false; $("#prompter").classList.remove("on"); };
+let pTouchY=null;
+$("#pTxt").addEventListener("touchstart",e=>{ pTouchY=e.touches[0].clientY; },{passive:true});
+$("#pTxt").addEventListener("touchmove",e=>{ const y=e.touches[0].clientY; pPos=Math.max(0,pPos+(pTouchY-y)); pTouchY=y; $("#pInner").style.transform=`translateY(${-pPos}px)`; },{passive:true});
+$("#pTxt").addEventListener("wheel",e=>{ pPos=Math.max(0,pPos+e.deltaY); $("#pInner").style.transform=`translateY(${-pPos}px)`; },{passive:true});
+
 /* ---------- init ---------- */
 loadSettings();
 const dr=store.get("draft",null);
-if(dr){ $("#topic").value=dr.topic||""; $("#story").value=dr.story||""; $("#audience").value=dr.audience||""; ui.len.set(dr.len||"6"); ui.lang.set(dr.lang||"hindi"); ui.tone.set(dr.tone||"calm"); ui.steps.set(dr.steps||"auto"); }
+if(dr){ linkedTopic=dr.topicId||null; $("#topic").value=dr.topic||""; $("#story").value=dr.story||""; $("#audience").value=dr.audience||""; ui.len.set(dr.len||"6"); ui.lang.set(dr.lang||"hindi"); ui.tone.set(dr.tone||"calm"); ui.steps.set(dr.steps||"auto"); }
 $("#hookTopic").value=store.get("hookTopic","");
+renderLinked();
 renderHooks();
 const cid=store.get("currentId",null);
 cur=cid?(allSaved().find(x=>x.id===cid)||null):null; renderScript();
