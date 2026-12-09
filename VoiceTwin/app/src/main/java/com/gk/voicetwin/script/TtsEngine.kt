@@ -15,31 +15,68 @@ enum class ScriptLanguage(val label: String, val espeak: String, val hint: Strin
 }
 
 /** Kokoro base speakers that VoiceTwin uses to "act" the script before it is converted to your voice. */
-data class BaseVoice(val id: Int, val name: String, val male: Boolean, val languages: Set<ScriptLanguage>)
+data class BaseVoice(val id: Int, val name: String, val male: Boolean, val languages: Set<ScriptLanguage>, val vibe: String = "") {
+    val label: String get() = name.substringBefore(" (")
+}
 
 object BaseVoices {
     private val hi = setOf(ScriptLanguage.HINDI, ScriptLanguage.HINGLISH_ROMAN)
     private val en = setOf(ScriptLanguage.ENGLISH)
     val ALL = listOf(
-        BaseVoice(33, "Omega (Hindi, male)", true, hi),
-        BaseVoice(34, "Psi (Hindi, male)", true, hi),
-        BaseVoice(31, "Alpha (Hindi, female)", false, hi),
-        BaseVoice(32, "Beta (Hindi, female)", false, hi),
-        BaseVoice(16, "Michael (US, male)", true, en),
-        BaseVoice(11, "Adam (US, male)", true, en),
-        BaseVoice(18, "Puck (US, male, lively)", true, en),
-        BaseVoice(26, "George (UK, male)", true, en),
-        BaseVoice(3, "Heart (US, female)", false, en),
-        BaseVoice(2, "Bella (US, female, lively)", false, en),
-        BaseVoice(21, "Emma (UK, female)", false, en),
+        // Hindi
+        BaseVoice(33, "Omega (Hindi, male)", true, hi, "natural Hindi narrator"),
+        BaseVoice(34, "Psi (Hindi, male)", true, hi, "natural Hindi, lighter"),
+        BaseVoice(31, "Alpha (Hindi, female)", false, hi, "natural Hindi narrator"),
+        BaseVoice(32, "Beta (Hindi, female)", false, hi, "natural Hindi, softer"),
+        // American male
+        BaseVoice(18, "Puck (US, male)", true, en, "lively, playful"),
+        BaseVoice(17, "Onyx (US, male)", true, en, "deep, firm"),
+        BaseVoice(14, "Fenrir (US, male)", true, en, "strong, bold"),
+        BaseVoice(16, "Michael (US, male)", true, en, "warm, clear"),
+        BaseVoice(11, "Adam (US, male)", true, en, "neutral narrator"),
+        BaseVoice(12, "Echo (US, male)", true, en, "smooth, calm"),
+        BaseVoice(13, "Eric (US, male)", true, en, "confident"),
+        BaseVoice(15, "Liam (US, male)", true, en, "young, friendly"),
+        BaseVoice(19, "Santa (US, male)", true, en, "jolly, deep"),
+        // British male
+        BaseVoice(26, "George (UK, male)", true, en, "classic narrator"),
+        BaseVoice(25, "Fable (UK, male)", true, en, "storyteller"),
+        BaseVoice(27, "Lewis (UK, male)", true, en, "deep, serious"),
+        BaseVoice(24, "Daniel (UK, male)", true, en, "calm, polished"),
+        // American female
+        BaseVoice(3, "Heart (US, female)", false, en, "warm, expressive"),
+        BaseVoice(2, "Bella (US, female)", false, en, "lively, emotional"),
+        BaseVoice(5, "Kore (US, female)", false, en, "firm, clear"),
+        BaseVoice(1, "Aoede (US, female)", false, en, "bright, breezy"),
+        BaseVoice(7, "Nova (US, female)", false, en, "energetic"),
+        BaseVoice(10, "Sky (US, female)", false, en, "light, airy"),
+        BaseVoice(6, "Nicole (US, female)", false, en, "soft, whispery"),
+        BaseVoice(9, "Sarah (US, female)", false, en, "friendly"),
+        BaseVoice(0, "Alloy (US, female)", false, en, "neutral"),
+        BaseVoice(4, "Jessica (US, female)", false, en, "casual"),
+        BaseVoice(8, "River (US, female)", false, en, "relaxed"),
+        // British female
+        BaseVoice(21, "Emma (UK, female)", false, en, "clear narrator"),
+        BaseVoice(22, "Isabella (UK, female)", false, en, "elegant"),
+        BaseVoice(20, "Alice (UK, female)", false, en, "crisp"),
+        BaseVoice(23, "Lily (UK, female)", false, en, "gentle"),
     )
 
-    fun forLanguage(l: ScriptLanguage) = ALL.filter { l in it.languages }
+    /** Native actors first; with [all] every actor can be used (it then speaks the language with its own accent). */
+    fun forLanguage(l: ScriptLanguage, all: Boolean = false): List<BaseVoice> {
+        val native = ALL.filter { l in it.languages }
+        return if (all) native + ALL.filter { l !in it.languages } else native
+    }
 
-    /** Picks a male/female speaker that matches your pitch (lower than ~165 Hz = male range). */
+    /** Picks a male/female native speaker that matches your pitch (lower than ~165 Hz = male range). */
     fun auto(l: ScriptLanguage, userF0: Double?): BaseVoice {
         val male = (userF0 ?: 120.0) < 165.0
         return forLanguage(l).first { it.male == male }
+    }
+
+    fun sampleLine(l: ScriptLanguage) = when (l) {
+        ScriptLanguage.ENGLISH -> "Hey everyone! Welcome back. Today's story is going to surprise you."
+        else -> "नमस्ते दोस्तों! आज की कहानी आपको हैरान कर देगी।"
     }
 }
 

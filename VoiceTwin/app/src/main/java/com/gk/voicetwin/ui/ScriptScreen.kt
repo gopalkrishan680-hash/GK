@@ -33,6 +33,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -89,14 +90,27 @@ fun ScriptScreen(vm: AppViewModel) {
                 }
             }
             Text(vm.scriptLanguage.hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Base actor (its acting is converted into your voice)", style = MaterialTheme.typography.labelLarge)
+            Text("Base actor - its acting is converted into YOUR voice, so pick the style you like, not the voice", style = MaterialTheme.typography.labelLarge)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterChip(selected = vm.baseVoiceId == -1, onClick = { vm.setBaseVoice(-1) },
-                    label = { Text("Auto (${vm.baseVoiceFor(v).name.substringBefore(" (")})") })
-                BaseVoices.forLanguage(vm.scriptLanguage).forEach { b ->
-                    FilterChip(selected = vm.baseVoiceId == b.id, onClick = { vm.setBaseVoice(b.id) }, label = { Text(b.name) })
+                    label = { Text("Auto (${vm.baseVoiceFor(v).label})") })
+            }
+            val actors = BaseVoices.forLanguage(vm.scriptLanguage, vm.showAllActors)
+            actors.forEach { b ->
+                val native = vm.scriptLanguage in b.languages
+                Row(Modifier.fillMaxWidth().clickable { vm.setBaseVoice(b.id) }, verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = vm.baseVoiceId == b.id, onClick = { vm.setBaseVoice(b.id) })
+                    Column(Modifier.weight(1f)) {
+                        Text(b.name, fontWeight = FontWeight.SemiBold)
+                        Text(b.vibe + if (!native) " · speaks this language with an accent" else "",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = { vm.previewActor(b) }, enabled = vm.busy == null && vm.ttsAvailable) {
+                        Icon(Icons.Default.PlayArrow, "Preview ${b.label}")
+                    }
                 }
             }
+            SwitchRow("Show actors from other languages", vm.showAllActors) { vm.toggleAllActors(it) }
         }
 
         StepCard("2", "Script", "Tip: one idea per sentence. Use ! ? and ... - the emotion director reads them.") {

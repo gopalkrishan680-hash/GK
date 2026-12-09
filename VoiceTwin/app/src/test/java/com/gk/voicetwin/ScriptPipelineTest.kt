@@ -63,6 +63,18 @@ class ScriptPipelineTest {
             Triple("hi", 33, "नमस्ते दोस्तों! आज का video बहुत amazing है।\nलेकिन एक राज़ है... [pause 1]\n[sad] मुझे बहुत दुख हुआ।\n[whisper] यह बात किसी को मत बताना।"),
             Triple("en-us", 16, "Welcome back everyone! This is absolutely incredible.\nBut wait... nobody knew the truth.\nWhy did this happen?"),
         )
+        // every actor in the list must produce speech, in its own language and cross-language
+        for (l in listOf("en-us", "hi")) {
+            val t = tts(l)
+            for (b in com.gk.voicetwin.script.BaseVoices.ALL) {
+                val a = t.generate(if (l == "hi") "नमस्ते दोस्तों, आज की कहानी।" else "Hello everyone, welcome back.", b.id, 1f)
+                val dur = a.samples.size.toDouble() / a.sampleRate
+                val peak = a.samples.maxOf { kotlin.math.abs(it) }
+                assertTrue("${b.name} [$l] silent ($dur s, peak $peak)", dur > 0.8 && peak > 0.05)
+            }
+            println("all ${com.gk.voicetwin.script.BaseVoices.ALL.size} actors speak [$l]")
+            t.release()
+        }
         for ((lang, sid, text) in cases) {
             val t = tts(lang)
             val segs = ScriptParser.parse(AutoEmotion.tag(text).let { if (text.contains("[sad]")) text.replace("[pause 1]", "[pause 1]") else it })

@@ -177,8 +177,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return t
     }
 
+    var showAllActors by mutableStateOf(prefs.getBoolean("allActors", false))
+        private set
+    fun toggleAllActors(b: Boolean) { showAllActors = b; prefs.edit().putBoolean("allActors", b).apply() }
+
     fun baseVoiceFor(v: VoiceProfile?): BaseVoice =
-        BaseVoices.forLanguage(scriptLanguage).firstOrNull { it.id == baseVoiceId } ?: BaseVoices.auto(scriptLanguage, v?.f0)
+        BaseVoices.forLanguage(scriptLanguage, all = true).firstOrNull { it.id == baseVoiceId } ?: BaseVoices.auto(scriptLanguage, v?.f0)
+
+    /** Plays the actor's own voice (no conversion) so you can choose the acting style you like. */
+    fun previewActor(b: BaseVoice) = run("Loading ${b.label}...") {
+        Player.stop()
+        tts.load(scriptLanguage)
+        val a = tts.speak(tts.prepare(BaseVoices.sampleLine(scriptLanguage), scriptLanguage), b.id, scriptSpeed)
+        val f = File(workDir, "actor.wav")
+        WavIO.write(f, a)
+        withContext(Dispatchers.Main) { Player.toggle(f) }
+    }
 
     private fun ensureF0(v: VoiceProfile): VoiceProfile {
         if (v.f0 != null) return v

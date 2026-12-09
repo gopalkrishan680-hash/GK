@@ -34,7 +34,7 @@ cp -r "$K/espeak-ng-data" "$OUT/"
 # Zero the speakers VoiceTwin does not use: same file layout (IDs unchanged), but it compresses to ~6 MB in the APK.
 python3 - "$OUT/voices.bin" <<'PY'
 import sys
-KEEP = {2, 3, 11, 16, 18, 21, 26, 31, 32, 33, 34}
+KEEP = set(range(0, 28)) | {31, 32, 33, 34}   # all English (US + UK) and Hindi speakers
 per = 510 * 256 * 4
 b = bytearray(open(sys.argv[1], "rb").read())
 assert len(b) % per == 0, len(b)
