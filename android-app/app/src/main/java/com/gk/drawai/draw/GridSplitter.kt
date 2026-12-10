@@ -106,8 +106,11 @@ object GridSplitter {
             val maxBand = (n * 0.08f).toInt()
             var a = bestP
             var b = bestP + 1
-            while (a > lo && plain[a - 1] >= 0.8f && b - a < maxBand) a--
-            while (b < hi && plain[b] >= 0.8f && b - a < maxBand) b++
+            // grow only over really clean columns/rows: a mostly-white one with a bit of drawing
+            // (a map's tip, a shoulder) belongs to the picture next to the gutter
+            val clean = max(0.95f, plain[bestP] - 0.03f)
+            while (a > lo && plain[a - 1] >= clean && b - a < maxBand) a--
+            while (b < hi && plain[b] >= clean && b - a < maxBand) b++
             return a to b
         }
         // Lowest variation wins; a small penalty for being far from where the line should be
@@ -137,9 +140,10 @@ object GridSplitter {
         if (w < 40 || h < 40) return b
         val px = IntArray(w * h)
         b.getPixels(px, 0, w, 0, 0, w, h)
-        // a line is "border" if almost all of it (ignoring the ends, for round corners) is one plain tone,
-        // or if most of it is dark (a frame line drawn over the gutter)
-        fun border(i: Int, vertical: Boolean): Boolean {
+        // A line is "border" if all of it (ignoring the ends, for round corners) is one plain tone (1),
+        // or if most of it is dark grey/black (2: a frame line). A mostly white line with a bit of drawing
+        // in it is NOT border: on white-background panels that is the picture itself.
+        fun border(i: Int, vertical: Boolean): Int {
             val n = if (vertical) h else w
             val from = n / 16
             val to = n - n / 16
@@ -156,31 +160,34 @@ object GridSplitter {
                 lums[k - from] = l
             }
             val cnt = to - from
-            if (dark >= cnt * 0.7f) return true
-            if (colourful > cnt * 0.12f) return false
+            if (dark >= cnt * 0.7f) return 2
+            if (colourful > cnt * 0.01f) return 0
             lums.sort()
             val med = lums[cnt / 2]
             var near = 0
             for (l in lums) if (abs(l - med) <= 28) near++
-            return near >= cnt * 0.88f
+            return if (near >= cnt * 0.97f) 1 else 0
         }
-        fun edge(n: Int, line: (Int) -> Boolean): Int {
+        val frame = BooleanArray(4) // left, right, top, bottom: a frame line was found
+        fun edge(side: Int, n: Int, line: (Int) -> Int): Int {
             val limit = (n * 0.08f).toInt()
             var cut = 0
             var i = 0
             var misses = 0
             while (i < limit) {
-                if (line(i)) { cut = i + 1; misses = 0 } else if (++misses > 2) break
+                val k = line(i)
+                if (k > 0) { cut = i + 1; misses = 0; if (k == 2) frame[side] = true }
+                else if (++misses > 2) break
                 i++
             }
             return cut
         }
         val shaveX = max(2, (w * 0.008f).toInt())
         val shaveY = max(2, (h * 0.008f).toInt())
-        var l = edge(w) { border(it, true) } + shaveX
-        var r = edge(w) { border(w - 1 - it, true) } + shaveX
-        var t = edge(h) { border(it, false) } + shaveY
-        var bt = edge(h) { border(h - 1 - it, false) } + shaveY
+        var l = edge(0, w) { border(it, true) } + shaveX
+        var r = edge(1, w) { border(w - 1 - it, true) } + shaveX
+        var t = edge(2, h) { border(it, false) } + shaveY
+        var bt = edge(3, h) { border(h - 1 - it, false) } + shaveY
         // Round frame corners leave small arcs in the corners: cut a little more until the corners are clean
         fun ink(x: Int, y: Int): Boolean {
             val c = px[y * w + x]
@@ -197,13 +204,14 @@ object GridSplitter {
         }
         val maxX = (w * 0.10f).toInt()
         val maxY = (h * 0.10f).toInt()
+        // only where a frame was really found on both sides of the corner (else it is the drawing)
         repeat(60) {
             var moved = false
             val corners = listOf(
                 cornerInk(l, t, 1, 1) to intArrayOf(0, 2), cornerInk(w - 1 - r, t, -1, 1) to intArrayOf(1, 2),
                 cornerInk(l, h - 1 - bt, 1, -1) to intArrayOf(0, 3), cornerInk(w - 1 - r, h - 1 - bt, -1, -1) to intArrayOf(1, 3),
             )
-            for ((dirty, sides) in corners) if (dirty) for (sd in sides) when (sd) {
+            for ((dirty, sides) in corners) if (dirty && frame[sides[0]] && frame[sides[1]]) for (sd in sides) when (sd) {
                 0 -> if (l < maxX) { l++; moved = true }
                 1 -> if (r < maxX) { r++; moved = true }
                 2 -> if (t < maxY) { t++; moved = true }

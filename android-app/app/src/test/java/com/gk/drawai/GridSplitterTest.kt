@@ -187,4 +187,45 @@ class GridSplitterTest {
             }
         }
     }
+
+    /**
+     * Real AI grids often have no lines at all: drawings on white, with parts (a map's tip, a shoulder,
+     * a "?") reaching close to the empty space between panels. Nothing of a drawing may be cut off.
+     */
+    @Test
+    fun whiteBackgroundDrawingsAreNotCut() {
+        for ((cols, rows) in listOf(3 to 2, 2 to 2, 3 to 3)) {
+            val w = 1672; val h = if (rows == 3) 1400 else 941
+            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val c = Canvas(b)
+            c.drawColor(Color.WHITE)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            val cw = w / cols; val ch = h / rows
+            val colours = ArrayList<Int>()
+            for (r in 0 until rows) for (q in 0 until cols) {
+                val i = r * cols + q
+                val col = Color.HSVToColor(floatArrayOf(i * 360f / (cols * rows), 0.9f, 0.9f))
+                colours.add(col)
+                p.color = col
+                val x0 = q * cw + 60f; val x1 = (q + 1) * cw - 60f
+                val y0 = r * ch + 50f; val y1 = (r + 1) * ch - 50f
+                c.drawOval(x0 + 40, y0 + 30, x1 - 40, y1 - 30, p)
+                // thin parts that reach close to the gap on the left and right (only ~15% of the height)
+                c.drawRect(x0, (y0 + y1) / 2 - ch * 0.07f, x0 + 60, (y0 + y1) / 2 + ch * 0.07f, p)
+                c.drawRect(x1 - 60, y0 + 20, x1, y0 + 20 + ch * 0.12f, p)
+            }
+            // how many pixels of each colour the drawing has
+            fun count(bmp: Bitmap, col: Int): Int {
+                val px = IntArray(bmp.width * bmp.height); bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+                return px.count { close(it, col) && Color.red(it) + Color.green(it) + Color.blue(it) < 3 * 245 }
+            }
+            val panels = GridSplitter.split(b, cols, rows)
+            panels.forEachIndexed { i, pan ->
+                val want = count(b, colours[i])
+                val got = count(pan, colours[i])
+                println("white ${cols}x$rows panel $i: ${pan.width}x${pan.height}, drawing kept ${got * 100 / want}%")
+                assertTrue("${cols}x$rows panel $i cut its drawing: $got of $want", got >= want * 0.99f)
+            }
+        }
+    }
 }
