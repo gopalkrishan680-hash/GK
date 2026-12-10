@@ -62,7 +62,6 @@ fun LibraryScreen(vm: AppViewModel) {
                         IconButton(onClick = { vm.export(o) }) { Icon(Icons.Default.SaveAlt, "Save to Music") }
                         IconButton(onClick = { ctx.startActivity(vm.shareAll(o)) }) { Icon(Icons.Default.Share, "Share") }
                         IconButton(onClick = { vm.openResult(o) }) { Icon(Icons.Default.Tune, "Style, music & more") }
-                        if (o.scriptFile.exists()) IconButton(onClick = { vm.loadScriptFrom(o) }) { Icon(Icons.Default.EditNote, "Edit script") }
                         IconButton(onClick = { toDelete = o }) { Icon(Icons.Default.Delete, "Delete") }
                     }
                 }

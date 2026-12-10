@@ -28,19 +28,8 @@ import com.gk.voicetwin.dsp.Watermark
 import com.gk.voicetwin.ml.OpenVoiceEngine
 import com.gk.voicetwin.dsp.MusicMixer
 import com.gk.voicetwin.dsp.PitchTracker
-import com.gk.voicetwin.script.AutoEmotion
-import com.gk.voicetwin.script.BaseVoice
-import com.gk.voicetwin.script.BaseVoices
-import com.gk.voicetwin.script.Emotion
-import com.gk.voicetwin.script.ScriptLanguage
-import com.gk.voicetwin.script.ScriptParser
-import com.gk.voicetwin.script.ScriptRenderer
-import com.gk.voicetwin.script.Segment
 import com.gk.voicetwin.script.Subtitles
 import com.gk.voicetwin.script.TimedLine
-import com.gk.voicetwin.script.TtsEngine
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
@@ -51,7 +40,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class Tab { Voice, Script, Convert, Library, Tools }
+enum class Tab { Voice, Convert, Library, Tools }
 enum class RecordTarget { Sample, Voiceover }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -94,30 +83,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val modelsAvailable = OpenVoiceEngine.modelsBundled(app)
 
-    // ---------------- Script studio state ----------------
-    val tts = TtsEngine(app)
-    val ttsAvailable = tts.available()
-    private val prefs = app.getSharedPreferences("script", 0)
-    private val scriptFile = File(workDir, "script.txt")
-    private val dictFile = File(app.filesDir, "pronunciations.json")
-    var script by mutableStateOf(TextFieldValue(if (scriptFile.exists()) scriptFile.readText() else ""))
-        private set
-    var scriptLanguage by mutableStateOf(ScriptLanguage.entries.getOrElse(prefs.getInt("lang", 1)) { ScriptLanguage.HINDI })
-        private set
-    var baseVoiceId by mutableStateOf(prefs.getInt("baseVoice", -1))   // -1 = auto
-        private set
-    var emotionIntensity by mutableStateOf(prefs.getFloat("intensity", 1f))
-        private set
-    var scriptSpeed by mutableStateOf(prefs.getFloat("speed", 1f))
-        private set
-    var voicePitch by mutableStateOf(prefs.getFloat("pitch", 0f))          // semitones, formant-safe
-        private set
-    var expressiveness by mutableStateOf(prefs.getFloat("expr", ScriptRenderer.DEFAULT_EXPRESSIVENESS.toFloat()))
-        private set
-    var pronunciations by mutableStateOf(loadDict())
-        private set
-
     init {
+        // 1.4 removed text-to-speech: free the ~200 MB that older versions copied to app storage.
+        viewModelScope.launch(Dispatchers.IO) {
+            File(app.filesDir, "tts").takeIf { it.exists() }?.deleteRecursively()
+            File(app.filesDir, "pronunciations.json").delete()
+            File(workDir, "script.txt").delete()
+        }
         refresh()
         currentVoiceId = voices.firstOrNull()?.id
         loadVoiceDetails()
@@ -128,149 +100,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun refresh() { voices = repo.voices(); outputs = repo.outputs() }
 
-    // ---------------- Script studio ----------------
-    fun updateScript(v: TextFieldValue) {
-        script = v
-        scriptFile.writeText(v.text)
-    }
-
-    private fun setScriptText(t: String) = updateScript(TextFieldValue(t, TextRange(t.length)))
-
-    fun setLanguage(l: ScriptLanguage) { scriptLanguage = l; baseVoiceId = -1; prefs.edit().putInt("lang", l.ordinal).putInt("baseVoice", -1).apply() }
-    fun setBaseVoice(id: Int) { baseVoiceId = id; prefs.edit().putInt("baseVoice", id).apply() }
-    fun setIntensity(v: Float) { emotionIntensity = v; prefs.edit().putFloat("intensity", v).apply() }
-    fun setSpeed(v: Float) { scriptSpeed = v; prefs.edit().putFloat("speed", v).apply() }
-    fun changeVoicePitch(v: Float) { voicePitch = v; prefs.edit().putFloat("pitch", v).apply() }
-    fun changeExpressiveness(v: Float) { expressiveness = v; prefs.edit().putFloat("expr", v).apply() }
-
-    fun segments(): List<Segment> = ScriptParser.parse(script.text, emotionIntensity.toDouble())
-
-    fun autoEmotions() {
-        if (script.text.isBlank()) { message = "Paste or type your script first"; return }
-        setScriptText(AutoEmotion.tag(script.text))
-        message = "Emotions added. Tap any line below to change it."
-    }
-
-    fun clearEmotions() = setScriptText(ScriptParser.stripTagsKeepPauses(script.text))
-
-    fun setLineEmotion(index: Int, e: Emotion) {
-        val segs = ScriptParser.parse(script.text).toMutableList()
-        if (index !in segs.indices) return
-        val s = segs[index]
-        segs[index] = s.copy(emotion = e, pauseAfter = s.pauseAfter - s.emotion.pauseAfter + e.pauseAfter)
-        // keep the following lines' own emotion explicit so the change does not "carry over"
-        setScriptText(ScriptParser.serialize(segs))
-    }
-
-    fun insertTag(tag: String) {
-        val t = script.text; val sel = script.selection.start.coerceIn(0, t.length)
-        val ins = (if (sel > 0 && !t[sel - 1].isWhitespace()) " " else "") + tag + " "
-        updateScript(TextFieldValue(t.substring(0, sel) + ins + t.substring(sel), TextRange(sel + ins.length)))
-    }
-
-    private fun loadDict(): List<Pair<String, String>> = runCatching {
-        val a = JSONArray(dictFile.readText())
-        (0 until a.length()).map { a.getJSONObject(it).let { o -> o.getString("w") to o.getString("s") } }
-    }.getOrDefault(emptyList())
-
-    fun savePronunciations(list: List<Pair<String, String>>) {
-        pronunciations = list.filter { it.first.isNotBlank() }
-        dictFile.writeText(JSONArray().apply { pronunciations.forEach { (w, s) -> put(JSONObject().put("w", w).put("s", s)) } }.toString())
-    }
-
-    private fun applyDict(text: String): String {
-        var t = text
-        for ((w, s) in pronunciations) t = t.replace(Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(w) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE), s)
-        return t
-    }
-
-    var showAllActors by mutableStateOf(prefs.getBoolean("allActors", false))
-        private set
-    fun toggleAllActors(b: Boolean) { showAllActors = b; prefs.edit().putBoolean("allActors", b).apply() }
-
-    fun baseVoiceFor(v: VoiceProfile?): BaseVoice =
-        BaseVoices.forLanguage(scriptLanguage, all = true).firstOrNull { it.id == baseVoiceId } ?: BaseVoices.auto(scriptLanguage, v?.f0)
-
-    /** Plays the actor's own voice (no conversion) so you can choose the acting style you like. */
-    fun previewActor(b: BaseVoice) = run("Loading ${b.label}...") {
-        Player.stop()
-        tts.load(scriptLanguage)
-        val a = tts.speak(tts.prepare(BaseVoices.sampleLine(scriptLanguage), scriptLanguage), b.id, scriptSpeed)
-        val f = File(workDir, "actor.wav")
-        WavIO.write(f, a)
-        withContext(Dispatchers.Main) { Player.toggle(f) }
-    }
-
-    private fun ensureF0(v: VoiceProfile): VoiceProfile {
-        if (v.f0 != null) return v
-        val src = if (v.cleanFile.exists()) v.cleanFile else v.rawFile
-        val a = WavIO.read(src) ?: return v
-        val f0 = PitchTracker.medianF0(Resampler.resample(a, 22050).samples, 22050) ?: return v
-        val nv = v.copy(f0 = f0); repo.save(nv); return nv
-    }
-
-    private fun renderScript(segs: List<Segment>, v0: VoiceProfile, label: String): Pair<com.gk.voicetwin.script.ScriptRender, Int> {
-        step("Loading voices...", 0f)
-        val v = ensureF0(v0)
-        engine.load(); tts.load(scriptLanguage)
-        val actor = baseVoiceFor(v)
-        val tau = v.selectedStyle.variation.toFloat().coerceIn(0.05f, 0.9f)
-        val r = ScriptRenderer.render(
-            segs, emotionIntensity.toDouble(), scriptSpeed.toDouble(),
-            speak = { text, sp ->
-                val t = tts.prepare(applyDict(text), scriptLanguage)
-                Resampler.resample(tts.speak(t, actor.id, sp.toFloat()), ScriptRenderer.SR).samples
-            },
-            convert = { x, p -> engine.convert(x, engine.embedding(x), v.embedding!!, tau, p) },
-            progress = { t, p -> step(if (label.isEmpty()) t else label, p) },
-            pitchOffset = voicePitch.toDouble(),
-            expressiveness = expressiveness.toDouble(),
-        )
-        return r to engine.similarity(engine.embedding(r.voice.samples), v.embedding!!)
-    }
-
-    fun previewLine(index: Int) {
-        val v = currentVoice
-        if (v?.embedding == null || !v.consent) { message = "Create your AI voice first (My Voice tab)"; return }
-        val seg = segments().getOrNull(index) ?: return
-        run("Previewing line...") {
-            Player.stop()
-            val (r, _) = renderScript(listOf(seg), v, "Previewing line...")
-            val f = File(workDir, "preview.wav")
-            val styled = AudioData(v.selectedStyle.apply(r.voice.samples, r.voice.sampleRate), r.voice.sampleRate)
-            WavIO.write(f, styled)
-            withContext(Dispatchers.Main) { Player.toggle(f) }
-        }
-    }
-
-    fun generateFromScript(title: String) {
-        val v = currentVoice
-        if (v?.embedding == null || !v.consent) { message = "Create your AI voice first (My Voice tab)"; return }
-        val segs = segments()
-        if (segs.isEmpty()) { message = "Paste or type your script first"; return }
-        run("Creating voiceover...") {
-            Player.stop()
-            val (r, sim) = renderScript(segs, v, "")
-            val id = repo.newId(); val dir = repo.newOutputDir(id)
-            val name = title.ifBlank { "Script " + SimpleDateFormat("dd MMM HH:mm", Locale.US).format(Date()) }
-            WavIO.write(File(dir, "input.wav"), r.base)
-            WavIO.write(File(dir, "converted.wav"), r.voice)
-            File(dir, "script.txt").writeText(script.text)
-            File(dir, "lines.json").writeText(JSONArray().apply {
-                r.lines.forEach { put(JSONObject().put("t", it.text).put("s", it.start).put("e", it.end)) }
-            }.toString())
-            val style = currentVoice?.selectedStyle ?: v.selectedStyle
-            val item = OutputItem(id, name, System.currentTimeMillis(), dir, v.name, style.name, r.voice.durationSec, sim, kind = "script")
-            step("Applying style & finishing...", 0.96f)
-            renderFinal(item, style)
-            repo.save(item)
-            lastScriptResult = item
-            message = "Voiceover ready! Voice match: $sim%"
-        }
-    }
-
-    var lastScriptResult by mutableStateOf<OutputItem?>(null)
-        private set
 
     private fun styleFor(item: OutputItem): VoiceStyle =
         VoiceStyle.PRESETS.firstOrNull { it.name == item.styleName }
@@ -298,7 +127,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun replaceResult(item: OutputItem) {
         if (lastResult?.id == item.id) lastResult = item
-        if (lastScriptResult?.id == item.id) lastScriptResult = item
     }
 
     fun exportSrt(item: OutputItem) = run("Saving subtitles...") {
@@ -310,10 +138,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val files = mutableListOf(item.finalFile to item.title + ".wav")
         if (item.srtFile.exists()) files += item.srtFile to item.title + ".srt"
         return repo.shareFiles(files, if (files.size > 1) "*/*" else "audio/wav")
-    }
-
-    fun loadScriptFrom(item: OutputItem) {
-        if (item.scriptFile.exists()) { setScriptText(item.scriptFile.readText()); tab = Tab.Script }
     }
 
     private fun run(label: String, block: suspend () -> Unit) {
@@ -577,12 +401,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteOutput(item: OutputItem) {
         Player.stop(); repo.delete(item)
         if (lastResult?.id == item.id) lastResult = null
-        if (lastScriptResult?.id == item.id) lastScriptResult = null
         refresh()
     }
 
     fun openResult(item: OutputItem) {
-        if (item.kind == "script") { lastScriptResult = item; tab = Tab.Script } else { lastResult = item; tab = Tab.Convert }
+        lastResult = item; tab = Tab.Convert
     }
 
     // ---------------- Tools ----------------

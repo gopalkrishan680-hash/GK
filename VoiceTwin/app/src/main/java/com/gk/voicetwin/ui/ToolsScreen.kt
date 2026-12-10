@@ -30,16 +30,8 @@ fun ToolsScreen(vm: AppViewModel) {
         StepCard(null, "100% free & offline") {
             Bullet("No internet permission - your voice never leaves this phone.")
             Bullet("No account, no subscription, no API keys.")
-            Bullet("AI models: OpenVoice V2 (MIT) for your voice and Kokoro-82M (Apache-2.0) for script acting - both allow commercial use.")
+            Bullet("AI model: OpenVoice V2 (MIT license) - allows commercial use.")
             Bullet("Noise removal, styles and pitch tools are built-in signal processing.")
-        }
-
-        StepCard(null, "Script → voiceover tips") {
-            Bullet("Hindi/Hinglish: write Hindi words in Devanagari for the best pronunciation; English words can stay in English.")
-            Bullet("Use ! ? and ... - the emotion director reads them. Then fine-tune every line's emotion.")
-            Bullet("A word sounds wrong? Add it under 'Pronunciation fixes' (e.g. GK → जी के).")
-            Bullet("Use the .srt file for captions in YouTube Studio or your video editor - timings match exactly.")
-            Bullet("Emotion strength 100% is natural; 130-150% for kids/drama content.")
         }
 
         StepCard(null, "How to get the best results") {
@@ -51,15 +43,14 @@ fun ToolsScreen(vm: AppViewModel) {
         }
 
         StepCard(null, "YouTube & monetization tips") {
-            Bullet("Using your own AI voice on your own script is allowed and can be monetized.")
+            Bullet("Using your own AI voice on your own content is allowed and can be monetized.")
             Bullet("YouTube demonetizes mass-produced, repetitive content - not AI voices. Keep your content original.")
             Bullet("Tick 'Altered or synthetic content' in YouTube Studio when a video could make viewers believe something real happened that did not. When unsure, tick it - it does not affect monetization.")
             Bullet("Never clone someone else's voice without permission.")
         }
 
         StepCard(null, "Credits") {
-            Text("OpenVoice V2 © MyShell.ai & MIT (MIT License). Kokoro-82M © hexgrad (Apache-2.0). sherpa-onnx © k2-fsa (Apache-2.0). " +
-                "espeak-ng (GPL-3.0). ONNX Runtime © Microsoft (MIT License).", style = MaterialTheme.typography.bodySmall)
+            Text("OpenVoice V2 © MyShell.ai & MIT (MIT License). ONNX Runtime © Microsoft (MIT License).", style = MaterialTheme.typography.bodySmall)
         }
         Spacer(Modifier.padding(30.dp))
     }

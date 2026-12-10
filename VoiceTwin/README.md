@@ -17,34 +17,25 @@ No internet permission, no account, no API key, no subscription.
   **Save to Music/VoiceTwin**, **Share**, and "Share audio → VoiceTwin" from other apps.
 - **Responsible AI**: consent checkbox before a voice can be created, an inaudible **AI watermark** in every export
   (survives MP3/AAC, resampling, volume changes, trimming) and a built-in **watermark checker**.
-- **Script → Voiceover (new in 1.1)**: paste a script (English, Hindi, Hinglish), tap **Auto emotions** and every
-  sentence gets an emotion (Excited, Happy, Sad, Angry, Calm, Serious, Suspense, Whisper, Curious, Surprised…).
-  Change any line, add `[pause 1.5]`, preview a single line, set emotion strength and speed, then generate the whole
-  voiceover **in your voice** — offline (Kokoro-82M actor → pitch matched to you → OpenVoice → per-line emotion colouring).
-- **Subtitles (.srt)** with exact sentence timings for every script voiceover.
 - **Background music** with automatic ducking (music dips while you speak), loop + fades.
-- **Pronunciation fixes** dictionary (e.g. `GK → जी के`), share text from any app straight into the Script tab.
 - Multiple voice profiles.
 
-- **1.3 sound quality update**: gentler cleaner (no more notching a male voice's 100–150 Hz fundamental, no
-  over-subtraction), so your voice is learned from intact harmonics; *Upgrade my voice* re-learns old voices in one tap.
-  No pre-conversion pitch matching (it made voices thick and flat); melody is widened after conversion with
-  formant-safe PSOLA; new **Voice pitch** and **Expressiveness** sliders; a clarity/air exciter restores the top
-  octave the 22 kHz model cannot make; better Hindi pronunciation (ख़/क़/ग़, one-letter words like "न", "…");
-  stronger emotion no longer makes speech drag with long pauses.
+- **Sound quality (1.3)**: gentle, harmonics-safe cleaner (hum notched only when detected), *Upgrade my voice*
+  re-learns voices made with older versions in one tap, and a clarity exciter restores the top octave the 22 kHz
+  model cannot make.
+- **1.4**: the Script → Voiceover (text-to-speech) feature was removed; the app focuses on converting your own
+  voiceovers. This also made the APK much smaller.
 
 ## Install
 Download `VoiceTwin-apk` from the latest run of the **VoiceTwin APK** workflow (GitHub → Actions), unzip, and
 install `app-arm64-v8a-release.apk` on your phone (allow "Install unknown apps"). Use
 `app-armeabi-v7a-release.apk` only for very old 32-bit phones. Android 8.0+.
-The APK is ~210 MB because both AI models are inside it; on first use they are copied once to app storage
-(needs ~250 MB free space).
+The AI model is inside the APK; on first use it is copied once to app storage.
 
 ## Build yourself
 ```bash
-pip install torch onnx numpy patchelf
+pip install torch onnx numpy
 ./model-export/prepare_models.sh     # downloads OpenVoice V2 and exports ONNX into app/src/main/assets/models
-./model-export/prepare_tts.sh        # Kokoro TTS model + sherpa-onnx library
 ./gradlew assembleRelease
 ```
 
@@ -68,11 +59,10 @@ Android only installs an update that is signed with the **same key** as the inst
 - Speed depends on the phone: roughly 0.5–3× the audio length.
 
 ## YouTube
-Your own voice on your own script is fine to monetize. YouTube demonetizes mass-produced / repetitive content, not
+Your own voice on your own content is fine to monetize. YouTube demonetizes mass-produced / repetitive content, not
 AI voices. Use YouTube Studio's "Altered or synthetic content" label when content could mislead viewers about
 something real. Never clone someone else's voice without permission.
 
 ## Licenses
-OpenVoice V2 © MyShell.ai & MIT — MIT. Kokoro-82M — Apache-2.0. sherpa-onnx — Apache-2.0. ONNX Runtime — MIT.
-espeak-ng (phonemizer inside sherpa-onnx) — GPL-3.0: if you redistribute the app, publish its source under GPL-3.0.
+OpenVoice V2 © MyShell.ai & MIT — MIT. ONNX Runtime — MIT.
 Audio you generate is yours; these licenses do not restrict using it in monetized videos.

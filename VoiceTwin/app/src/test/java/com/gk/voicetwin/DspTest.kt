@@ -150,24 +150,6 @@ class DspTest {
         assertTrue(r.found); assertFalse(r0.found)
     }
 
-    @Test fun psolaKeepsDurationAndShiftsPitch() {
-        val sr = 22050; val n = sr * 2; val t = 157
-        val e = FloatArray(n).also { var i = 777; while (i < n) { it[i] = 1f; i += t } }
-        val bq = listOf(com.gk.voicetwin.dsp.Biquad.bandPass(sr, 700.0, 5.0), com.gk.voicetwin.dsp.Biquad.bandPass(sr, 1200.0, 6.0))
-        val x = FloatArray(n).also { o -> bq.forEach { b -> val c = e.copyOf(); b.processInPlace(c); for (i in o.indices) o[i] += c[i] } }
-        val f0 = com.gk.voicetwin.dsp.Psola.track(x, sr)
-        val med = com.gk.voicetwin.dsp.Psola.median(f0)!!
-        assertEquals(sr.toDouble() / t, med, 3.0)
-        val same = com.gk.voicetwin.dsp.Psola.modify(x, sr, f0, DoubleArray(f0.size) { 1.0 })
-        var err = 0.0; var en = 0.0
-        for (i in x.indices) { err += (same[i] - x[i]).let { it * it }; en += x[i] * x[i] }
-        assertTrue("identity must reconstruct (err ${err / en})", err / en < 0.01)
-        val up = com.gk.voicetwin.dsp.Psola.shape(x, sr, { 1.0 }, { 3.0 })
-        assertEquals(x.size, up.size)
-        val m2 = com.gk.voicetwin.dsp.Psola.median(com.gk.voicetwin.dsp.Psola.track(up, sr))!!
-        assertEquals(3.0, 12 * kotlin.math.ln(m2 / med) / kotlin.math.ln(2.0), 0.4)
-    }
-
     @Test fun cleanerKeepsMaleVoiceFundamental() {
         // a 110 Hz voice with no hum must not be notched
         val sr = 22050
@@ -194,9 +176,4 @@ class DspTest {
         assertTrue(y.all { it.isFinite() })
     }
 
-    @Test fun hindiNormalize() {
-        assertEquals("दिल्ली की सबसे खतरनाक चीज़,", com.gk.voicetwin.script.HindiText.normalize("दिल्ली की सबसे ख़तरनाक चीज़…") + ",")
-        assertEquals("वो ना धुआँ है, ना धूल।", com.gk.voicetwin.script.HindiText.normalize("वो न धुआँ है, न धूल।"))
-        assertEquals("नमक", com.gk.voicetwin.script.HindiText.normalize("नमक"))
-    }
 }

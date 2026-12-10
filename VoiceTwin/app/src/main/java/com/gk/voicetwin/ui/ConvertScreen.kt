@@ -49,6 +49,7 @@ fun ConvertScreen(vm: AppViewModel) {
         Text("Convert Voiceover", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Any voiceover → spoken in your voice. Timing stays the same, so it still matches your video.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        UpgradeVoiceCard(vm)
 
         StepCard(null, "Target voice") {
             val ready = vm.voices.filter { it.isReady }

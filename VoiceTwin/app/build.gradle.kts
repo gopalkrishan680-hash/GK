@@ -12,8 +12,8 @@ android {
         applicationId = "com.gk.voicetwin"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.4.0"
     }
 
     splits {
@@ -69,8 +69,6 @@ android {
     }
     testOptions {
         unitTests.all { test ->
-            // Optional: native sherpa-onnx libs for running the TTS pipeline test on a desktop JVM.
-            System.getenv("VT_SHERPA_JNI")?.let { test.systemProperty("java.library.path", it) }
             System.getenv("VT_FIXTURES")?.let { test.environment("VT_FIXTURES", it) }
             test.maxHeapSize = "3g"
         }
@@ -93,8 +91,6 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
-    // sherpa-onnx (offline TTS runtime) with its own renamed ONNX Runtime, prepared by model-export/prepare_tts.sh
-    implementation(files("libs/sherpa-onnx.aar"))
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")

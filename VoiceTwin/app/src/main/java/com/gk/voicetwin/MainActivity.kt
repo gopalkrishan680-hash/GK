@@ -42,7 +42,6 @@ import com.gk.voicetwin.ui.AppViewModel
 import com.gk.voicetwin.ui.ConvertScreen
 import com.gk.voicetwin.ui.LibraryScreen
 import com.gk.voicetwin.ui.RecordTarget
-import com.gk.voicetwin.ui.ScriptScreen
 import com.gk.voicetwin.ui.Tab
 import com.gk.voicetwin.ui.ToolsScreen
 import com.gk.voicetwin.ui.VoiceScreen
@@ -67,7 +66,6 @@ class MainActivity : ComponentActivity() {
                         NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                             listOf(
                                 Triple(Tab.Voice, "My Voice", Icons.Default.Face),
-                                Triple(Tab.Script, "Script", Icons.Default.EditNote),
                                 Triple(Tab.Convert, "Convert", Icons.Default.RecordVoiceOver),
                                 Triple(Tab.Library, "Library", Icons.Default.LibraryMusic),
                                 Triple(Tab.Tools, "Tools", Icons.Default.Build),
@@ -81,7 +79,6 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.padding(pad).fillMaxSize()) {
                         when (vm.tab) {
                             Tab.Voice -> VoiceScreen(vm)
-                            Tab.Script -> ScriptScreen(vm)
                             Tab.Convert -> ConvertScreen(vm)
                             Tab.Library -> LibraryScreen(vm)
                             Tab.Tools -> ToolsScreen(vm)
@@ -101,9 +98,6 @@ class MainActivity : ComponentActivity() {
     /** Audio shared from another app (e.g. a recorder or video editor) becomes the voiceover. */
     private fun handleShare(intent: Intent?) {
         if (intent?.action != Intent.ACTION_SEND) return
-        intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { intent.type?.startsWith("text/") == true }?.let {
-            vm.updateScript(androidx.compose.ui.text.input.TextFieldValue(it)); vm.tab = Tab.Script; return
-        }
         val uri: Uri? = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
         else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
         uri?.let { vm.tab = Tab.Convert; vm.importAudio(RecordTarget.Voiceover, it) }
