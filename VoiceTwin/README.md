@@ -26,6 +26,13 @@ No internet permission, no account, no API key, no subscription.
 - **Pronunciation fixes** dictionary (e.g. `GK → जी के`), share text from any app straight into the Script tab.
 - Multiple voice profiles.
 
+- **1.3 sound quality update**: gentler cleaner (no more notching a male voice's 100–150 Hz fundamental, no
+  over-subtraction), so your voice is learned from intact harmonics; *Upgrade my voice* re-learns old voices in one tap.
+  No pre-conversion pitch matching (it made voices thick and flat); melody is widened after conversion with
+  formant-safe PSOLA; new **Voice pitch** and **Expressiveness** sliders; a clarity/air exciter restores the top
+  octave the 22 kHz model cannot make; better Hindi pronunciation (ख़/क़/ग़, one-letter words like "न", "…");
+  stronger emotion no longer makes speech drag with long pauses.
+
 ## Install
 Download `VoiceTwin-apk` from the latest run of the **VoiceTwin APK** workflow (GitHub → Actions), unzip, and
 install `app-arm64-v8a-release.apk` on your phone (allow "Install unknown apps"). Use

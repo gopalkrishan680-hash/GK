@@ -149,4 +149,54 @@ class DspTest {
         println("real voice: mp3->48k stereo score=${r.confidence}, unmarked=${r0.confidence}")
         assertTrue(r.found); assertFalse(r0.found)
     }
+
+    @Test fun psolaKeepsDurationAndShiftsPitch() {
+        val sr = 22050; val n = sr * 2; val t = 157
+        val e = FloatArray(n).also { var i = 777; while (i < n) { it[i] = 1f; i += t } }
+        val bq = listOf(com.gk.voicetwin.dsp.Biquad.bandPass(sr, 700.0, 5.0), com.gk.voicetwin.dsp.Biquad.bandPass(sr, 1200.0, 6.0))
+        val x = FloatArray(n).also { o -> bq.forEach { b -> val c = e.copyOf(); b.processInPlace(c); for (i in o.indices) o[i] += c[i] } }
+        val f0 = com.gk.voicetwin.dsp.Psola.track(x, sr)
+        val med = com.gk.voicetwin.dsp.Psola.median(f0)!!
+        assertEquals(sr.toDouble() / t, med, 3.0)
+        val same = com.gk.voicetwin.dsp.Psola.modify(x, sr, f0, DoubleArray(f0.size) { 1.0 })
+        var err = 0.0; var en = 0.0
+        for (i in x.indices) { err += (same[i] - x[i]).let { it * it }; en += x[i] * x[i] }
+        assertTrue("identity must reconstruct (err ${err / en})", err / en < 0.01)
+        val up = com.gk.voicetwin.dsp.Psola.shape(x, sr, { 1.0 }, { 3.0 })
+        assertEquals(x.size, up.size)
+        val m2 = com.gk.voicetwin.dsp.Psola.median(com.gk.voicetwin.dsp.Psola.track(up, sr))!!
+        assertEquals(3.0, 12 * kotlin.math.ln(m2 / med) / kotlin.math.ln(2.0), 0.4)
+    }
+
+    @Test fun cleanerKeepsMaleVoiceFundamental() {
+        // a 110 Hz voice with no hum must not be notched
+        val sr = 22050
+        val x = FloatArray(sr * 3) { (0.3 * kotlin.math.sin(2 * Math.PI * 110 * it / sr) + 0.1 * kotlin.math.sin(2 * Math.PI * 220 * it / sr)).toFloat() * (if ((it / (sr / 2)) % 2 == 0) 1f else 0.02f) }
+        assertEquals(null, com.gk.voicetwin.dsp.Cleaner.detectHum(x, sr))
+        val hum = FloatArray(sr * 3) { x[it] + 0.02f * kotlin.math.sin(2 * Math.PI * 50 * it / sr).toFloat() }
+        assertEquals(50.0, com.gk.voicetwin.dsp.Cleaner.detectHum(hum, sr))
+    }
+
+    @Test fun clarityAddsAir() {
+        val fx = System.getenv("VT_FIXTURES")?.let(::File)
+        assumeTrue(fx != null && File(fx, "voice_a.wav").exists())
+        val sr = 44100
+        // the AI output is 22.05 kHz: nothing above 11 kHz
+        val x = Resampler.resample(Resampler.resample(WavIO.read(File(fx, "voice_a.wav"))!!, 22050), sr).samples
+        fun band(a: FloatArray): Double { val c = a.copyOf(); repeat(3) { com.gk.voicetwin.dsp.Biquad.highPass(sr, 11500.0).processInPlace(c) }; return c.sumOf { (it * it).toDouble() } }
+        val total = x.sumOf { (it * it).toDouble() }
+        val y = x.copyOf(); com.gk.voicetwin.dsp.Clarity.process(y, sr)
+        val before = band(x); val after = band(y)
+        val shareDb = 10 * kotlin.math.log10(after / total)
+        println("air above 11.5k: before ${10 * kotlin.math.log10(before / total)} dB, after $shareDb dB")
+        assertTrue(after > before * 10)
+        assertTrue("air must stay subtle", shareDb < -25 && shareDb > -55)
+        assertTrue(y.all { it.isFinite() })
+    }
+
+    @Test fun hindiNormalize() {
+        assertEquals("दिल्ली की सबसे खतरनाक चीज़,", com.gk.voicetwin.script.HindiText.normalize("दिल्ली की सबसे ख़तरनाक चीज़…") + ",")
+        assertEquals("वो ना धुआँ है, ना धूल।", com.gk.voicetwin.script.HindiText.normalize("वो न धुआँ है, न धूल।"))
+        assertEquals("नमक", com.gk.voicetwin.script.HindiText.normalize("नमक"))
+    }
 }

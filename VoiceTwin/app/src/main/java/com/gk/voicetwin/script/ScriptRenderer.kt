@@ -3,8 +3,7 @@ package com.gk.voicetwin.script
 import com.gk.voicetwin.audio.AudioData
 import com.gk.voicetwin.dsp.Biquad
 import com.gk.voicetwin.dsp.Dynamics
-import com.gk.voicetwin.dsp.PitchTracker
-import com.gk.voicetwin.dsp.TimeStretch
+import com.gk.voicetwin.dsp.Psola
 import com.gk.voicetwin.dsp.Vad
 import com.gk.voicetwin.dsp.Whisperizer
 
@@ -15,20 +14,23 @@ class ScriptRender(
 )
 
 /**
- * Script → acted speech (TTS, per-sentence emotion speed + pauses) → pitch matched to you →
- * converted to your voice → emotion colouring (pitch, tone, energy, volume, whisper) per sentence.
+ * Script → acted speech (TTS, per-sentence emotion speed + pauses) → converted to your voice (the AI sets your pitch)
+ * → melody widened + emotion pitch (formant-safe PSOLA) → emotion colouring (tone, energy, volume, whisper).
  */
 object ScriptRenderer {
     const val SR = 22050
+    const val DEFAULT_EXPRESSIVENESS = 1.25
 
     fun render(
         segments: List<Segment>,
         intensity: Double,
         speed: Double,
-        userF0: Double?,
         speak: (text: String, speed: Double) -> FloatArray,   // must return 22.05 kHz audio
         convert: (FloatArray, (Float) -> Unit) -> FloatArray,
         progress: (String, Float) -> Unit,
+        pitchOffset: Double = 0.0,      // semitones on top of "match my pitch" (voice higher/lower)
+        expressiveness: Double = DEFAULT_EXPRESSIVENESS, // melody width before conversion (the AI flattens it ~40 %)
+        shapeMelody: Boolean = true,
     ): ScriptRender {
         require(segments.isNotEmpty()) { "The script is empty" }
         val parts = ArrayList<FloatArray>()
@@ -47,27 +49,30 @@ object ScriptRenderer {
         var o = 0
         for (p in parts) { p.copyInto(base, o); o += p.size }
 
-        // Match the actor's pitch to yours so the converted voice sounds like you, not like the actor.
-        progress("Matching pitch to your voice...", 0.46f)
-        val ttsF0 = PitchTracker.medianF0(base, SR)
-        if (userF0 != null && ttsF0 != null) {
-            val st = PitchTracker.semitones(ttsF0, userF0).coerceIn(-8.0, 8.0)
-            if (kotlin.math.abs(st) > 0.3) base = fitLength(TimeStretch.pitchAndSpeed(base, SR, st, 1.0), base.size)
-        }
+        // No pitch matching before conversion: the AI sets the pitch to yours anyway, and shifting the actor first
+        // (v1.2) darkened the voice ("thick") and flattened its melody. The acted voice goes in untouched.
         Dynamics.normalize(base, SR, -18.0, -1.0)
+        val k = intensity
 
         val converted = fitLength(convert(base) { progress("Converting to your voice (offline AI)...", 0.5f + 0.4f * it) }, base.size)
 
-        progress("Adding emotions...", 0.92f)
-        val out = converted.copyOf()
+        // Melody & pitch on your converted voice with formant-preserving PSOLA (no chipmunk / giant effect):
+        // the AI flattens intonation, so it is widened back, more for lively emotions, less for calm ones.
+        progress("Adding melody & emotions...", 0.91f)
+        val segAt = IntArray(converted.size) { -1 }
+        spans.forEachIndexed { i, sp -> for (j in sp[0] until minOf(sp[1], segAt.size)) segAt[j] = i }
+        fun segOf(pos: Int) = segAt.getOrNull(pos)?.takeIf { it >= 0 }?.let { segments[it] }
+        val shaped = if (!shapeMelody) converted else Psola.shape(converted, SR,
+            expandAt = { pos -> expressiveness * (segOf(pos)?.emotion?.melodyAt(k) ?: 1.0) },
+            semitonesAt = { pos -> pitchOffset + (segOf(pos)?.emotion?.pitch?.times(k) ?: 0.0) },
+        )
+        val out = shaped.copyOf()
         val fade = SR / 100  // 10 ms
         segments.forEachIndexed { i, s ->
             val e = s.emotion
-            if (e == Emotion.NEUTRAL && intensity > 0) return@forEachIndexed
+            if (e == Emotion.NEUTRAL || k <= 0) return@forEachIndexed
             val st = maxOf(0, spans[i][0] - fade); val en = minOf(out.size, spans[i][1] + fade)
             var piece = converted.copyOfRange(st, en)
-            val k = intensity
-            if (e.pitch != 0.0) piece = fitLength(TimeStretch.pitchAndSpeed(piece, SR, e.pitch * k, 1.0), en - st)
             if (e.whisper && k > 0.3) piece = Whisperizer.process(piece, SR)
             if (e.bassDb != 0.0) Biquad.lowShelf(SR, 220.0, e.bassDb * k).processInPlace(piece)
             if (e.presenceDb != 0.0) Biquad.peaking(SR, 3000.0, 0.9, e.presenceDb * k).processInPlace(piece)
@@ -80,7 +85,7 @@ object ScriptRenderer {
                     j >= piece.size - fade -> (piece.size - j).toFloat() / fade
                     else -> 1f
                 }
-                out[st + j] = converted[st + j] * (1 - w) + piece[j] * w
+                out[st + j] = shaped[st + j] * (1 - w) + piece[j] * w
             }
         }
         Dynamics.limit(out, SR, -1.0)

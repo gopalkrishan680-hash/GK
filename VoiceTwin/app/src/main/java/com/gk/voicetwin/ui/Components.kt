@@ -136,3 +136,17 @@ fun LabeledSlider(label: String, value: Float, range: ClosedFloatingPointRange<F
 fun fmtTime(sec: Double): String {
     val s = sec.toInt(); return "%d:%02d".format(s / 60, s % 60)
 }
+
+
+/** Shown for voices learned before v1.3 (old cleaner damaged the voice's harmonics). */
+@androidx.compose.runtime.Composable
+fun UpgradeVoiceCard(vm: AppViewModel) {
+    val v = vm.currentVoice ?: return
+    if (v.embedding == null || v.engineVersion >= 2) return
+    StepCard(null, "✨ Upgrade your voice (recommended)",
+        "VoiceTwin 1.3 has a new, gentler cleaner. Your voice was learned with the old one, which can make voiceovers sound thick or robotic. One tap re-cleans your original sample and re-learns your voice.") {
+        androidx.compose.material3.Button(onClick = { vm.upgradeVoice() }, enabled = vm.busy == null && v.consent) {
+            androidx.compose.material3.Text("Upgrade my voice")
+        }
+    }
+}

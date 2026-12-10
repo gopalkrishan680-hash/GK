@@ -152,7 +152,7 @@ class TtsEngine(private val context: Context) {
     }
 
     /** Prepares text for the selected language (Roman Hinglish → Devanagari). */
-    fun prepare(text: String, l: ScriptLanguage): String = if (l == ScriptLanguage.ENGLISH) text else translit.text(text)
+    fun prepare(text: String, l: ScriptLanguage): String = if (l == ScriptLanguage.ENGLISH) text else HindiText.normalize(translit.text(text))
 
     fun release() { tts?.release(); tts = null; lang = null }
 }

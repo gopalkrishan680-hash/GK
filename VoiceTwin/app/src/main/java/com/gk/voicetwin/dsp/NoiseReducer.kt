@@ -38,8 +38,14 @@ object NoiseReducer {
         val noise = FloatArray(bins)
         for (idx in 0 until count) { val m = mags[order[idx]]; for (k in 0 until bins) noise[k] += m[k] / count }
 
-        val over = 1.0f + 2.0f * strength
-        val floor = 0.04f + (1f - strength) * 0.3f
+        // Gentle by default: over-subtraction tears holes in the voice's harmonics and makes it sound hoarse/robotic.
+        // If the room is already quiet (speech >> noise), back off further.
+        val speechE = energy.sorted()[frames * 9 / 10].coerceAtLeast(1e-12)
+        val noiseE = order.take(count).sumOf { energy[it] } / count
+        val snrDb = 10 * kotlin.math.log10(speechE / (noiseE + 1e-12))
+        val s = if (snrDb > 45) strength * 0.4f else if (snrDb > 30) strength * 0.7f else strength
+        val over = 1.0f + 1.0f * s
+        val floor = 0.12f + (1f - s) * 0.25f
         val out = FloatArray(pad.size); val wsum = FloatArray(pad.size)
         var prev = FloatArray(bins) { 1f }
         val g = FloatArray(bins)

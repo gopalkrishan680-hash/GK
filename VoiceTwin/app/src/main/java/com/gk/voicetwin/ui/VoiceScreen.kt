@@ -280,6 +280,7 @@ private fun CustomStyleEditor(vm: AppViewModel, base: VoiceStyle) {
 @Composable
 private fun BuildStep(vm: AppViewModel) {
     val v = vm.currentVoice ?: return
+    UpgradeVoiceCard(vm)
     StepCard("4", "Create your AI voice", "VoiceTwin learns a 'voice fingerprint' from your ${if (v.hasClean) "cleaned " else ""}sample. Takes a few seconds, fully offline.") {
         Row(Modifier.clickable { vm.setConsent(!v.consent) }, verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = v.consent, onCheckedChange = { vm.setConsent(it) })

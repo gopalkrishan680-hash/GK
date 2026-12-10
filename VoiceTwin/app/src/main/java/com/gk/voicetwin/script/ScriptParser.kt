@@ -53,7 +53,7 @@ object ScriptParser {
             // Very long sentences are split at commas so the TTS keeps a natural rhythm.
             val parts = if (s.length > 220) s.split(Regex("(?<=[,;:])\\s+")) else listOf(s)
             parts.forEachIndexed { i, p ->
-                val pause = if (i == parts.lastIndex) emo.pauseAfter * (0.6 + 0.4 * intensity) else 0.15
+                val pause = if (i == parts.lastIndex) emo.pauseAfter * (0.6 + 0.4 * intensity.coerceIn(0.0, 1.0)) else 0.15
                 out.add(Segment(p.trim(), emo, pause))
             }
         }

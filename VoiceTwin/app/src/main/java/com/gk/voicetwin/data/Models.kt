@@ -18,6 +18,7 @@ data class VoiceProfile(
     val customStyle: VoiceStyle? = null,
     val consent: Boolean = false,
     val f0: Double? = null,   // median speaking pitch in Hz
+    val engineVersion: Int = 1, // 2 = built with the v1.3 cleaner (harmonics-safe)
 ) {
     val rawFile get() = File(dir, "raw.wav")
     val cleanFile get() = File(dir, "clean.wav")
@@ -68,7 +69,7 @@ object Json {
         p.embedding?.let { e -> put("embedding", JSONArray().apply { e.forEach { put(it.toDouble()) } }) }
         p.qualityScore?.let { put("quality", it) }
         p.cleanQualityScore?.let { put("cleanQuality", it) }
-        put("styleId", p.styleId); put("consent", p.consent); p.f0?.let { put("f0", it) }
+        put("styleId", p.styleId); put("consent", p.consent); p.f0?.let { put("f0", it) }; put("engineVersion", p.engineVersion)
         p.customStyle?.let { put("customStyle", style(it)) }
     }
 
@@ -82,6 +83,7 @@ object Json {
         customStyle = o.optJSONObject("customStyle")?.let { style(it) },
         consent = o.optBoolean("consent"),
         f0 = if (o.has("f0")) o.getDouble("f0") else null,
+        engineVersion = o.optInt("engineVersion", 1),
     )
 
     fun output(i: OutputItem) = JSONObject().apply {

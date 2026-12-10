@@ -1,5 +1,6 @@
 package com.gk.voicetwin.ui
 
+import kotlin.math.roundToInt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -81,6 +82,7 @@ fun ScriptScreen(vm: AppViewModel) {
             }
             v.f0?.let { Text("Your average pitch: %.0f Hz".format(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
+        if (v != null && v.isReady) UpgradeVoiceCard(vm)
         if (!vm.ttsAvailable) Text("⚠ This build does not include the text-to-speech model.", color = Warn)
 
         StepCard("1", "Language & actor") {
@@ -150,6 +152,12 @@ fun ScriptScreen(vm: AppViewModel) {
         StepCard("4", "Performance") {
             LabeledSlider("Emotion strength", vm.emotionIntensity, 0f..1.5f, { "${(it * 100).toInt()}%" }) { vm.setIntensity(it) }
             LabeledSlider("Overall speed", vm.scriptSpeed, 0.75f..1.3f, { "%.2fx".format(it) }) { vm.setSpeed(it) }
+            LabeledSlider("Voice pitch (deeper ↔ lighter)", vm.voicePitch, -4f..4f,
+                { if (kotlin.math.abs(it) < 0.05f) "Your pitch" else "%+.1f".format(it) }) { vm.changeVoicePitch((it * 2).roundToInt() / 2f) }
+            LabeledSlider("Expressiveness (melody)", vm.expressiveness, 0.8f..1.8f,
+                { when { it < 1.0f -> "Flat"; it < 1.4f -> "Natural"; else -> "Dramatic" } + " ${(it * 100).toInt()}%" }) { vm.changeExpressiveness(it) }
+            Text("Tip: if the voice sounds too thick, raise Voice pitch by +1 or +2. Pitch changes keep your voice's character (formant-safe).",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Style (${v?.selectedStyle?.name ?: "Natural"}) from My Voice is applied on top. You can change it after generating.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

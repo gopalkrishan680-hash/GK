@@ -17,6 +17,7 @@ import com.gk.voicetwin.data.OutputItem
 import com.gk.voicetwin.data.Repository
 import com.gk.voicetwin.data.VoiceProfile
 import com.gk.voicetwin.dsp.CleanOptions
+import com.gk.voicetwin.dsp.Clarity
 import com.gk.voicetwin.dsp.Cleaner
 import com.gk.voicetwin.dsp.Dynamics
 import com.gk.voicetwin.dsp.QualityAnalyzer
@@ -109,6 +110,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var scriptSpeed by mutableStateOf(prefs.getFloat("speed", 1f))
         private set
+    var voicePitch by mutableStateOf(prefs.getFloat("pitch", 0f))          // semitones, formant-safe
+        private set
+    var expressiveness by mutableStateOf(prefs.getFloat("expr", ScriptRenderer.DEFAULT_EXPRESSIVENESS.toFloat()))
+        private set
     var pronunciations by mutableStateOf(loadDict())
         private set
 
@@ -135,6 +140,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setBaseVoice(id: Int) { baseVoiceId = id; prefs.edit().putInt("baseVoice", id).apply() }
     fun setIntensity(v: Float) { emotionIntensity = v; prefs.edit().putFloat("intensity", v).apply() }
     fun setSpeed(v: Float) { scriptSpeed = v; prefs.edit().putFloat("speed", v).apply() }
+    fun changeVoicePitch(v: Float) { voicePitch = v; prefs.edit().putFloat("pitch", v).apply() }
+    fun changeExpressiveness(v: Float) { expressiveness = v; prefs.edit().putFloat("expr", v).apply() }
 
     fun segments(): List<Segment> = ScriptParser.parse(script.text, emotionIntensity.toDouble())
 
@@ -209,13 +216,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val actor = baseVoiceFor(v)
         val tau = v.selectedStyle.variation.toFloat().coerceIn(0.05f, 0.9f)
         val r = ScriptRenderer.render(
-            segs, emotionIntensity.toDouble(), scriptSpeed.toDouble(), v.f0,
+            segs, emotionIntensity.toDouble(), scriptSpeed.toDouble(),
             speak = { text, sp ->
                 val t = tts.prepare(applyDict(text), scriptLanguage)
                 Resampler.resample(tts.speak(t, actor.id, sp.toFloat()), ScriptRenderer.SR).samples
             },
             convert = { x, p -> engine.convert(x, engine.embedding(x), v.embedding!!, tau, p) },
             progress = { t, p -> step(if (label.isEmpty()) t else label, p) },
+            pitchOffset = voicePitch.toDouble(),
+            expressiveness = expressiveness.toDouble(),
         )
         return r to engine.similarity(engine.embedding(r.voice.samples), v.embedding!!)
     }
@@ -391,6 +400,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** True once the sample has been cleaned with the v1.3 (harmonics-safe) cleaner in this or a later session. */
+    private val cleanedWithNewEngine get() = currentVoice?.let { File(it.dir, ".clean-v2").exists() } == true
+
+    /** One tap: re-clean the original sample with the new cleaner and re-learn the voice. */
+    fun upgradeVoice() {
+        val v = currentVoice ?: return
+        if (!v.consent) { message = "Please confirm the consent checkbox first"; return }
+        run("Upgrading your voice...") {
+            Player.stop()
+            engine.load()
+            var nv = v
+            if (v.rawFile.exists()) {
+                val clean = Cleaner.clean(WavIO.read(v.rawFile)!!, cleanOptions) { step("Re-cleaning your sample (new cleaner)...", 0.6f * it) }
+                WavIO.write(v.cleanFile, clean)
+                File(v.dir, ".clean-v2").writeText("1")
+                v.stylesDir.deleteRecursively()
+                val q = QualityAnalyzer.analyze(clean)
+                nv = nv.copy(hasClean = true, cleanQualityScore = q.score)
+                cleanPeaks = clean.peaks(); cleanQuality = q; stylesVersion++
+            }
+            val src = if (nv.cleanFile.exists()) nv.cleanFile else nv.rawFile
+            val a = Resampler.resample(WavIO.read(src)!!, OpenVoiceEngine.SR)
+            val g = engine.embedding(a.samples) { step("Learning your voice (offline AI)...", 0.6f + 0.4f * it) }
+            repo.save(nv.copy(embedding = g, f0 = PitchTracker.medianF0(a.samples, a.sampleRate), engineVersion = 2))
+            message = "Voice upgraded! New voiceovers will sound clearer."
+        }
+    }
+
     // ---------------- Clean ----------------
     fun cleanSample() {
         val v = currentVoice ?: return
@@ -400,6 +437,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val raw = WavIO.read(v.rawFile)!!
             val clean = Cleaner.clean(raw, cleanOptions) { step("Cleaning your voice sample...", it) }
             WavIO.write(v.cleanFile, clean)
+            File(v.dir, ".clean-v2").writeText("1")
             v.stylesDir.deleteRecursively()
             val q = QualityAnalyzer.analyze(clean)
             repo.save(v.copy(hasClean = true, cleanQualityScore = q.score, embedding = null))
@@ -459,7 +497,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val a = Resampler.resample(WavIO.read(src)!!, OpenVoiceEngine.SR)
             val g = engine.embedding(a.samples) { step("Learning your voice (offline AI)...", it) }
             val f0 = PitchTracker.medianF0(a.samples, a.sampleRate)
-            repo.save(v.copy(embedding = g, f0 = f0))
+            repo.save(v.copy(embedding = g, f0 = f0, engineVersion = if (v.cleanFile.exists() && v.engineVersion < 2 && !cleanedWithNewEngine) 1 else 2))
             message = "Your voice is ready! Go to the Convert tab."
         }
     }
@@ -503,6 +541,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val c = WavIO.read(item.convertedFile)!!
         val styled = AudioData(style.apply(c.samples, c.sampleRate), c.sampleRate)
         val hi = Resampler.resample(styled, Watermark.SR)
+        Clarity.process(hi.samples, Watermark.SR)   // restores the airy top end the 22 kHz AI model cannot make
         val mixed = if (item.hasMusic) {
             val m = WavIO.read(item.musicFile)!!
             MusicMixer.mix(hi.samples, m.samples, Watermark.SR, item.musicDb!!, item.duckDb)

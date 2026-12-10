@@ -79,7 +79,7 @@ class ScriptPipelineTest {
             val t = tts(lang)
             val segs = ScriptParser.parse(AutoEmotion.tag(text).let { if (text.contains("[sad]")) text.replace("[pause 1]", "[pause 1]") else it })
             val t0 = System.currentTimeMillis()
-            val r = ScriptRenderer.render(segs, 1.0, 1.0, myF0,
+            val r = ScriptRenderer.render(segs, 1.0, 1.0,
                 speak = { s, sp -> val a = t.generate(s, sid, sp.toFloat()); Resampler.resample(AudioData(a.samples, a.sampleRate), 22050).samples },
                 convert = { x, p -> engine.convert(x, engine.embedding(x), gMe, 0.3f, p) },
                 progress = { _, _ -> })
