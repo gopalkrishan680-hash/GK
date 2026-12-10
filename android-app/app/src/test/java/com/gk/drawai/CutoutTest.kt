@@ -46,6 +46,26 @@ class CutoutTest {
         assertEquals("corner removed", 0, alphaAt(b, 0.01f, 0.01f))
     }
 
+    /** Subject on white that runs off the bottom and right edges (blanket, crowd…) must still be cut. */
+    @Test
+    fun cutsSubjectTouchingEdges() {
+        val src = Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888)
+        val c = Canvas(src)
+        c.drawColor(Color.rgb(251, 250, 248))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        // blanket: big blob from the middle off the bottom-right corner
+        p.color = Color.rgb(70, 110, 190); c.drawRect(90f, 170f, 400f, 300f, p)
+        p.color = Color.rgb(230, 190, 150); c.drawCircle(130f, 150f, 45f, p) // head
+        // crowd along the whole bottom edge
+        p.color = Color.rgb(200, 60, 60)
+        for (i in 0 until 6) c.drawCircle(15f + i * 70f, 290f, 40f, p)
+        val r = Cutout.process(src)
+        assertTrue("cut", r.cut)
+        val b = r.bitmap
+        assertEquals("top-left white removed", 0, alphaAt(b, 0.02f, 0.02f))
+        assertEquals("blanket kept", 255, alphaAt(b, 0.9f, 0.9f))
+    }
+
     @Test
     fun keepsFullScene() {
         val src = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)

@@ -372,6 +372,14 @@ enum class BoardTheme(val label: String, val paper: Int, val dark: Boolean) {
     NOTEBOOK("Grid notebook", 0xFFFCFCF8.toInt(), false),
     LINED("Lined page", 0xFFFDFCF6.toInt(), false),
     CHALK("Chalkboard", 0xFF2E3B36.toInt(), true),
+    DOTS("Dot grid", 0xFFFCFBF7.toInt(), false),
+    WHITEBOARD("Whiteboard", 0xFFF6F8F9.toInt(), false),
+    KRAFT("Kraft paper", 0xFFD9BF95.toInt(), false),
+    SKETCHBOOK("Sketchbook", 0xFFFBF7EC.toInt(), false),
+    PASTEL("Pastel", 0xFFFDF8F3.toInt(), false),
+    DOODLE("Doodle frame", 0xFFFDFCF8.toInt(), false),
+    GREEN_BOARD("Green board", 0xFF2C4D3D.toInt(), true),
+    BLUEPRINT("Blueprint", 0xFF1D4470.toInt(), true),
 }
 
 /** Language of the on-screen texts. */

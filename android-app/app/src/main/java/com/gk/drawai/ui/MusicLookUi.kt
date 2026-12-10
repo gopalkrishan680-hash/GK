@@ -155,7 +155,7 @@ fun LookSection(vm: MainViewModel) {
                 }
             }
         }
-        if (p.boardTheme.dark) Text("Chalkboard: lines and texts are drawn in chalk colours.",
+        if (p.boardTheme.dark) Text("${p.boardTheme.label}: lines and texts are drawn in light chalk colours.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Soft dark corners (vignette)", Modifier.weight(1f))

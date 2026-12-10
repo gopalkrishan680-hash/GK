@@ -185,9 +185,54 @@ object Cutout {
         val luma = 0.299f * r + 0.587f * g + 0.114f * b
         val sat = max(r, max(g, b)) - min(r, min(g, b))
         val studio = (luma > 185f && sat < 60) || luma < 45f
-        if (uniform < 0.6f || (!studio && uniform < 0.93f)) return null
+        if (uniform < 0.6f || (!studio && uniform < 0.93f)) return croppedOnWhite(px, w, h, border)
         val std = if (close > 0) sqrt(sq / close).toFloat() else 0f
         return Bg(r, g, b, (26f + 2.2f * std).coerceIn(26f, 58f))
+    }
+
+    /**
+     * Drawing on white whose subject runs off the image edges (a blanket off the bottom, a crowd
+     * along the lower edge): the border is then mostly *subject*, so the median is not the background.
+     * If a good part of the border (and at least two corners) is still clean studio white, that white
+     * is the background. Real scenes rarely have a clean, flat near-white border plus white corners.
+     */
+    private fun croppedOnWhite(px: IntArray, w: Int, h: Int, border: List<Int>): Bg? {
+        fun light(c: Int): Boolean {
+            val r = (c shr 16) and 255
+            val g = (c shr 8) and 255
+            val b = c and 255
+            val l = 0.299f * r + 0.587f * g + 0.114f * b
+            return l > 212f && max(r, max(g, b)) - min(r, min(g, b)) < 32
+        }
+        val white = border.filter { light(it) }
+        if (white.size < border.size * 0.28f) return null
+        // corners: a small patch in each, mostly light
+        val pw = max(3, min(w, h) / 30)
+        var corners = 0
+        for ((cx, cy) in listOf(0 to 0, w - pw to 0, 0 to h - pw, w - pw to h - pw)) {
+            var n = 0
+            var t = 0
+            for (y in cy until cy + pw) for (x in cx until cx + pw) { t++; if (light(px[y * w + x])) n++ }
+            if (n >= t * 0.8f) corners++
+        }
+        if (corners < 2) return null
+        fun med(shift: Int): Int {
+            val v = white.map { (it shr shift) and 255 }.sorted()
+            return v[v.size / 2]
+        }
+        val r = med(16)
+        val g = med(8)
+        val b = med(0)
+        var sq = 0.0
+        for (c in white) {
+            val dr = ((c shr 16) and 255) - r
+            val dg = ((c shr 8) and 255) - g
+            val db = (c and 255) - b
+            sq += (dr * dr + dg * dg + db * db).toDouble()
+        }
+        val std = sqrt(sq / white.size).toFloat()
+        if (std > 14f) return null // textured light area (cloud, wall), not a flat studio white
+        return Bg(r, g, b, (26f + 2.2f * std).coerceIn(26f, 50f))
     }
 
     /** Full scene → soft rounded card so it still looks good on the paper. */
