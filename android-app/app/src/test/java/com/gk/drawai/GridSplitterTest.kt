@@ -213,13 +213,23 @@ class GridSplitterTest {
                 // thin parts that reach close to the gap on the left and right (only ~15% of the height)
                 c.drawRect(x0, (y0 + y1) / 2 - ch * 0.07f, x0 + 60, (y0 + y1) / 2 + ch * 0.07f, p)
                 c.drawRect(x1 - 60, y0 + 20, x1, y0 + 20 + ch * 0.12f, p)
+                // a tiny "elbow" almost touching the gap (2% of the height, 15 px from the cell edge)
+                if (q < cols - 1) {
+                    p.color = Color.rgb(110, 55, 5)
+                    c.drawRect(x1, y1 - ch * 0.12f, (q + 1) * cw - 15f, y1 - ch * 0.12f + h * 0.02f, p)
+                }
             }
             // how many pixels of each colour the drawing has
             fun count(bmp: Bitmap, col: Int): Int {
                 val px = IntArray(bmp.width * bmp.height); bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
                 return px.count { close(it, col) && Color.red(it) + Color.green(it) + Color.blue(it) < 3 * 245 }
             }
+            val elbow = Color.rgb(110, 55, 5)
+            val wantElbows = count(b, elbow)
             val panels = GridSplitter.split(b, cols, rows)
+            val gotElbows = panels.sumOf { count(it, elbow) }
+            println("white ${cols}x$rows elbows kept ${gotElbows * 100 / wantElbows}%")
+            assertTrue("${cols}x$rows elbows cut: $gotElbows of $wantElbows", gotElbows >= wantElbows * 0.97f)
             panels.forEachIndexed { i, pan ->
                 val want = count(b, colours[i])
                 val got = count(pan, colours[i])

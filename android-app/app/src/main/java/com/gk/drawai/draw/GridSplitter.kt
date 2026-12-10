@@ -95,23 +95,25 @@ object GridSplitter {
     private fun gutter(std: FloatArray, plain: FloatArray, n: Int, expected: Int, half: Int): Pair<Int, Int> {
         val lo = max(1, expected - half)
         val hi = min(n - 2, expected + half)
-        // 1) a band that is almost all white/black (works with noise, frames and lines crossing it)
-        var bestP = -1
-        for (i in lo..hi) {
-            if (plain[i] < 0.9f) continue
-            if (bestP < 0 || plain[i] - abs(i - expected) * 0.15f / max(1, half) >
-                plain[bestP] - abs(bestP - expected) * 0.15f / max(1, half)) bestP = i
-        }
-        if (bestP >= 0) {
-            val maxBand = (n * 0.08f).toInt()
-            var a = bestP
-            var b = bestP + 1
-            // grow only over really clean columns/rows: a mostly-white one with a bit of drawing
-            // (a map's tip, a shoulder) belongs to the picture next to the gutter
-            val clean = max(0.95f, plain[bestP] - 0.03f)
-            while (a > lo && plain[a - 1] >= clean && b - a < maxBand) a--
-            while (b < hi && plain[b] >= clean && b - a < maxBand) b++
-            return a to b
+        // 1) Cut through the middle of the cleanest gap (all white / black / frame lines). One cut only:
+        //    the empty space left on each side is trimmed later, so no pixel of a drawing is ever lost,
+        //    even when a shoulder or an elbow comes very close to the gap.
+        var maxP = 0f
+        for (i in lo..hi) maxP = max(maxP, plain[i])
+        if (maxP >= 0.9f) {
+            val need = maxP - 0.004f
+            var bestCut = -1
+            var bestDist = Int.MAX_VALUE
+            var i = lo
+            while (i <= hi) {
+                if (plain[i] < need) { i++; continue }
+                val a = i
+                while (i <= hi && plain[i] >= need) i++
+                val mid = (a + i - 1) / 2
+                val d = abs(mid - expected)
+                if (d < bestDist) { bestDist = d; bestCut = mid }
+            }
+            return bestCut to bestCut
         }
         // Lowest variation wins; a small penalty for being far from where the line should be
         fun score(i: Int) = std[i] + abs(i - expected) * 8f / max(1, half)
@@ -184,10 +186,13 @@ object GridSplitter {
         }
         val shaveX = max(2, (w * 0.008f).toInt())
         val shaveY = max(2, (h * 0.008f).toInt())
-        var l = edge(0, w) { border(it, true) } + shaveX
-        var r = edge(1, w) { border(w - 1 - it, true) } + shaveX
-        var t = edge(2, h) { border(it, false) } + shaveY
-        var bt = edge(3, h) { border(h - 1 - it, false) } + shaveY
+        // shave a hair more only where a frame or border line was really there (its anti-aliased edge);
+        // where the picture itself starts, nothing more is cut
+        fun shave(cut: Int, side: Int, full: Int) = when { frame[side] -> full; cut > 0 -> 1; else -> 0 }
+        var l = edge(0, w) { border(it, true) }.let { it + shave(it, 0, shaveX) }
+        var r = edge(1, w) { border(w - 1 - it, true) }.let { it + shave(it, 1, shaveX) }
+        var t = edge(2, h) { border(it, false) }.let { it + shave(it, 2, shaveY) }
+        var bt = edge(3, h) { border(h - 1 - it, false) }.let { it + shave(it, 3, shaveY) }
         // Round frame corners leave small arcs in the corners: cut a little more until the corners are clean
         fun ink(x: Int, y: Int): Boolean {
             val c = px[y * w + x]
