@@ -43,6 +43,7 @@ class BoardRenderTest {
         val dir = File(System.getProperty("testDir") ?: return)
         val outDir = File(System.getProperty("testOut")!!).apply { mkdirs() }
         val imgs = dir.listFiles { f -> f.name.endsWith(".jpg") }!!.sortedBy { it.name }
+        if (imgs.isEmpty()) return
         val store = ProjectStore(RuntimeEnvironment.getApplication())
         var p = project(10, 5)
         p = p.copy(scenes = p.scenes.mapIndexed { i, s ->
