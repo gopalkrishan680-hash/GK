@@ -28,7 +28,8 @@ object SoundTrack {
         for (k in listOf("updatedAt", "yt", "textTr", "name", "enhance")) o.remove(k)
         val audio = p.audioFile?.let { store.file(p, it) }
         val music = p.musicFile?.let { store.file(p, it) }
-        return "v1|" + o.toString().hashCode() + "|" + (audio?.lastModified() ?: 0) + "|" + (music?.lastModified() ?: 0)
+        val logo = if (p.outro && p.outroLogo && store.logoFile.exists()) 1 else 0
+        return "v1|" + o.toString().hashCode() + "|" + (audio?.lastModified() ?: 0) + "|" + (music?.lastModified() ?: 0) + "|" + logo
     }
 
     /** The mixed soundtrack if it is already up to date (no work), else null. */
@@ -48,7 +49,7 @@ object SoundTrack {
             runCatching { AudioAnalyzer.envelope(f) { onProgress(it * 0.2f) }.also { it.save(store.file(p, ENV)) } }.getOrNull()
         }
         val (w, h) = p.aspect.videoSize(false)
-        val composer = FrameComposer(p, (w / 4).coerceAtLeast(16), (h / 4).coerceAtLeast(16), env)
+        val composer = FrameComposer(p, (w / 4).coerceAtLeast(16), (h / 4).coerceAtLeast(16), env, store.outroLogo(p))
         val events = if (p.sfx) composer.soundEvents() else emptyList()
         val music: PcmSource? = when {
             !hasMusic(p) -> null

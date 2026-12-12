@@ -19,6 +19,9 @@ is sketched, then colour is painted in. Export as MP4.
   "breathes" once it is complete.
 - **End card** after the voiceover: the title is written by hand, then a "Like & Subscribe" button
   pops up (text editable, can be turned off).
+- **Channel logo** on the end card: upload your logo once (Video tab → End card → Upload my logo);
+  every video then ends with your logo (round or as it is) above the "Like & Subscribe" button
+  instead of the title.
 - Bolder outlines on board visuals, 1080p by default, higher export bitrate.
 
 ## Doodle boards (VideoScribe style)

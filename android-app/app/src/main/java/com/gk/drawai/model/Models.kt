@@ -209,6 +209,10 @@ data class Project(
     /** End card after the voiceover: title + "Like & Subscribe". */
     val outro: Boolean = true,
     val outroText: String = "Like & Subscribe",
+    /** End card shows the channel logo (if one is uploaded) instead of the title. */
+    val outroLogo: Boolean = true,
+    /** Logo cut to a circle, like a YouTube profile picture. */
+    val logoRound: Boolean = true,
     val yt: YtKit = YtKit(),
 ) {
     /** Doodle boards use cut-out objects → square images work best. */
@@ -259,7 +263,7 @@ data class Project(
         .put("boardTransition", boardTransition.name).put("cameraMoves", cameraMoves).put("cutout", cutout)
         .put("fillMix", fillMix).put("fillStyle", fillStyle).put("fillFamilies", org.json.JSONArray(fillFamilies.toList()))
         .put("autoText", autoText).put("textAmount", textAmount).put("textAnim", textAnim.name).put("karaoke", karaoke)
-        .put("outro", outro).put("outroText", outroText).put("gridLayout", gridLayout.name)
+        .put("outro", outro).put("outroText", outroText).put("outroLogo", outroLogo).put("logoRound", logoRound).put("gridLayout", gridLayout.name)
         .put("music", music.name).put("musicFile", musicFile ?: JSONObject.NULL).put("musicName", musicName)
         .put("musicVolume", musicVolume.toDouble()).put("duck", duck).put("sfx", sfx).put("sfxVolume", sfxVolume.toDouble())
         .put("whooshVolume", whooshVolume.toDouble()).put("boardTheme", boardTheme.name).put("vignette", vignette)
@@ -315,6 +319,8 @@ data class Project(
                 outro = o.optBoolean("outro", false),
                 gridLayout = runCatching { GridLayout.valueOf(o.optString("gridLayout")) }.getOrDefault(GridLayout.G2x2),
                 outroText = o.optString("outroText", "Like & Subscribe"),
+                outroLogo = o.optBoolean("outroLogo", true),
+                logoRound = o.optBoolean("logoRound", true),
                 // Old projects stay as they were: no music, sounds, theme, hook or marks
                 music = runCatching { MusicMood.valueOf(o.optString("music")) }.getOrDefault(MusicMood.OFF),
                 musicFile = o.optString("musicFile").takeIf { o.has("musicFile") && !o.isNull("musicFile") && it.isNotBlank() },

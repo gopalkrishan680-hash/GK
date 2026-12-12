@@ -74,7 +74,7 @@ class VideoExporter(
         var audioEx: MediaExtractor? = null
         var muxerStarted = false
 
-        val composer = FrameComposer(project, w, h, store.envelope(project))
+        val composer = FrameComposer(project, w, h, store.envelope(project), store.outroLogo(project))
         val frame = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(frame)
         val argb = IntArray(w * h)

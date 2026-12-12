@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -132,6 +133,7 @@ fun EditorScreen(vm: MainViewModel) {
 
     val pickAudio = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(vm::importAudio) }
     val pickMusic = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(vm::importMusic) }
+    val pickLogo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(vm::importLogo) }
     val pickSrt = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(vm::importSrt) }
     val pickScript = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(vm::importScript) }
     var pickTarget by remember { mutableStateOf<ImageTarget?>(null) }
@@ -259,11 +261,14 @@ fun EditorScreen(vm: MainViewModel) {
                     Label("Sketch speed: ${(p.sketchPortion * 100).toInt()}% of each scene draws the lines")
                     Slider(p.sketchPortion, { v -> vm.update { it.copy(sketchPortion = v) } }, valueRange = 0.25f..0.75f)
                     SwitchRow("Show subtitles", p.showCaptions) { v -> vm.update(true) { it.copy(showCaptions = v) } }
-                    SwitchRow("End card (title + Like & Subscribe)", p.outro) { v -> vm.update(true) { it.copy(outro = v) } }
-                    if (p.outro) OutlinedTextField(
-                        p.outroText, { v -> vm.update { it.copy(outroText = v) } },
-                        label = { Text("End card button text") }, singleLine = true, modifier = Modifier.fillMaxWidth()
-                    )
+                    SwitchRow("End card (title or logo + Like & Subscribe)", p.outro) { v -> vm.update(true) { it.copy(outro = v) } }
+                    if (p.outro) {
+                        OutlinedTextField(
+                            p.outroText, { v -> vm.update { it.copy(outroText = v) } },
+                            label = { Text("End card button text") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                        )
+                        LogoRow(vm, p) { pickLogo.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                    }
                     SwitchRow("1080p export (slower than 720p)", p.hd1080) { v -> vm.update(true) { it.copy(hd1080 = v) } }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("FPS", Modifier.weight(1f))
@@ -736,5 +741,36 @@ private fun SceneCard(
                 TextButton(onClick = { vm.shiftSceneStart(s.id, 250) }) { Text("0.25s ▶") }
             }
         }
+    }
+}
+
+/** Channel logo for the end card: upload once, used on every video. */
+@Composable
+private fun LogoRow(vm: MainViewModel, p: com.gk.drawai.model.Project, pick: () -> Unit) {
+    val version = vm.logoVersion
+    val logo = remember(version) {
+        if (vm.hasLogo()) runCatching { BitmapFactory.decodeFile(vm.logoPath())?.asImageBitmap() }.getOrNull() else null
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Text("Channel logo", style = MaterialTheme.typography.labelLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (logo != null) {
+                Image(
+                    logo, "Channel logo",
+                    Modifier.size(56.dp).clip(if (p.logoRound) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(8.dp)),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                )
+                Spacer(Modifier.width(10.dp))
+            }
+            TextButton(onClick = pick) { Text(if (logo == null) "🖼 Upload my logo" else "🖼 Change logo") }
+            if (logo != null) TextButton(onClick = vm::removeLogo) { Text("Remove") }
+        }
+        if (logo != null) {
+            SwitchRow("Show my logo instead of the title", p.outroLogo) { v -> vm.update(true) { it.copy(outroLogo = v) } }
+            if (p.outroLogo) SwitchRow("Round logo (circle, like YouTube)", p.logoRound) { v -> vm.update(true) { it.copy(logoRound = v) } }
+        } else Text(
+            "Upload your channel logo once — the end card of every video shows it with the Like & Subscribe button.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+        )
     }
 }

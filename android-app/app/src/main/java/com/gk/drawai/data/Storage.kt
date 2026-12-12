@@ -8,6 +8,15 @@ import java.io.File
 class ProjectStore(context: Context) {
     private val root = File(context.filesDir, "projects").apply { mkdirs() }
 
+    /** The channel logo, one for the whole app (used on every video's end card). */
+    val logoFile: File = File(context.filesDir, "channel_logo.png")
+
+    fun logo(): android.graphics.Bitmap? =
+        logoFile.takeIf { it.exists() }?.let { runCatching { android.graphics.BitmapFactory.decodeFile(it.path) }.getOrNull() }
+
+    /** Logo for this project's end card, or null (no logo / title chosen). */
+    fun outroLogo(project: Project): android.graphics.Bitmap? = if (project.outro && project.outroLogo) logo() else null
+
     fun dir(id: String): File = File(root, id).apply { mkdirs() }
 
     fun file(project: Project, name: String): File = File(dir(project.id), name)

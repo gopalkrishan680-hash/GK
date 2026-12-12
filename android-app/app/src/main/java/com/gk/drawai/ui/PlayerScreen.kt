@@ -107,7 +107,7 @@ class PlaybackClock(private val player: MediaPlayer?, private val durationMs: Lo
 /** Canvas view jo har frame par FrameComposer se drawing banata hai. */
 class DrawPlayerView(context: Context, project: Project, store: com.gk.drawai.data.ProjectStore, val clock: PlaybackClock) : View(context) {
     private val size = project.aspect.previewSize()
-    private val composer = FrameComposer(project, size.first, size.second, store.envelope(project))
+    private val composer = FrameComposer(project, size.first, size.second, store.envelope(project), store.outroLogo(project))
     val assets = AsyncAssets(store, composer)
     private val frame = Bitmap.createBitmap(size.first, size.second, Bitmap.Config.ARGB_8888)
     private val frameCanvas = Canvas(frame)

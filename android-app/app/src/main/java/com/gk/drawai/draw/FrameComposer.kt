@@ -104,6 +104,8 @@ class FrameComposer(
     val outH: Int,
     /** Loudness of the voiceover (from the offline sync), used to time on-screen text to the words. */
     envelope: com.gk.drawai.timing.Envelope? = null,
+    /** Channel logo for the end card (shown instead of the title), or null. */
+    logo: Bitmap? = null,
 ) {
     private val timer = com.gk.drawai.timing.WordTimer(envelope)
     private val free = project.boardMode == BoardMode.FREE
@@ -282,8 +284,61 @@ class FrameComposer(
         return ok
     }
 
-    private val outroTitle: String? = (project.yt.title.ifBlank { project.name })
+    /** End card logo, ready to draw (round-cut if wanted, with a white rim). */
+    private val outroLogo: Bitmap? = logo?.let { prepareLogo(it, project.logoRound) }
+    private val outroTitle: String? = if (outroLogo != null) null else (project.yt.title.ifBlank { project.name })
         .takeIf { it.isNotBlank() && !it.startsWith("New Video") && !it.startsWith("Video ") }
+    private val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val logoShadow = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    private fun prepareLogo(src: Bitmap, round: Boolean): Bitmap {
+        val maxSide = 640
+        val sc = min(1f, maxSide / max(src.width, src.height).toFloat())
+        if (!round) return if (sc < 1f) Bitmap.createScaledBitmap(src, (src.width * sc).toInt().coerceAtLeast(1), (src.height * sc).toInt().coerceAtLeast(1), true) else src
+        // centre square → circle with a white rim
+        val side = min(src.width, src.height)
+        val d = min(maxSide, side)
+        val out = Bitmap.createBitmap(d, d, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val rim = d * 0.035f
+        p.color = Color.WHITE
+        c.drawCircle(d / 2f, d / 2f, d / 2f, p)
+        val inner = d / 2f - rim
+        c.save()
+        val clip = android.graphics.Path().apply { addCircle(d / 2f, d / 2f, inner, android.graphics.Path.Direction.CW) }
+        c.clipPath(clip)
+        val sx = (src.width - side) / 2
+        val sy = (src.height - side) / 2
+        c.drawBitmap(src, android.graphics.Rect(sx, sy, sx + side, sy + side), RectF(d / 2f - inner, d / 2f - inner, d / 2f + inner, d / 2f + inner), p)
+        c.restore()
+        return out
+    }
+
+    /** Logo pops in (small bounce and turn), then floats gently. */
+    private fun drawOutroLogo(canvas: Canvas, logo: Bitmap, t: Long) {
+        val pt = ((t - 250) / 650f).coerceIn(0f, 1f)
+        if (pt <= 0f) return
+        val s = BoardPlanner.backOut(pt)
+        val box = min(outH * 0.44f, outW * 0.5f)
+        val k = box / max(logo.width, logo.height)
+        val lw = logo.width * k
+        val lh = logo.height * k
+        val cx = outW / 2f
+        val cy = outH * 0.4f + kotlin.math.sin(t / 520.0).toFloat() * outH * 0.006f * pt
+        val r = RectF(cx - lw / 2, cy - lh / 2, cx + lw / 2, cy + lh / 2)
+        canvas.save()
+        canvas.rotate(-10f * (1 - pt), cx, cy)
+        canvas.scale(s, s, cx, cy)
+        // soft shadow under the logo
+        logoShadow.color = Color.argb((50 * pt).toInt(), 0, 0, 0)
+        logoShadow.maskFilter = android.graphics.BlurMaskFilter(box * 0.04f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        val off = box * 0.025f
+        if (project.logoRound) canvas.drawCircle(cx + off * 0.3f, cy + off, lw / 2, logoShadow)
+        else canvas.drawRoundRect(RectF(r.left + off * 0.3f, r.top + off, r.right + off * 0.3f, r.bottom + off), box * 0.04f, box * 0.04f, logoShadow)
+        canvas.drawBitmap(logo, null, r, logoPaint)
+        canvas.restore()
+    }
     private val pill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(230, 33, 23) }
     private val pillText = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE; typeface = android.graphics.Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER
@@ -323,18 +378,20 @@ class FrameComposer(
         veil.alpha = (225 * v).toInt()
         canvas.drawRect(0f, 0f, outW.toFloat(), outH.toFloat(), veil)
         val title = outroTitle
+        val logo = outroLogo
+        if (logo != null) drawOutroLogo(canvas, logo, t)
         if (title != null) {
             val item = com.gk.drawai.board.TextItem(title, NRect.FULL, com.gk.drawai.model.TextAnim.DRAW, inkDark, 0, 0f, true, false)
             textRect.set(outW * 0.1f, outH * 0.2f, outW * 0.9f, outH * 0.46f)
             textPainter.draw(canvas, item, textRect, ((t - 300) / 1600f).coerceIn(0f, 1f))
         }
         val label = project.outroText.ifBlank { "Like & Subscribe" }
-        val pt = ((t - (if (title != null) 1500 else 400)) / 600f).coerceIn(0f, 1f)
+        val pt = ((t - (if (title != null) 1500 else if (logo != null) 1100 else 400)) / 600f).coerceIn(0f, 1f)
         if (pt <= 0f) return
         val s = BoardPlanner.backOut(pt)
         pillText.textSize = minOf(outW, outH) / 13f
         val tw = pillText.measureText(label)
-        val cy = outH * (if (title != null) 0.64f else 0.5f)
+        val cy = outH * (if (title != null) 0.64f else if (logo != null) 0.78f else 0.5f)
         val h = pillText.textSize * 1.9f
         val r = RectF(outW / 2f - tw / 2 - h * 0.6f, cy - h / 2, outW / 2f + tw / 2 + h * 0.6f, cy + h / 2)
         canvas.save()
@@ -717,7 +774,8 @@ class FrameComposer(
         if (project.outroMs > 0) {
             val end = project.totalDurationMs
             if (outroTitle != null) out.add(ev(S, end + 300, 1500, 0.8f))
-            out.add(ev(P, end + (if (outroTitle != null) 1500 else 400)))
+            if (outroLogo != null) out.add(ev(P, end + 300))
+            out.add(ev(P, end + (if (outroTitle != null) 1500 else if (outroLogo != null) 1100 else 400)))
         }
         return out.sortedBy { it.atMs }
     }

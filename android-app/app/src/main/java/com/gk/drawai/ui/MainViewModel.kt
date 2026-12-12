@@ -325,6 +325,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Changes whenever the channel logo changes (so its preview refreshes). */
+    var logoVersion by mutableStateOf(0L)
+        private set
+
+    fun hasLogo() = store.logoFile.exists()
+    fun logoPath(): String = store.logoFile.path
+
+    fun importLogo(uri: Uri) = runTask("Adding your logo…") {
+        val bytes = app.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+        val b = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: error("This file is not a picture")
+        val sc = kotlin.math.min(1f, 1024f / kotlin.math.max(b.width, b.height))
+        val s = if (sc < 1f) android.graphics.Bitmap.createScaledBitmap(b, (b.width * sc).toInt(), (b.height * sc).toInt(), true) else b
+        val tmp = java.io.File(store.logoFile.path + ".tmp")
+        FileOutputStream(tmp).use { s.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        tmp.renameTo(store.logoFile)
+        withContext(Dispatchers.Main) {
+            logoVersion = System.currentTimeMillis()
+            update(true) { it.copy(outro = true, outroLogo = true) }
+            message = "Logo added ✓ — it shows on the end card of every video"
+        }
+    }
+
+    fun removeLogo() {
+        store.logoFile.delete()
+        logoVersion = System.currentTimeMillis()
+        update(true) { it }
+        message = "Logo removed — the end card shows the title again"
+    }
+
     /** Small images already in the project: enlarge + sharpen them. */
     fun enhanceAllImages() {
         val p = project ?: return
