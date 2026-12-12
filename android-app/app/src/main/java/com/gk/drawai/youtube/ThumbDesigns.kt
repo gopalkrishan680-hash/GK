@@ -2,7 +2,6 @@ package com.gk.drawai.youtube
 
 import com.gk.drawai.model.ThumbIdea
 import org.json.JSONObject
-import java.io.File
 
 /**
  * Thumbnail designs for ChatGPT image making, plus the user's own "channel look" — the few things that stay
@@ -56,6 +55,26 @@ object ThumbDesigns {
         return all.distinct().take(count)
     }
 
+    /**
+     * Which kind of thumbnail suits the script: EXPLAINER (white / cartoon) for self-help, mind, money, study
+     * and life-tips topics, DOCU (dark, dramatic) for news, history, crime, war, mystery, health warnings; MIX if unclear.
+     */
+    fun familyFor(script: String): String {
+        val s = script.lowercase()
+        fun score(words: List<String>) = words.sumOf { w -> Regex("(?<![\\p{L}])" + Regex.escape(w)).findAll(s).count() }
+        val expl = score(listOf("brain", "mind", "habit", "money", "rich", "success", "motivation", "psychology", "study", "focus", "life", "career",
+            "productiv", "discipline", "dimag", "aadat", "paisa", "paise", "ameer", "padhai", "naukri", "zindagi", "safalta", "dimaag",
+            "दिमाग", "आदत", "पैसा", "पैसे", "अमीर", "पढ़ाई", "नौकरी", "ज़िंदगी", "जिंदगी", "सफलता"))
+        val docu = score(listOf("war", "army", "attack", "accident", "crime", "murder", "history", "government", "country", "secret", "spy", "case",
+            "disease", "death", "mystery", "police", "yuddh", "sena", "hamla", "hadsa", "itihas", "sarkar", "desh", "maut", "bimari", "rahasya",
+            "युद्ध", "सेना", "हमला", "हादसा", "इतिहास", "सरकार", "देश", "मौत", "बीमारी", "रहस्य"))
+        return when {
+            expl >= 2 && expl > docu * 1.5 -> "EXPLAINER"
+            docu >= 2 && docu > expl * 1.5 -> "DOCU"
+            else -> "MIX"
+        }
+    }
+
     /** Gives every idea a design: keeps a valid, not-yet-used one, fills the rest from [designsFor]. */
     fun assign(ideas: List<ThumbIdea>, seed: Int, family: String): List<ThumbIdea> {
         val pool = designsFor(seed, family, DESIGNS.size)
@@ -92,11 +111,6 @@ object ThumbDesigns {
         }
     }
 
-    val FAMILIES = listOf(
-        Option("MIX", "Mix", ""),
-        Option("DOCU", "Documentary (dark)", ""),
-        Option("EXPLAINER", "Explainer (white / cartoon)", ""),
-    )
     val ACCENTS = listOf(
         Option("YELLOW", "Yellow", "golden yellow"), Option("RED", "Red", "bright red"), Option("CYAN", "Cyan", "electric cyan"),
         Option("LIME", "Lime", "neon lime green"), Option("ORANGE", "Orange", "fiery orange"), Option("PINK", "Pink", "hot pink"),
@@ -133,18 +147,6 @@ object ThumbDesigns {
     )
 
     private fun opt(list: List<Option>, id: String) = list.firstOrNull { it.id == id } ?: list.first()
-
-    /** A fresh signature from a random [seed] (the "🎲 Surprise me" button). */
-    fun surprise(seed: Int, keep: ChannelLook): ChannelLook {
-        val r = kotlin.random.Random(seed)
-        return keep.copy(
-            accent = ACCENTS.random(r).id, mark = MARKS.filter { it.id != "NONE" }.random(r).id,
-            grade = GRADES.random(r).id, font = FONTS.random(r).id,
-        )
-    }
-
-    fun load(dir: File): ChannelLook = runCatching { ChannelLook.fromJson(JSONObject(File(dir, "channel_look.json").readText())) }.getOrDefault(ChannelLook())
-    fun save(dir: File, look: ChannelLook) { File(dir, "channel_look.json").writeText(look.toJson().toString()) }
 
     // ---------------------------------------------------------------- the prompt
 
@@ -228,7 +230,7 @@ object ThumbDesigns {
             append("Design — ").append(d.label).append(": ").append(recipe).append("\n\n")
             append("My channel signature (the same in all my thumbnails, keep it): accent colour $accent for highlights and glows")
             if (markText.isNotBlank()) append("; ").append(markText)
-            append("; ").append(opt(GRADES, look.grade).text).append(". ")
+            append("; ").append(opt(GRADES, if (dark) "GRUNGE" else "CLEAN").text).append(". ")
             append("Make it look like my own channel's style — do not copy any other channel's thumbnail.\n\n")
             append("Look: ")
             append(if (dark) "cinematic, high contrast, dramatic colour grading, strong subject separation, faces sharp and expressive, "

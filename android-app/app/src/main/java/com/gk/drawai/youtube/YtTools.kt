@@ -71,6 +71,10 @@ object YtTools {
         else -> "Write everything in the same language and the same script as the video script (Hindi in Devanagari stays Devanagari, Hinglish in Latin letters stays Hinglish, English stays English)."
     }
 
+    private const val DESIGN_GUIDE = "Choose the design of each idea yourself — the one that suits THIS script best, all 3 different: dark documentary designs " +
+            "(COLLAGE, CASEFILE, WARNING, FACEOFF, BIGWORD, MAP) for news, history, crime, war, countries, mysteries and health warnings; " +
+            "explainer designs (DOODLE, SPLIT, CARTOON) for self-help, mind, money, study and life tips. The text, elements and mood must fit the design.\n"
+
     /** One thumbnail idea, as the AI should answer it (shared by the kit request and the "new ideas" request). */
     private val THUMB_SPEC: String get() = "{" +
         "\"layout\": one of " + ThumbComposer.LAYOUTS.joinToString(", ") { "\"${it.first}\" (${it.third})" } + ", " +
@@ -89,7 +93,7 @@ object YtTools {
      * The full request for an AI chat (ChatGPT / Gemini / Claude, or the app's own key):
      * 5 titles, description, tags, hashtags and 3 thumbnail ideas, answered as JSON.
      */
-    fun kitRequest(p: Project, chapters: String, family: String = "MIX"): String = buildString {
+    fun kitRequest(p: Project, chapters: String): String = buildString {
         append("You are a YouTube growth expert. Make the upload kit for my video from its script below.\n")
         append(languageRule(p.yt.language)).append("\n")
         append("Reply ONLY with one JSON object, no other text, in exactly this shape:\n")
@@ -103,7 +107,7 @@ object YtTools {
         // a different set of layouts for every video, so the channel never looks the same twice
         val suggest = varied(List(3) { com.gk.drawai.model.ThumbIdea("", layout = "") }, p.id.hashCode()).joinToString(", ") { it.layout }
         append("For this video use these 3 layouts, one per idea: ").append(suggest).append(" (swap one only if it really does not fit the topic).\n")
-        append("And these 3 designs, one per idea: ").append(ThumbDesigns.designsFor(p.id.hashCode(), family).joinToString(", ")).append(" (swap one only if it really does not fit).\n")
+        append(DESIGN_GUIDE)
         if (chapters.isNotBlank()) append("\nThe app adds these chapters to the description by itself, do not repeat them:\n").append(chapters).append("\n")
         val name = p.name.takeIf { !it.startsWith("Video ") && !it.startsWith("New Video") }
         if (name != null) append("\nWorking title: ").append(name).append("\n")
@@ -135,13 +139,13 @@ object YtTools {
      * Request for 3 FRESH thumbnail ideas (the 🔄 button): other words, another angle and another set of
      * layouts than [avoid]. [round] changes the layouts every time.
      */
-    fun ideasRequest(p: Project, avoid: List<com.gk.drawai.model.ThumbIdea>, round: Int, family: String = "MIX"): String = buildString {
+    fun ideasRequest(p: Project, avoid: List<com.gk.drawai.model.ThumbIdea>, round: Int): String = buildString {
         append("You are a YouTube thumbnail expert. Give me 3 NEW thumbnail ideas for my video from its script below.\n")
         append(languageRule(p.yt.language)).append("\n")
         append("Reply ONLY with one JSON object, no other text, in exactly this shape:\n")
         append("{ \"thumbnails\": [3 ideas, each with a DIFFERENT layout, each ").append(THUMB_SPEC).append("] }\n")
         append("For these 3 ideas use these layouts, one per idea: ").append(roundLayouts(p, round)).append(".\n")
-        append("And these designs, one per idea: ").append(ThumbDesigns.designsFor(p.id.hashCode() + round * 3, family).joinToString(", ")).append(".\n")
+        append(DESIGN_GUIDE).append("Use at least one design that was not used before").append(avoid.map { it.design }.filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }?.joinToString(", ", " (before: ", ")") ?: "").append(".\n")
         val old = avoid.map { it.text }.filter { it.isNotBlank() }
         if (old.isNotEmpty()) append("I did NOT like these texts, so do not repeat them or their words: ")
             .append(old.joinToString(" | ") { "\"$it\"" }).append(".\n")
@@ -174,7 +178,7 @@ object YtTools {
      * Offline 🔄: 3 new thumbnail ideas from the script's key words with fresh hook texts, another set of
      * layouts and another scene as the topic picture, never repeating a text from [avoid].
      */
-    fun freshIdeas(p: Project, avoid: List<com.gk.drawai.model.ThumbIdea>, round: Int, family: String = "MIX"): List<com.gk.drawai.model.ThumbIdea> {
+    fun freshIdeas(p: Project, avoid: List<com.gk.drawai.model.ThumbIdea>, round: Int): List<com.gk.drawai.model.ThumbIdea> {
         val rnd = kotlin.random.Random(p.id.hashCode() * 31 + round)
         val script = p.script
         val lang = when {
@@ -216,7 +220,7 @@ object YtTools {
             else -> listOf("WRONG" to "RIGHT", "BEFORE" to "AFTER", "MYTH" to "FACT") }
         val scenes = p.scenes.mapNotNull { it.text.takeIf { t -> t.isNotBlank() } }.ifEmpty { listOf(p.yt.title.ifBlank { keys.first() }) }
         val layouts = roundLayouts(p, round).split(", ")
-        val designs = ThumbDesigns.designsFor(p.id.hashCode() + round * 3, family)
+        val designs = ThumbDesigns.designsFor(p.id.hashCode() + round * 3, ThumbDesigns.familyFor(p.script))
         val order = hooks.indices.shuffled(rnd)
         var h = 0
         return layouts.mapIndexed { i, layout ->

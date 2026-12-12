@@ -375,16 +375,16 @@ class TextAi(private val s: AppSettings) {
     }
 
     /** Title ideas, description, tags and hashtags for YouTube. */
-    suspend fun youtubeKit(project: Project, chapters: String, family: String = "MIX"): com.gk.drawai.model.YtKit {
-        val request = com.gk.drawai.youtube.YtTools.kitRequest(project, chapters, family)
+    suspend fun youtubeKit(project: Project, chapters: String): com.gk.drawai.model.YtKit {
+        val request = com.gk.drawai.youtube.YtTools.kitRequest(project, chapters)
         return withRetry {
             com.gk.drawai.youtube.YtTools.parseKit(project.yt, chat("Follow the instructions exactly and reply only with JSON.", request, 0.7), chapters, project.id.hashCode())
         }
     }
 
     /** 🔄 3 fresh thumbnail ideas (texts + picture prompts) that differ from [avoid]. */
-    suspend fun freshThumbIdeas(project: Project, avoid: List<com.gk.drawai.model.ThumbIdea>, round: Int, family: String = "MIX"): List<com.gk.drawai.model.ThumbIdea> {
-        val request = com.gk.drawai.youtube.YtTools.ideasRequest(project, avoid, round, family)
+    suspend fun freshThumbIdeas(project: Project, avoid: List<com.gk.drawai.model.ThumbIdea>, round: Int): List<com.gk.drawai.model.ThumbIdea> {
+        val request = com.gk.drawai.youtube.YtTools.ideasRequest(project, avoid, round)
         return withRetry {
             com.gk.drawai.youtube.YtTools.parseIdeas(chat("Follow the instructions exactly and reply only with JSON.", request, 0.95), project.id.hashCode() + round * 3)
         }

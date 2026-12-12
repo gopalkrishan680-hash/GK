@@ -145,14 +145,13 @@ class YtKitTest {
         val assigned = D.assign(List(3) { idea.copy(design = "MAP") }, 4, "MIX")
         assertEquals(3, assigned.map { it.design }.toSet().size)
         assertEquals("MAP", assigned[0].design)
-        // the look is saved and read back
-        val dir = java.nio.file.Files.createTempDirectory("look").toFile()
-        D.save(dir, look)
-        assertEquals(look, D.load(dir))
-        assertEquals(com.gk.drawai.youtube.ThumbDesigns.ChannelLook(), D.load(java.io.File(dir, "none")))
+        // the script decides the kind of thumbnail
+        assertEquals("EXPLAINER", D.familyFor("Aapka dimag aapko dhokha deta hai. Ye aadat aapke paise aur zindagi kharab karti hai. Dimag ko train karo."))
+        assertEquals("DOCU", D.familyFor("1971 war ka itihas. Sena ne hamla kiya aur desh ki sarkar ne secret mission chalaya."))
+        assertEquals("MIX", D.familyFor("Aaj hum ek nayi cheez dekhenge."))
         // the AI is asked for designs, elements and mood, and they are read back
         val p = Project(id = "x1", script = "Sugar ka sach. Sugar se diabetes hota hai.")
-        val req = YtTools.ideasRequest(p, emptyList(), 1, "DOCU")
+        val req = YtTools.ideasRequest(p, emptyList(), 1)
         assertTrue(req.contains("\"elements\"") && req.contains("\"mood\"") && req.contains("CASEFILE"))
         val back = YtTools.parseIdeas("""{"thumbnails":[{"prompt":"x","text":"A B","design":"warning","elements":"a train, a signal","mood":"worried"}]}""", 1)
         assertEquals("WARNING", back[0].design)

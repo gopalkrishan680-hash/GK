@@ -521,8 +521,6 @@ private fun ChatGptThumbSection(vm: MainViewModel, ctx: Context) {
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error
         )
         Spacer(Modifier.height(6.dp))
-        ChannelLookPanel(vm)
-        Spacer(Modifier.height(6.dp))
         FilledTonalButton(onClick = { open = -1; vm.refreshThumbIdeas() }, modifier = Modifier.fillMaxWidth()) {
             Text(if (yt.thumbIdeas.isEmpty()) "✨ Make 3 thumbnail ideas" else "🔄 New texts & prompts (all 3)")
         }
@@ -536,11 +534,7 @@ private fun ChatGptThumbSection(vm: MainViewModel, ctx: Context) {
             Spacer(Modifier.height(10.dp))
             val name = com.gk.drawai.youtube.ThumbDesigns.design(idea.design)?.label ?: idea.design
             Text("Idea ${i + 1} · $name · “${idea.text.ifBlank { yt.title }}”", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(com.gk.drawai.youtube.ThumbDesigns.DESIGNS, key = { it.id }) { d ->
-                    FilterChip(selected = d.id == idea.design, onClick = { vm.setIdeaDesign(i, d.id) }, label = { Text(d.label) })
-                }
-            }
+
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     vm.chatGptThumbPrompt(i)?.let { sendToChat(ctx, vm, it, vm.characterForChat(i), "com.openai.chatgpt") }
@@ -576,50 +570,5 @@ private fun ChatGptThumbSection(vm: MainViewModel, ctx: Context) {
             "It becomes your thumbnail below — save it to the gallery or share it from there.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
         )
-    }
-}
-
-/** 🎨 My channel look: what stays the same in every ChatGPT thumbnail, so the channel is recognisable. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ChannelLookPanel(vm: MainViewModel) {
-    val look = vm.channelLook
-    var show by remember { mutableStateOf(false) }
-    val d = com.gk.drawai.youtube.ThumbDesigns
-    fun label(list: List<com.gk.drawai.youtube.ThumbDesigns.Option>, id: String) = list.firstOrNull { it.id == id }?.label ?: id
-    Card(Modifier.fillMaxWidth().clickable { show = !show }) {
-        Column(Modifier.padding(10.dp)) {
-            Text("🎨 My channel look " + if (show) "▲" else "▼", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            Text(
-                "${label(d.FAMILIES, look.family)} · ${label(d.ACCENTS, look.accent)} · ${label(d.MARKS, look.mark)} · ${label(d.GRADES, look.grade)} · me: ${label(d.CHAR_STYLES, look.charStyle)}",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
-            )
-            if (show) {
-                Text(
-                    "These stay the same in ALL your thumbnails — that is your channel's own identity. The design changes every video.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                @Composable
-                fun row(title: String, list: List<com.gk.drawai.youtube.ThumbDesigns.Option>, sel: String, set: (String) -> com.gk.drawai.youtube.ThumbDesigns.ChannelLook) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(title, style = MaterialTheme.typography.labelMedium)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        list.forEach { o -> FilterChip(selected = o.id == sel, onClick = { vm.changeChannelLook(set(o.id)) }, label = { Text(o.label) }) }
-                    }
-                }
-                row("Thumbnail type", d.FAMILIES, look.family) { look.copy(family = it) }
-                row("My colour", d.ACCENTS, look.accent) { look.copy(accent = it) }
-                row("Signature mark", d.MARKS, look.mark) { look.copy(mark = it) }
-                if (look.mark == "TAG") OutlinedTextField(
-                    look.name, { vm.changeChannelLook(look.copy(name = it.take(24))) },
-                    label = { Text("Text on the tag (e.g. your channel name)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
-                )
-                row("Texture", d.GRADES, look.grade) { look.copy(grade = it) }
-                row("Letters", d.FONTS, look.font) { look.copy(font = it) }
-                row("My character drawn as", d.CHAR_STYLES, look.charStyle) { look.copy(charStyle = it) }
-                Spacer(Modifier.height(6.dp))
-                OutlinedButton(onClick = { vm.changeChannelLook(d.surprise((System.currentTimeMillis() % 100_000).toInt(), look)) }) { Text("🎲 Surprise me") }
-            }
-        }
     }
 }
