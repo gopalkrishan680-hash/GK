@@ -113,24 +113,51 @@ class YtKitTest {
 
     @Test
     fun chatGptPromptKeepsCharacterAndText() {
-        val idea = com.gk.drawai.model.ThumbIdea(prompt = "a sugar cube and an apple", text = "SUGAR KA SACH", highlight = "SACH",
-            layout = "VERSUS", left = "WRONG", right = "RIGHT", leftNote = "-40%", rightNote = "+80%")
-        val yt = YtKit()
-        val withChar = YtTools.chatGptThumbPrompt(idea, yt, "Video", true)
-        assertTrue(withChar, withChar.contains("\"SUGAR KA SACH\""))
-        assertTrue(withChar.contains("attached image"))
-        assertTrue(withChar.contains("same face"))
-        assertTrue(withChar.contains("\"WRONG\"") && withChar.contains("\"RIGHT\"") && withChar.contains("-40%"))
-        assertTrue(withChar.contains("16:9"))
-        assertTrue(!withChar.contains("\n\n\n"))
-        val noChar = YtTools.chatGptThumbPrompt(idea, yt, "Video", false)
-        assertTrue(!noChar.contains("attached image"))
-        assertTrue(noChar.contains("presenter"))
-        for (l in com.gk.drawai.youtube.ThumbComposer.LAYOUTS.map { it.first }) {
-            val t = YtTools.chatGptThumbPrompt(idea.copy(layout = l), yt, "Video", true)
-            assertTrue(l, t.length > 300 && t.contains("SUGAR KA SACH") && (l == "BIGWORD" || t.contains("\"SACH\"")))
+        val D = com.gk.drawai.youtube.ThumbDesigns
+        val idea = com.gk.drawai.model.ThumbIdea(prompt = "sugar cubes", text = "SUGAR KA SACH", highlight = "SACH", left = "ZEHER?", right = "INDIA",
+            elements = "a doctor holding a sugar cube, a glucose meter showing 300, a map of India", mood = "shocked, pointing at the viewer")
+        val look = com.gk.drawai.youtube.ThumbDesigns.ChannelLook(accent = "RED", mark = "TAG", name = "GK EXPLAINS", grade = "GRUNGE")
+        for (d in D.DESIGNS) {
+            val t = YtTools.chatGptThumbPrompt(idea.copy(design = d.id), YtKit(), "Video", true, look)
+            assertTrue(d.id, t.contains("16:9") && t.contains("attached image") && t.contains("same face"))
+            assertTrue(d.id, t.contains("\"SACH\"") || t.contains("SUGAR KA SACH"))
+            assertTrue(d.id, t.contains("SUGAR") && t.contains("bright red") && t.contains("\"GK EXPLAINS\"") && t.contains("signature"))
+            assertTrue(d.id, t.contains(d.label) && !t.contains("\n\n\n"))
+            assertTrue(d.id, t.contains("glucose meter") || t.contains("doctor") || d.id == "CASEFILE")
+            if (d.id in setOf("COLLAGE", "WARNING", "FACEOFF", "SPLIT")) println("---- ${d.id}\n$t")
         }
-        println(withChar)
+        val noChar = YtTools.chatGptThumbPrompt(idea.copy(design = "DOODLE"), YtKit(), "Video", false, look)
+        assertTrue(!noChar.contains("attached image") && noChar.contains("presenter"))
+        val hindi = YtTools.chatGptThumbPrompt(idea.copy(design = "CARTOON", text = "दिमाग को धोखा दो", highlight = "धोखा"), YtKit(), "Video", true, look)
+        assertTrue(hindi.contains("Devanagari") && hindi.contains("\"धोखा\""))
+        // the same word as title and highlight never leaves an empty title
+        val one = YtTools.chatGptThumbPrompt(idea.copy(design = "FACEOFF", text = "RAW", highlight = "RAW"), YtKit(), "Video", true, look)
+        assertTrue(one, one.contains("\"RAW\"") && !one.contains("\"\""))
+        // 3 different designs per video, different between videos, family respected
+        for (seed in 0..20) {
+            val mix = D.designsFor(seed, "MIX")
+            assertEquals(3, mix.toSet().size)
+            assertTrue(mix.any { D.design(it)!!.family == "EXPLAINER" } && mix.any { D.design(it)!!.family == "DOCU" })
+            assertTrue(D.designsFor(seed, "DOCU").all { D.design(it)!!.family == "DOCU" })
+            assertEquals("EXPLAINER", D.design(D.designsFor(seed, "EXPLAINER")[0])!!.family)
+        }
+        assertTrue((0..8).map { D.designsFor(it, "MIX").joinToString() }.toSet().size >= 5)
+        val assigned = D.assign(List(3) { idea.copy(design = "MAP") }, 4, "MIX")
+        assertEquals(3, assigned.map { it.design }.toSet().size)
+        assertEquals("MAP", assigned[0].design)
+        // the look is saved and read back
+        val dir = java.nio.file.Files.createTempDirectory("look").toFile()
+        D.save(dir, look)
+        assertEquals(look, D.load(dir))
+        assertEquals(com.gk.drawai.youtube.ThumbDesigns.ChannelLook(), D.load(java.io.File(dir, "none")))
+        // the AI is asked for designs, elements and mood, and they are read back
+        val p = Project(id = "x1", script = "Sugar ka sach. Sugar se diabetes hota hai.")
+        val req = YtTools.ideasRequest(p, emptyList(), 1, "DOCU")
+        assertTrue(req.contains("\"elements\"") && req.contains("\"mood\"") && req.contains("CASEFILE"))
+        val back = YtTools.parseIdeas("""{"thumbnails":[{"prompt":"x","text":"A B","design":"warning","elements":"a train, a signal","mood":"worried"}]}""", 1)
+        assertEquals("WARNING", back[0].design)
+        assertEquals("a train, a signal", back[0].elements)
+        assertEquals(back[0], com.gk.drawai.model.ThumbIdea.fromJson(back[0].toJson()))
     }
 
     @Test

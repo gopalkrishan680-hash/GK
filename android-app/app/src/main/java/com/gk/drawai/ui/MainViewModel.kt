@@ -674,7 +674,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun ytRequest(): String? {
         val p = project ?: return null
         if (p.script.isBlank()) { message = "Write the script first"; return null }
-        return YtTools.kitRequest(p, YtTools.chapters(p))
+        return YtTools.kitRequest(p, YtTools.chapters(p), channelLook.family)
     }
 
     fun copyYtRequest(): Boolean {
@@ -703,7 +703,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val p = project ?: return
         if (p.script.isBlank()) { message = "Write the script first"; return }
         runTask("AI is writing titles, description, tags and thumbnail ideas…") {
-            val kit = TextAi(settings).youtubeKit(p, YtTools.chapters(p))
+            val kit = TextAi(settings).youtubeKit(p, YtTools.chapters(p), channelLook.family)
             withContext(Dispatchers.Main) {
                 update(true) { it.copy(yt = kit) }
                 message = "YouTube kit ready ✓"
@@ -746,10 +746,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         runTask(if (only >= 0) "New idea ${only + 1}…" else "Thinking of new thumbnail ideas…") {
             var offline = false
             val fresh = try {
-                TextAi(settings).freshThumbIdeas(p, old, round)
+                TextAi(settings).freshThumbIdeas(p, old, round, channelLook.family)
             } catch (e: Exception) {
                 offline = true
-                YtTools.freshIdeas(p, old, round)
+                YtTools.freshIdeas(p, old, round, channelLook.family)
             }
             withContext(Dispatchers.Main) {
                 val cur = project ?: return@withContext
@@ -927,11 +927,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------- ChatGPT thumbnail maker ----------------
 
     /** The ChatGPT prompt for thumbnail idea [i]. */
+    /** My channel look for ChatGPT thumbnails (same for every video). */
+    var channelLook by mutableStateOf(com.gk.drawai.youtube.ThumbDesigns.load(app.filesDir))
+        private set
+
+    fun changeChannelLook(look: com.gk.drawai.youtube.ThumbDesigns.ChannelLook) {
+        channelLook = look
+        runCatching { com.gk.drawai.youtube.ThumbDesigns.save(getApplication<Application>().filesDir, look) }
+    }
+
+    /** The ideas with their ChatGPT design filled in (automatic ones differ per video, never twice in a video). */
+    fun designedIdeas(): List<com.gk.drawai.model.ThumbIdea> {
+        val p = project ?: return emptyList()
+        return com.gk.drawai.youtube.ThumbDesigns.assign(p.yt.thumbIdeas, p.id.hashCode(), channelLook.family)
+    }
+
+    fun setIdeaDesign(i: Int, design: String) = updateYt { yt ->
+        yt.copy(thumbIdeas = yt.thumbIdeas.mapIndexed { k, idea -> if (k == i) idea.copy(design = design) else idea })
+    }
+
     fun chatGptThumbPrompt(i: Int): String? {
         val p = project ?: return null
-        val idea = p.yt.thumbIdeas.getOrNull(i) ?: return null
+        val idea = designedIdeas().getOrNull(i) ?: return null
         val hasChar = p.yt.useCharacter && characters.poses().isNotEmpty()
-        return YtTools.chatGptThumbPrompt(idea, p.yt, p.yt.title.ifBlank { p.name }, hasChar)
+        return YtTools.chatGptThumbPrompt(idea, p.yt, p.yt.title.ifBlank { p.name }, hasChar, channelLook)
     }
 
     /**

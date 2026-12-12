@@ -76,17 +76,20 @@ object YtTools {
         "\"layout\": one of " + ThumbComposer.LAYOUTS.joinToString(", ") { "\"${it.first}\" (${it.third})" } + ", " +
         "\"text\": \"2-4 punchy words, in the kit language, like top YouTubers write (a shocking fact, a number, a question or a warning; never just the title)\", " +
         "\"highlight\": \"the 1-2 most powerful words of that text\", " +
-        "\"left\": \"VERSUS: left label like NOOB, DAY 1, OFF, BEFORE / STATS: first card label like Views\", " +
-        "\"right\": \"VERSUS: right label like PRO, DAY 30, ON, AFTER / STATS: second card label like Revenue\", " +
+        "\"left\": \"VERSUS/SPLIT: left label like NOOB, DAY 1, OFF, BEFORE / STATS: first card label like Views / WARNING: the 1-2 word sign like BEWARE! or KHATRA!\", " +
+        "\"right\": \"VERSUS/SPLIT: right label like PRO, DAY 30, ON, AFTER / STATS: second card label like Revenue / CASEFILE: the 1-word place or thing label like QATAR\", " +
         "\"leftNote\": \"short number for the left card like 27 Views or 90 kg (empty if none)\", " +
         "\"rightNote\": \"short number for the right card like 60K Views or 70 kg (empty if none)\", " +
-        "\"prompt\": \"in English: the topic picture shown in the cards - one clear striking subject or scene about the video (no people needed, no text)\"}"
+        "\"prompt\": \"in English: the topic picture shown in the cards - one clear striking subject or scene about the video (no people needed, no text)\", " +
+        "\"design\": one of " + ThumbDesigns.DESIGNS.joinToString(", ") { "\"${it.id}\" (${it.forAi})" } + ", " +
+        "\"elements\": \"in English: 2-3 concrete, recognisable visual things from the story for that design, comma separated (people types, objects, places, maps, symbols; specific to THIS video, never generic)\", " +
+        "\"mood\": \"in English: my expression and pose that fits (e.g. serious stare, shocked, worried hands on head, pointing at viewer, smirk, thumbs up)\"}"
 
     /**
      * The full request for an AI chat (ChatGPT / Gemini / Claude, or the app's own key):
      * 5 titles, description, tags, hashtags and 3 thumbnail ideas, answered as JSON.
      */
-    fun kitRequest(p: Project, chapters: String): String = buildString {
+    fun kitRequest(p: Project, chapters: String, family: String = "MIX"): String = buildString {
         append("You are a YouTube growth expert. Make the upload kit for my video from its script below.\n")
         append(languageRule(p.yt.language)).append("\n")
         append("Reply ONLY with one JSON object, no other text, in exactly this shape:\n")
@@ -100,6 +103,7 @@ object YtTools {
         // a different set of layouts for every video, so the channel never looks the same twice
         val suggest = varied(List(3) { com.gk.drawai.model.ThumbIdea("", layout = "") }, p.id.hashCode()).joinToString(", ") { it.layout }
         append("For this video use these 3 layouts, one per idea: ").append(suggest).append(" (swap one only if it really does not fit the topic).\n")
+        append("And these 3 designs, one per idea: ").append(ThumbDesigns.designsFor(p.id.hashCode(), family).joinToString(", ")).append(" (swap one only if it really does not fit).\n")
         if (chapters.isNotBlank()) append("\nThe app adds these chapters to the description by itself, do not repeat them:\n").append(chapters).append("\n")
         val name = p.name.takeIf { !it.startsWith("Video ") && !it.startsWith("New Video") }
         if (name != null) append("\nWorking title: ").append(name).append("\n")
@@ -117,6 +121,8 @@ object YtTools {
                         layout = it.optString("layout").trim().uppercase(java.util.Locale.ROOT),
                         left = it.optString("left").trim(), right = it.optString("right").trim(),
                         leftNote = it.optString("leftNote").trim(), rightNote = it.optString("rightNote").trim(),
+                        design = it.optString("design").trim().uppercase(java.util.Locale.ROOT),
+                        elements = it.optString("elements").trim(), mood = it.optString("mood").trim(),
                     )
                 }
                 is String -> it.trim().takeIf { s -> s.isNotEmpty() }?.let { pr -> com.gk.drawai.model.ThumbIdea(pr) }
@@ -129,12 +135,13 @@ object YtTools {
      * Request for 3 FRESH thumbnail ideas (the 🔄 button): other words, another angle and another set of
      * layouts than [avoid]. [round] changes the layouts every time.
      */
-    fun ideasRequest(p: Project, avoid: List<com.gk.drawai.model.ThumbIdea>, round: Int): String = buildString {
+    fun ideasRequest(p: Project, avoid: List<com.gk.drawai.model.ThumbIdea>, round: Int, family: String = "MIX"): String = buildString {
         append("You are a YouTube thumbnail expert. Give me 3 NEW thumbnail ideas for my video from its script below.\n")
         append(languageRule(p.yt.language)).append("\n")
         append("Reply ONLY with one JSON object, no other text, in exactly this shape:\n")
         append("{ \"thumbnails\": [3 ideas, each with a DIFFERENT layout, each ").append(THUMB_SPEC).append("] }\n")
         append("For these 3 ideas use these layouts, one per idea: ").append(roundLayouts(p, round)).append(".\n")
+        append("And these designs, one per idea: ").append(ThumbDesigns.designsFor(p.id.hashCode() + round * 3, family).joinToString(", ")).append(".\n")
         val old = avoid.map { it.text }.filter { it.isNotBlank() }
         if (old.isNotEmpty()) append("I did NOT like these texts, so do not repeat them or their words: ")
             .append(old.joinToString(" | ") { "\"$it\"" }).append(".\n")
@@ -167,7 +174,7 @@ object YtTools {
      * Offline 🔄: 3 new thumbnail ideas from the script's key words with fresh hook texts, another set of
      * layouts and another scene as the topic picture, never repeating a text from [avoid].
      */
-    fun freshIdeas(p: Project, avoid: List<com.gk.drawai.model.ThumbIdea>, round: Int): List<com.gk.drawai.model.ThumbIdea> {
+    fun freshIdeas(p: Project, avoid: List<com.gk.drawai.model.ThumbIdea>, round: Int, family: String = "MIX"): List<com.gk.drawai.model.ThumbIdea> {
         val rnd = kotlin.random.Random(p.id.hashCode() * 31 + round)
         val script = p.script
         val lang = when {
@@ -209,6 +216,7 @@ object YtTools {
             else -> listOf("WRONG" to "RIGHT", "BEFORE" to "AFTER", "MYTH" to "FACT") }
         val scenes = p.scenes.mapNotNull { it.text.takeIf { t -> t.isNotBlank() } }.ifEmpty { listOf(p.yt.title.ifBlank { keys.first() }) }
         val layouts = roundLayouts(p, round).split(", ")
+        val designs = ThumbDesigns.designsFor(p.id.hashCode() + round * 3, family)
         val order = hooks.indices.shuffled(rnd)
         var h = 0
         return layouts.mapIndexed { i, layout ->
@@ -226,6 +234,7 @@ object YtTools {
                 left = if (layout == "VERSUS") l else if (layout == "STATS") (if (lang == "en") "Before" else "Pehle") else "",
                 right = if (layout == "VERSUS") r else if (layout == "STATS") (if (lang == "en") "After" else "Baad") else "",
                 leftNote = if (layout == "STATS") (num ?: "1X") else "", rightNote = if (layout == "STATS") "10X" else "",
+                design = designs[i % designs.size],
             )
         }
     }
@@ -296,64 +305,15 @@ object YtTools {
         Triple("COMIC", "Comic", "comic book pop-art illustration, bold ink outlines, halftone dots, dramatic speed lines, punchy colours"),
     )
 
-    private fun colourName(c: Int): String {
-        val r = Color.red(c); val g = Color.green(c); val b = Color.blue(c)
-        return when {
-            r > 200 && g > 200 && b > 200 -> "white"
-            r > 200 && g > 150 && b < 90 -> "golden yellow"
-            r > 200 && g < 110 && b < 110 -> "bright red"
-            r > 200 && g < 110 && b > 100 -> "hot pink"
-            g > 180 && b > 180 && r < 100 -> "electric cyan"
-            g > 180 && r < 160 && b < 120 -> "neon green"
-            else -> "golden yellow"
-        }
-    }
-
     /**
-     * A complete prompt for ChatGPT (or Gemini) image making: the whole thumbnail — layout, the exact words,
-     * the cards and numbers — with the user's character taken from the picture attached in the same message.
+     * A complete prompt for ChatGPT (or Gemini) image making: the whole thumbnail in one of the
+     * [ThumbDesigns], with the user's character from the picture attached in the same message and the
+     * channel signature from [look].
      */
-    fun chatGptThumbPrompt(idea: com.gk.drawai.model.ThumbIdea, yt: YtKit, videoTitle: String, withCharacter: Boolean): String {
-        val accent = colourName(yt.thumbColor)
-        val text = idea.text.ifBlank { videoTitle }.trim()
-        val hl = idea.highlight.trim()
-        val who = if (withCharacter) "my character from the attached image" else "a charismatic presenter character"
-        val keep = if (withCharacter) "Use the attached image ONLY as the reference for my character: keep exactly the same face, hair, beard, skin tone, " +
-            "glasses, outfit and art style, so viewers recognise the same person in every video. Do not copy the background of the attached image. " else ""
-        val topic = idea.prompt.trim().trimEnd('.')
-        fun note(n: String, up: Boolean) = if (n.isBlank()) "" else " with a small dark rounded badge showing \"$n\" and a ${if (up) "green up" else "red down"} arrow icon"
-        val layout = when (idea.layout) {
-            "VERSUS" -> "Comparison layout. Left side: the label \"${idea.left.ifBlank { "BEFORE" }}\" in bold glowing red letters above a tilted rounded card showing the bad/before version of: $topic, slightly greyed out${note(idea.leftNote, false)}. " +
-                "Right side: the label \"${idea.right.ifBlank { "AFTER" }}\" in bold glowing $accent letters above a tilted rounded card showing the good/after version, bright and vivid${note(idea.rightNote, true)}. " +
-                "Centre: $who, waist-up, pointing up with the index finger, confident. " + (if (text.isNotBlank()) "Top: the title \"$text\" in huge bold glowing $accent 3D letters" + (if (hl.isNotBlank()) ", the word(s) \"$hl\" in dark letters on a $accent box." else ".") else "")
-            "SIDE" -> "Left 55%: the words \"$text\" stacked in 2-3 lines of huge heavy white letters with a thick black outline" +
-                (if (hl.isNotBlank()) ", the word(s) \"$hl\" in dark letters on a slightly tilted $accent box" else "") +
-                ". Right side: $who, waist-up, pointing towards the words, with a $accent rim light. Bottom: glowing $accent audio-equaliser bars. Small hint of the topic ($topic) in the background."
-            "SCREEN" -> "Left: $who, waist-up, pointing at the screen with an excited face. Right: a big modern monitor/screen with a thin dark bezel showing: $topic. " +
-                "Top right: the title \"$text\"" + (if (hl.isNotBlank()) " with \"$hl\" in glowing $accent 3D letters and the other words in white" else " in glowing $accent 3D letters") + ". A thin $accent glow line under the screen."
-            "STATS" -> "Top: the title \"$text\" in huge bold glowing $accent 3D letters" + (if (hl.isNotBlank()) ", the word(s) \"$hl\" the brightest" else "") + ". Left: a tilted rounded picture card showing: $topic. Centre: $who, waist-up, pointing at the result cards. " +
-                "Right: two dark dashboard cards, the first labelled \"${idea.left.ifBlank { "Views" }}\" with the big number \"${idea.leftNote.ifBlank { "10X" }}\", " +
-                "the second labelled \"${idea.right.ifBlank { "Result" }}\" with the big number \"${idea.rightNote.ifBlank { "100%" }}\", each with a small green up-arrow icon. A thin white curved arrow from the character to the cards."
-            "BIGWORD" -> "Top: the single huge word \"$text\" in shiny 3D metallic $accent letters with depth, glow and a few sparkles, filling the width. " +
-                "Below it, overlapping the bottom of the letters: $who, waist-up, calm and confident. Subtle hint of the topic ($topic) in the dark background."
-            else -> "Top: the title \"$text\" in huge bold glowing $accent 3D letters across the full width" + (if (hl.isNotBlank()) ", the word(s) \"$hl\" the brightest" else "") + ". " +
-                "Centre: $who, waist-up, pointing up with the index finger, facing the viewer. Left and right: two slightly tilted rounded picture cards with glowing borders showing: $topic" +
-                (if (idea.leftNote.isNotBlank()) ". Left card has a small dark rounded badge \"${idea.leftNote}\" with a red down arrow" else "") +
-                (if (idea.rightNote.isNotBlank()) ". Right card has a small dark rounded badge \"${idea.rightNote}\" with a green up arrow" else "") + "."
-        }
-        val style = THUMB_STYLES.firstOrNull { it.first == yt.thumbStyle }?.third ?: ""
-        return buildString {
-            append("Create a YouTube thumbnail image, landscape 16:9 (1280x720).\n\n")
-            append(keep)
-            append("\n\nLayout: ").append(layout).append("\n\n")
-            append("Look: dark cinematic background with soft blurred bokeh lights and a $accent glow behind the character, high contrast, vivid saturated colours, ")
-            append("sharp details, polished professional creator style like top tech/education YouTube channels. ")
-            if (!withCharacter && style.isNotBlank()) append("Art style: $style. ")
-            append("Everything big and readable on a small phone screen.\n\n")
-            append("Text rules: write ONLY the words given in quotes above, spelled exactly like that, nothing else — no extra words, no logos, no watermark.")
-            if (text.any { it in '\u0900'..'\u097F' }) append(" The words are in Hindi (Devanagari) — render every letter and matra correctly.")
-        }.replace(Regex("\n{3,}"), "\n\n").trim()
-    }
+    fun chatGptThumbPrompt(
+        idea: com.gk.drawai.model.ThumbIdea, yt: YtKit, videoTitle: String, withCharacter: Boolean,
+        look: ThumbDesigns.ChannelLook = ThumbDesigns.ChannelLook(), fallbackDesign: String = "COLLAGE",
+    ): String = ThumbDesigns.prompt(idea, look, yt.title.ifBlank { videoTitle }, withCharacter, fallbackDesign)
 
     /** Image prompt for the topic picture of a thumbnail idea (shown in cards and as the blurred background). */
     fun thumbPrompt(idea: String, style: String, @Suppress("UNUSED_PARAMETER") pos: String = ""): String {

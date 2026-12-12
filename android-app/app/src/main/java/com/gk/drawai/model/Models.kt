@@ -423,9 +423,16 @@ data class ThumbIdea(
     val rightNote: String = "",
     /** Which character pose (-1 = automatic). */
     val pose: Int = -1,
+    /** ChatGPT thumbnail design (see ThumbDesigns.DESIGNS); empty = automatic. */
+    val design: String = "",
+    /** 2-3 concrete things from the story to show (for the ChatGPT prompt). */
+    val elements: String = "",
+    /** My character's expression / pose for this thumbnail. */
+    val mood: String = "",
 ) {
     fun toJson(): JSONObject = JSONObject().put("prompt", prompt).put("text", text).put("file", file ?: JSONObject.NULL).put("highlight", highlight)
         .put("layout", layout).put("left", left).put("right", right).put("leftNote", leftNote).put("rightNote", rightNote).put("pose", pose)
+        .put("design", design).put("elements", elements).put("mood", mood)
 
     companion object {
         fun fromJson(o: JSONObject) = ThumbIdea(
@@ -434,6 +441,7 @@ data class ThumbIdea(
             o.optString("highlight"),
             o.optString("layout", "HERO"), o.optString("left"), o.optString("right"),
             o.optString("leftNote"), o.optString("rightNote"), o.optInt("pose", -1),
+            o.optString("design"), o.optString("elements"), o.optString("mood"),
         )
     }
 }
