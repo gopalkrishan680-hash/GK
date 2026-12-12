@@ -77,6 +77,28 @@ class YtKitTest {
     }
 
     @Test
+    fun chatGptPromptKeepsCharacterAndText() {
+        val idea = com.gk.drawai.model.ThumbIdea(prompt = "a sugar cube and an apple", text = "SUGAR KA SACH", highlight = "SACH",
+            layout = "VERSUS", left = "WRONG", right = "RIGHT", leftNote = "-40%", rightNote = "+80%")
+        val yt = YtKit()
+        val withChar = YtTools.chatGptThumbPrompt(idea, yt, "Video", true)
+        assertTrue(withChar, withChar.contains("\"SUGAR KA SACH\""))
+        assertTrue(withChar.contains("attached image"))
+        assertTrue(withChar.contains("same face"))
+        assertTrue(withChar.contains("\"WRONG\"") && withChar.contains("\"RIGHT\"") && withChar.contains("-40%"))
+        assertTrue(withChar.contains("16:9"))
+        assertTrue(!withChar.contains("\n\n\n"))
+        val noChar = YtTools.chatGptThumbPrompt(idea, yt, "Video", false)
+        assertTrue(!noChar.contains("attached image"))
+        assertTrue(noChar.contains("presenter"))
+        for (l in com.gk.drawai.youtube.ThumbComposer.LAYOUTS.map { it.first }) {
+            val t = YtTools.chatGptThumbPrompt(idea.copy(layout = l), yt, "Video", true)
+            assertTrue(l, t.length > 300 && t.contains("SUGAR KA SACH") && (l == "BIGWORD" || t.contains("\"SACH\"")))
+        }
+        println(withChar)
+    }
+
+    @Test
     fun promptAsksForStylisedPictureWithRoom() {
         val pr = YtTools.thumbPrompt("worried man with a glucometer", "CARTOON3D", "LEFT")
         assertTrue(pr.contains("3D cartoon") && pr.contains("NOT a photograph"))

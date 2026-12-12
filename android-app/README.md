@@ -116,6 +116,8 @@ appears exactly when its original words are spoken. Texts you type yourself are 
 - Chapters (timestamps) made automatically from the synced scenes.
 - Thumbnail maker (1280x720): pick a scene image, big outlined text, colour; save or share.
 - Subtitles `.srt` for YouTube Studio.
+- **My character + creator thumbnails:** upload your own character once; 6 layouts (hero, before/after, side, screen, stats, big word) change per video.
+- **🤖 Make the thumbnail in ChatGPT:** each idea gets a ready image prompt. "Send to ChatGPT" opens the ChatGPT app with the prompt and your character picture attached (the prompt is copied too). ChatGPT draws the thumbnail with the same character; save it and tap "Use ChatGPT's thumbnail" to bring it back (cropped to 1280x720).
 
 ## How to use
 

@@ -62,6 +62,7 @@ fun LazyListScope.youTubeTab(vm: MainViewModel, ctx: Context) {
     item { KitSection(vm) }
     item { CharacterSection(vm) }
     item { ThumbIdeasSection(vm) }
+    item { ChatGptThumbSection(vm, ctx) }
     item { ChaptersSection(vm) }
     item { ThumbnailSection(vm, ctx) }
     item { SubtitlesSection(vm, ctx) }
@@ -376,6 +377,7 @@ private fun ThumbnailSection(vm: MainViewModel, ctx: Context) {
     val p = vm.project ?: return
     val yt = p.yt
     val withImages = p.scenes.filter { it.imageFile != null }
+    val usingIdea = yt.thumbPick in yt.thumbIdeas.indices || yt.thumbPick == com.gk.drawai.model.CUSTOM_THUMB
     // Re-render the preview a moment after the user stops typing
     val thumb by produceState<Bitmap?>(null, yt, vm.imageVersion, vm.characterVersion) {
         delay(250)
@@ -389,11 +391,11 @@ private fun ThumbnailSection(vm: MainViewModel, ctx: Context) {
         if (withImages.isEmpty()) {
             Text("Make some scene images first to use as the background.", style = MaterialTheme.typography.bodySmall)
         } else {
-            Text(if (yt.thumbPick in yt.thumbIdeas.indices) "Or a simple thumbnail on a scene picture:" else "Background",
+            Text(if (usingIdea) "Or a simple thumbnail on a scene picture:" else "Background",
                 style = MaterialTheme.typography.labelLarge)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(withImages, key = { it.id }) { s ->
-                    val selected = yt.thumbPick !in yt.thumbIdeas.indices && s.id == (yt.thumbSceneId ?: withImages.first().id)
+                    val selected = !usingIdea && s.id == (yt.thumbSceneId ?: withImages.first().id)
                     Box(
                         Modifier.width(if (p.imageAspect == Aspect.PORTRAIT) 50.dp else 96.dp)
                             .aspectRatio(p.imageAspect.widthOverHeight)
@@ -405,9 +407,9 @@ private fun ThumbnailSection(vm: MainViewModel, ctx: Context) {
             }
         }
         Spacer(Modifier.height(8.dp))
-        val usingIdea = yt.thumbPick in yt.thumbIdeas.indices
         if (usingIdea) Text(
-            "Using thumbnail idea ${yt.thumbPick + 1} — edit it above. Tap a scene picture to make a simple one instead.",
+            (if (yt.thumbPick == com.gk.drawai.model.CUSTOM_THUMB) "Using the thumbnail from ChatGPT." else "Using thumbnail idea ${yt.thumbPick + 1} — edit it above.") +
+                " Tap a scene picture to make a simple one instead.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
         )
         if (!usingIdea) OutlinedTextField(
@@ -466,5 +468,99 @@ private fun TextPosChips(vm: MainViewModel) {
         listOf("LEFT" to "Left", "RIGHT" to "Right", "BOTTOM" to "Bottom").forEach { (key, label) ->
             FilterChip(yt.thumbPos == key, { vm.updateYt { it.copy(thumbPos = key) } }, label = { Text(label) })
         }
+    }
+}
+
+/**
+ * Sends a prompt (and the character picture, if any) straight into ChatGPT — or any app via [pkg] = null.
+ * The prompt is also copied, because some apps keep only the picture.
+ */
+private fun sendToChat(ctx: Context, vm: MainViewModel, prompt: String, image: java.io.File?, pkg: String?) {
+    vm.copyToClipboard("Thumbnail prompt", prompt)
+    val i = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        if (image != null) {
+            type = "image/jpeg"
+            putExtra(android.content.Intent.EXTRA_STREAM, androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", image))
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } else type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_TEXT, prompt)
+    }
+    if (pkg != null) {
+        val direct = android.content.Intent(i).setPackage(pkg)
+        try {
+            ctx.startActivity(direct)
+            vm.message = "Prompt copied too — if the chat box is empty, long-press it → Paste"
+            return
+        } catch (e: android.content.ActivityNotFoundException) {
+            vm.message = "ChatGPT app not found — pick an app (or open chatgpt.com and paste the prompt)"
+        }
+    }
+    ctx.startActivity(android.content.Intent.createChooser(i, "Send the thumbnail prompt"))
+}
+
+/** 🤖 ChatGPT thumbnail maker: ready prompts + your character picture → ChatGPT makes the thumbnail. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChatGptThumbSection(vm: MainViewModel, ctx: Context) {
+    val p = vm.project ?: return
+    val yt = p.yt
+    val hasChar = remember(vm.characterVersion) { vm.characterPoses().isNotEmpty() }
+    var open by remember { mutableStateOf(-1) }
+    val pickBack = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
+    ) { it?.let(vm::importChatGptThumb) }
+    YtCard("🤖 Make the thumbnail in ChatGPT") {
+        Text(
+            "1. Tap “Send to ChatGPT” on an idea: the full prompt" + (if (hasChar && yt.useCharacter) " and your character picture go" else " goes") +
+                " into ChatGPT together.\n2. Press send in ChatGPT — it draws the whole thumbnail" + (if (hasChar && yt.useCharacter) " with your character" else "") +
+                ".\n3. Save the picture from ChatGPT, then tap “Use ChatGPT's thumbnail” below.",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        if (!hasChar) Text(
+            "Tip: add your character in “My character” above — then ChatGPT puts the same face in every thumbnail.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error
+        )
+        if (yt.thumbIdeas.isEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Text("First make the kit (A, B or C at the top) — it gives 3 thumbnail ideas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+        }
+        yt.thumbIdeas.forEachIndexed { i, idea ->
+            Spacer(Modifier.height(10.dp))
+            val name = com.gk.drawai.youtube.ThumbComposer.LAYOUTS.firstOrNull { it.first == idea.layout }?.second ?: idea.layout
+            Text("Idea ${i + 1} · $name · “${idea.text.ifBlank { yt.title }}”", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    vm.chatGptThumbPrompt(i)?.let { sendToChat(ctx, vm, it, vm.characterForChat(i), "com.openai.chatgpt") }
+                }) { Text("Send to ChatGPT") }
+                OutlinedButton(onClick = {
+                    vm.chatGptThumbPrompt(i)?.let { sendToChat(ctx, vm, it, vm.characterForChat(i), null) }
+                }) { Text("Share…") }
+                TextButton(onClick = { vm.chatGptThumbPrompt(i)?.let { vm.copyToClipboard("Thumbnail prompt", it) } }) { Text("Copy prompt") }
+                TextButton(onClick = { open = if (open == i) -1 else i }) { Text(if (open == i) "Hide" else "See prompt") }
+            }
+            if (open == i) Text(
+                vm.chatGptThumbPrompt(i) ?: "", style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)).padding(8.dp)
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        val custom = yt.customThumb?.let { vm.store.file(p, it) }?.takeIf { it.exists() }
+        if (custom != null) {
+            val used = yt.thumbPick == com.gk.drawai.model.CUSTOM_THUMB
+            Text("From ChatGPT" + if (used) "  ✅ used" else "  (tap to use)", style = MaterialTheme.typography.labelLarge)
+            Box(
+                Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp))
+                    .border(BorderStroke(if (used) 4.dp else 1.dp, if (used) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline), RoundedCornerShape(10.dp))
+                    .clickable { vm.updateYt { it.copy(thumbPick = com.gk.drawai.model.CUSTOM_THUMB) } }
+            ) { Thumb(custom, vm.imageVersion, Modifier.fillMaxSize()) }
+            Spacer(Modifier.height(6.dp))
+        }
+        FilledTonalButton(onClick = {
+            pickBack.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }, modifier = Modifier.fillMaxWidth()) { Text(if (custom == null) "🖼 Use ChatGPT's thumbnail" else "🖼 Use another ChatGPT thumbnail") }
+        Text(
+            "It becomes your thumbnail below — save it to the gallery or share it from there.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+        )
     }
 }

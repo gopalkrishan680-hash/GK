@@ -438,6 +438,9 @@ data class ThumbIdea(
     }
 }
 
+/** thumbPick value: use the thumbnail brought back from ChatGPT. */
+const val CUSTOM_THUMB = -2
+
 data class YtKit(
     val titles: List<String> = emptyList(),
     val title: String = "",
@@ -461,6 +464,8 @@ data class YtKit(
     val thumbPos: String = "LEFT",
     /** Put the channel character (My character) into the thumbnails. */
     val useCharacter: Boolean = true,
+    /** A finished thumbnail brought back from ChatGPT (file in the project); used when thumbPick == CUSTOM_THUMB. */
+    val customThumb: String? = null,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("titles", JSONArray().apply { titles.forEach { put(it) } })
@@ -468,7 +473,7 @@ data class YtKit(
         .put("language", language).put("thumbText", thumbText)
         .put("thumbSceneId", thumbSceneId ?: JSONObject.NULL).put("thumbColor", thumbColor)
         .put("thumbIdeas", JSONArray().apply { thumbIdeas.forEach { put(it.toJson()) } }).put("thumbPick", thumbPick)
-        .put("thumbHighlight", thumbHighlight).put("thumbStyle", thumbStyle).put("thumbPos", thumbPos).put("useCharacter", useCharacter)
+        .put("thumbHighlight", thumbHighlight).put("thumbStyle", thumbStyle).put("thumbPos", thumbPos).put("useCharacter", useCharacter).put("customThumb", customThumb ?: JSONObject.NULL)
 
     companion object {
         fun fromJson(o: JSONObject) = YtKit(
@@ -484,6 +489,7 @@ data class YtKit(
             thumbStyle = o.optString("thumbStyle", "CARTOON3D"),
             thumbPos = o.optString("thumbPos", "LEFT"),
             useCharacter = o.optBoolean("useCharacter", true),
+            customThumb = if (o.isNull("customThumb")) null else o.optString("customThumb").takeIf { it.isNotBlank() },
         )
     }
 }

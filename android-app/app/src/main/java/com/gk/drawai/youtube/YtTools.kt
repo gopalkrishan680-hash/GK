@@ -185,6 +185,65 @@ object YtTools {
         Triple("COMIC", "Comic", "comic book pop-art illustration, bold ink outlines, halftone dots, dramatic speed lines, punchy colours"),
     )
 
+    private fun colourName(c: Int): String {
+        val r = Color.red(c); val g = Color.green(c); val b = Color.blue(c)
+        return when {
+            r > 200 && g > 200 && b > 200 -> "white"
+            r > 200 && g > 150 && b < 90 -> "golden yellow"
+            r > 200 && g < 110 && b < 110 -> "bright red"
+            r > 200 && g < 110 && b > 100 -> "hot pink"
+            g > 180 && b > 180 && r < 100 -> "electric cyan"
+            g > 180 && r < 160 && b < 120 -> "neon green"
+            else -> "golden yellow"
+        }
+    }
+
+    /**
+     * A complete prompt for ChatGPT (or Gemini) image making: the whole thumbnail — layout, the exact words,
+     * the cards and numbers — with the user's character taken from the picture attached in the same message.
+     */
+    fun chatGptThumbPrompt(idea: com.gk.drawai.model.ThumbIdea, yt: YtKit, videoTitle: String, withCharacter: Boolean): String {
+        val accent = colourName(yt.thumbColor)
+        val text = idea.text.ifBlank { videoTitle }.trim()
+        val hl = idea.highlight.trim()
+        val who = if (withCharacter) "my character from the attached image" else "a charismatic presenter character"
+        val keep = if (withCharacter) "Use the attached image ONLY as the reference for my character: keep exactly the same face, hair, beard, skin tone, " +
+            "glasses, outfit and art style, so viewers recognise the same person in every video. Do not copy the background of the attached image. " else ""
+        val topic = idea.prompt.trim().trimEnd('.')
+        fun note(n: String, up: Boolean) = if (n.isBlank()) "" else " with a small dark rounded badge showing \"$n\" and a ${if (up) "green up" else "red down"} arrow icon"
+        val layout = when (idea.layout) {
+            "VERSUS" -> "Comparison layout. Left side: the label \"${idea.left.ifBlank { "BEFORE" }}\" in bold glowing red letters above a tilted rounded card showing the bad/before version of: $topic, slightly greyed out${note(idea.leftNote, false)}. " +
+                "Right side: the label \"${idea.right.ifBlank { "AFTER" }}\" in bold glowing $accent letters above a tilted rounded card showing the good/after version, bright and vivid${note(idea.rightNote, true)}. " +
+                "Centre: $who, waist-up, pointing up with the index finger, confident. " + (if (text.isNotBlank()) "Top: the title \"$text\" in huge bold glowing $accent 3D letters" + (if (hl.isNotBlank()) ", the word(s) \"$hl\" in dark letters on a $accent box." else ".") else "")
+            "SIDE" -> "Left 55%: the words \"$text\" stacked in 2-3 lines of huge heavy white letters with a thick black outline" +
+                (if (hl.isNotBlank()) ", the word(s) \"$hl\" in dark letters on a slightly tilted $accent box" else "") +
+                ". Right side: $who, waist-up, pointing towards the words, with a $accent rim light. Bottom: glowing $accent audio-equaliser bars. Small hint of the topic ($topic) in the background."
+            "SCREEN" -> "Left: $who, waist-up, pointing at the screen with an excited face. Right: a big modern monitor/screen with a thin dark bezel showing: $topic. " +
+                "Top right: the title \"$text\"" + (if (hl.isNotBlank()) " with \"$hl\" in glowing $accent 3D letters and the other words in white" else " in glowing $accent 3D letters") + ". A thin $accent glow line under the screen."
+            "STATS" -> "Top: the title \"$text\" in huge bold glowing $accent 3D letters" + (if (hl.isNotBlank()) ", the word(s) \"$hl\" the brightest" else "") + ". Left: a tilted rounded picture card showing: $topic. Centre: $who, waist-up, pointing at the result cards. " +
+                "Right: two dark dashboard cards, the first labelled \"${idea.left.ifBlank { "Views" }}\" with the big number \"${idea.leftNote.ifBlank { "10X" }}\", " +
+                "the second labelled \"${idea.right.ifBlank { "Result" }}\" with the big number \"${idea.rightNote.ifBlank { "100%" }}\", each with a small green up-arrow icon. A thin white curved arrow from the character to the cards."
+            "BIGWORD" -> "Top: the single huge word \"$text\" in shiny 3D metallic $accent letters with depth, glow and a few sparkles, filling the width. " +
+                "Below it, overlapping the bottom of the letters: $who, waist-up, calm and confident. Subtle hint of the topic ($topic) in the dark background."
+            else -> "Top: the title \"$text\" in huge bold glowing $accent 3D letters across the full width" + (if (hl.isNotBlank()) ", the word(s) \"$hl\" the brightest" else "") + ". " +
+                "Centre: $who, waist-up, pointing up with the index finger, facing the viewer. Left and right: two slightly tilted rounded picture cards with glowing borders showing: $topic" +
+                (if (idea.leftNote.isNotBlank()) ". Left card has a small dark rounded badge \"${idea.leftNote}\" with a red down arrow" else "") +
+                (if (idea.rightNote.isNotBlank()) ". Right card has a small dark rounded badge \"${idea.rightNote}\" with a green up arrow" else "") + "."
+        }
+        val style = THUMB_STYLES.firstOrNull { it.first == yt.thumbStyle }?.third ?: ""
+        return buildString {
+            append("Create a YouTube thumbnail image, landscape 16:9 (1280x720).\n\n")
+            append(keep)
+            append("\n\nLayout: ").append(layout).append("\n\n")
+            append("Look: dark cinematic background with soft blurred bokeh lights and a $accent glow behind the character, high contrast, vivid saturated colours, ")
+            append("sharp details, polished professional creator style like top tech/education YouTube channels. ")
+            if (!withCharacter && style.isNotBlank()) append("Art style: $style. ")
+            append("Everything big and readable on a small phone screen.\n\n")
+            append("Text rules: write ONLY the words given in quotes above, spelled exactly like that, nothing else — no extra words, no logos, no watermark.")
+            if (text.any { it in '\u0900'..'\u097F' }) append(" The words are in Hindi (Devanagari) — render every letter and matra correctly.")
+        }.replace(Regex("\n{3,}"), "\n\n").trim()
+    }
+
     /** Image prompt for the topic picture of a thumbnail idea (shown in cards and as the blurred background). */
     fun thumbPrompt(idea: String, style: String, @Suppress("UNUSED_PARAMETER") pos: String = ""): String {
         val look = THUMB_STYLES.firstOrNull { it.first == style }?.third ?: THUMB_STYLES.first().third

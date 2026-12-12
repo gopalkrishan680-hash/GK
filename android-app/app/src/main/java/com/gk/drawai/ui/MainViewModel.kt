@@ -881,6 +881,59 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return com.gk.drawai.youtube.ThumbComposer.compose(spec, pic, sceneCards(p, 3), pose)
     }
 
+    // ---------------- ChatGPT thumbnail maker ----------------
+
+    /** The ChatGPT prompt for thumbnail idea [i]. */
+    fun chatGptThumbPrompt(i: Int): String? {
+        val p = project ?: return null
+        val idea = p.yt.thumbIdeas.getOrNull(i) ?: return null
+        val hasChar = p.yt.useCharacter && characters.poses().isNotEmpty()
+        return YtTools.chatGptThumbPrompt(idea, p.yt, p.yt.title.ifBlank { p.name }, hasChar)
+    }
+
+    /**
+     * The character picture to attach in ChatGPT: the chosen pose on a plain light background
+     * (a cut-out with transparency can show up black in some apps). Null when there is no character.
+     */
+    fun characterForChat(i: Int): File? {
+        val p = project ?: return null
+        if (!p.yt.useCharacter) return null
+        val poses = characters.poses()
+        if (poses.isEmpty()) return null
+        val idea = p.yt.thumbIdeas.getOrNull(i)
+        val k = if (idea != null && idea.pose >= 0) idea.pose else Math.floorMod(p.id.hashCode() + i * 7, poses.size)
+        val b = characters.load(poses[k % poses.size], 1024) ?: return null
+        val pad = b.height / 12
+        val out = Bitmap.createBitmap(b.width + 2 * pad, b.height + pad, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(out).apply { drawColor(android.graphics.Color.rgb(236, 236, 240)); drawBitmap(b, pad.toFloat(), pad.toFloat(), null) }
+        val f = File(app.cacheDir, "exports/my_character.jpg").apply { parentFile?.mkdirs() }
+        FileOutputStream(f).use { out.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+        return f
+    }
+
+    /** Brings the thumbnail made in ChatGPT back into the app (cropped to 1280x720) and uses it. */
+    fun importChatGptThumb(uri: Uri) = runTask("Adding your thumbnail…") {
+        val p = project ?: return@runTask
+        val bytes = app.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+        val src = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: error("This file is not a picture")
+        val out = Bitmap.createBitmap(1280, 720, Bitmap.Config.ARGB_8888)
+        val s = kotlin.math.max(1280f / src.width, 720f / src.height)
+        android.graphics.Canvas(out).drawBitmap(src, android.graphics.Matrix().apply {
+            postScale(s, s); postTranslate((1280 - src.width * s) / 2f, (720 - src.height * s) / 2f)
+        }, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+        val name = "thumb_chatgpt_${System.currentTimeMillis() / 1000}.jpg"
+        FileOutputStream(store.file(p, name)).use { out.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+        withContext(Dispatchers.Main) {
+            update(true) { cur ->
+                cur.yt.customThumb?.takeIf { it != name }?.let { store.file(cur, it).delete() }
+                cur.copy(yt = cur.yt.copy(customThumb = name, thumbPick = com.gk.drawai.model.CUSTOM_THUMB))
+            }
+            imageVersion++
+            message = if (kotlin.math.abs(src.width / src.height.toFloat() - 16f / 9f) > 0.05f)
+                "Thumbnail added ✓ (it was not 16:9, so the edges were cropped)" else "Thumbnail added ✓"
+        }
+    }
+
     /** Uses thumbnail idea [i] (its picture and its text) for the thumbnail. */
     fun pickThumbIdea(i: Int) = updateYt { yt ->
         val idea = yt.thumbIdeas.getOrNull(i)
@@ -890,6 +943,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Renders the thumbnail (call off the main thread). */
     fun renderThumbnail(p: Project): Bitmap {
+        if (p.yt.thumbPick == com.gk.drawai.model.CUSTOM_THUMB) {
+            p.yt.customThumb?.let { store.file(p, it) }?.takeIf { it.exists() }?.let { f -> BitmapFactory.decodeFile(f.path)?.let { return it } }
+        }
         if (p.yt.thumbPick in p.yt.thumbIdeas.indices) composeIdea(p, p.yt.thumbPick)?.let { return it }
         val idea = p.yt.thumbIdeas.getOrNull(p.yt.thumbPick)?.file?.let { store.file(p, it) }?.takeIf { it.exists() }
         val sceneId = p.yt.thumbSceneId ?: p.scenes.firstOrNull { it.imageFile != null }?.id
