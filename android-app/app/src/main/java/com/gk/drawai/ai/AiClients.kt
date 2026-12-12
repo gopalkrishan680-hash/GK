@@ -382,6 +382,14 @@ class TextAi(private val s: AppSettings) {
         }
     }
 
+    /** 🔄 3 fresh thumbnail ideas (texts + picture prompts) that differ from [avoid]. */
+    suspend fun freshThumbIdeas(project: Project, avoid: List<com.gk.drawai.model.ThumbIdea>, round: Int): List<com.gk.drawai.model.ThumbIdea> {
+        val request = com.gk.drawai.youtube.YtTools.ideasRequest(project, avoid, round)
+        return withRetry {
+            com.gk.drawai.youtube.YtTools.parseIdeas(chat("Follow the instructions exactly and reply only with JSON.", request, 0.95), project.id.hashCode() + round * 3)
+        }
+    }
+
     /** Translates the kit (titles, description, tags, hashtags, thumbnail texts) into [lang], keeping the meaning. */
     suspend fun translateKit(yt: com.gk.drawai.model.YtKit, lang: String): com.gk.drawai.model.YtKit {
         val src = JSONObject()

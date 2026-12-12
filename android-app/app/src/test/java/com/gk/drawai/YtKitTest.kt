@@ -77,6 +77,41 @@ class YtKitTest {
     }
 
     @Test
+    fun refreshGivesNewIdeas() {
+        val script = "Diabetes ek silent killer hai. Sugar zyada khane se diabetes ka risk badhta hai. 90% log iske signs ignore karte hain. Diabetes ko control karna mushkil nahi hai."
+        val p = Project(id = "abc", name = "Diabetes", script = script, yt = YtKit(title = "Diabetes ka sach"))
+        var avoid = YtTools.localKit(p).thumbIdeas
+        val seen = HashSet<String>()
+        for (round in 1..4) {
+            val fresh = YtTools.freshIdeas(p.copy(yt = p.yt.copy(thumbIdeas = avoid)), avoid, round)
+            assertEquals(3, fresh.size)
+            assertEquals(3, fresh.map { it.layout }.toSet().size)
+            for (f in fresh) {
+                assertTrue(f.text, f.text.isNotBlank() && avoid.none { it.text == f.text })
+                assertTrue(f.prompt.isNotBlank())
+            }
+            seen += fresh.map { it.layout }
+            println("round $round: " + fresh.joinToString(" | ") { "${it.layout}: ${it.text} [${it.highlight}] ${it.left}/${it.right}" })
+            avoid = fresh
+        }
+        assertTrue(seen.size >= 5)  // the layouts move on every round
+        // the AI request names the texts to avoid; its answer is read back
+        val req = YtTools.ideasRequest(p, avoid, 2)
+        assertTrue(req.contains("\"${avoid[0].text}\"") && req.contains("thumbnails") && req.contains(YtTools.roundLayouts(p, 2)))
+        val ideas = YtTools.parseIdeas("""```json
+            {"thumbnails":[{"layout":"HERO","text":"SUGAR = ZEHER?","highlight":"ZEHER","prompt":"sugar cubes"},
+            {"layout":"STATS","text":"90% IGNORE","prompt":"a blood sugar meter","left":"Sugar","leftNote":"300","right":"Normal","rightNote":"100"}]}```""", 1)
+        assertEquals(2, ideas.size)
+        assertEquals("SUGAR = ZEHER?", ideas[0].text)
+        assertEquals("300", ideas[1].leftNote)
+        // Hindi script → Devanagari texts, English → English
+        val hi = YtTools.freshIdeas(Project(script = "मधुमेह एक खतरनाक बीमारी है। मधुमेह में चीनी कम खाएं।"), emptyList(), 1)
+        assertTrue(hi.joinToString { it.text }, hi.all { Regex("[\\u0900-\\u097F]").containsMatchIn(it.text) })
+        val en = YtTools.freshIdeas(Project(script = "Saving money is easy when you track every expense and saving goal."), emptyList(), 1)
+        println("en: " + en.joinToString(" | ") { it.text } + "  hi: " + hi.joinToString(" | ") { it.text })
+    }
+
+    @Test
     fun chatGptPromptKeepsCharacterAndText() {
         val idea = com.gk.drawai.model.ThumbIdea(prompt = "a sugar cube and an apple", text = "SUGAR KA SACH", highlight = "SACH",
             layout = "VERSUS", left = "WRONG", right = "RIGHT", leftNote = "-40%", rightNote = "+80%")

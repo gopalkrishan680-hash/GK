@@ -732,6 +732,49 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private var ideaRound = 0
+
+    /**
+     * 🔄 New thumbnail texts + prompts: all 3 ideas, or only idea [only]. Asks the AI for fresh ones
+     * (other words, another angle, other layouts); without AI it makes new ones offline from the script.
+     */
+    fun refreshThumbIdeas(only: Int = -1) {
+        val p = project ?: return
+        if (p.script.isBlank()) { message = "Write the script first"; return }
+        val round = ++ideaRound
+        val old = p.yt.thumbIdeas
+        runTask(if (only >= 0) "New idea ${only + 1}…" else "Thinking of new thumbnail ideas…") {
+            var offline = false
+            val fresh = try {
+                TextAi(settings).freshThumbIdeas(p, old, round)
+            } catch (e: Exception) {
+                offline = true
+                YtTools.freshIdeas(p, old, round)
+            }
+            withContext(Dispatchers.Main) {
+                val cur = project ?: return@withContext
+                val now = cur.yt.thumbIdeas
+                val next = if (only in now.indices && now.size >= 1) {
+                    // keep the other ideas; take the fresh one whose layout the others do not use
+                    val others = now.filterIndexed { k, _ -> k != only }.map { it.layout }.toSet()
+                    val pick = fresh.firstOrNull { it.layout !in others && it.text != now[only].text } ?: fresh.first()
+                    now.toMutableList().also { it[only] = pick }
+                } else fresh
+                // drop the pictures of ideas that were replaced
+                now.forEachIndexed { k, idea -> if (idea.file != null && next.getOrNull(k)?.file != idea.file) store.file(cur, idea.file).delete() }
+                update(true) {
+                    it.copy(yt = it.yt.copy(
+                        thumbIdeas = next,
+                        thumbPick = if (it.yt.thumbPick == com.gk.drawai.model.CUSTOM_THUMB) it.yt.thumbPick
+                            else if (only >= 0 && it.yt.thumbPick != only) it.yt.thumbPick else -1,
+                    ))
+                }
+                message = (if (only >= 0) "Idea ${only + 1} is new ✓" else "3 new thumbnail ideas ✓") +
+                    if (offline) " (made offline — AI not reachable)" else ""
+            }
+        }
+    }
+
     /** Makes the picture of thumbnail idea [i] (or all ideas without a picture when i < 0). */
     fun makeThumbIdeas(i: Int) {
         val p = project ?: return

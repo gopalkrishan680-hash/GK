@@ -71,6 +71,17 @@ object YtTools {
         else -> "Write everything in the same language and the same script as the video script (Hindi in Devanagari stays Devanagari, Hinglish in Latin letters stays Hinglish, English stays English)."
     }
 
+    /** One thumbnail idea, as the AI should answer it (shared by the kit request and the "new ideas" request). */
+    private val THUMB_SPEC: String get() = "{" +
+        "\"layout\": one of " + ThumbComposer.LAYOUTS.joinToString(", ") { "\"${it.first}\" (${it.third})" } + ", " +
+        "\"text\": \"2-4 punchy words, in the kit language, like top YouTubers write (a shocking fact, a number, a question or a warning; never just the title)\", " +
+        "\"highlight\": \"the 1-2 most powerful words of that text\", " +
+        "\"left\": \"VERSUS: left label like NOOB, DAY 1, OFF, BEFORE / STATS: first card label like Views\", " +
+        "\"right\": \"VERSUS: right label like PRO, DAY 30, ON, AFTER / STATS: second card label like Revenue\", " +
+        "\"leftNote\": \"short number for the left card like 27 Views or 90 kg (empty if none)\", " +
+        "\"rightNote\": \"short number for the right card like 60K Views or 70 kg (empty if none)\", " +
+        "\"prompt\": \"in English: the topic picture shown in the cards - one clear striking subject or scene about the video (no people needed, no text)\"}"
+
     /**
      * The full request for an AI chat (ChatGPT / Gemini / Claude, or the app's own key):
      * 5 titles, description, tags, hashtags and 3 thumbnail ideas, answered as JSON.
@@ -84,15 +95,7 @@ object YtTools {
         append("  \"description\": \"a hook line, then 2-3 short paragraphs about what the viewer learns (use the main keywords naturally), then a line asking to like and subscribe\",\n")
         append("  \"tags\": [15 search tags people really type, mixing broad and specific, total under 450 characters],\n")
         append("  \"hashtags\": [5 hashtags in lowercase starting with #],\n")
-        append("  \"thumbnails\": [3 thumbnail ideas, each with a DIFFERENT layout, each {")
-        append("\"layout\": one of ").append(ThumbComposer.LAYOUTS.joinToString(", ") { "\"${it.first}\" (${it.third})" }).append(", ")
-        append("\"text\": \"2-4 punchy words, in the kit language, like top YouTubers write (a shocking fact, a number, a question or a warning; never just the title)\", ")
-        append("\"highlight\": \"the 1-2 most powerful words of that text\", ")
-        append("\"left\": \"VERSUS: left label like NOOB, DAY 1, OFF, BEFORE / STATS: first card label like Views\", ")
-        append("\"right\": \"VERSUS: right label like PRO, DAY 30, ON, AFTER / STATS: second card label like Revenue\", ")
-        append("\"leftNote\": \"short number for the left card like 27 Views or 90 kg (empty if none)\", ")
-        append("\"rightNote\": \"short number for the right card like 60K Views or 70 kg (empty if none)\", ")
-        append("\"prompt\": \"in English: the topic picture shown in the cards - one clear striking subject or scene about the video (no people needed, no text)\"}]\n")
+        append("  \"thumbnails\": [3 thumbnail ideas, each with a DIFFERENT layout, each ").append(THUMB_SPEC).append("]\n")
         append("}\n")
         // a different set of layouts for every video, so the channel never looks the same twice
         val suggest = varied(List(3) { com.gk.drawai.model.ThumbIdea("", layout = "") }, p.id.hashCode()).joinToString(", ") { it.layout }
@@ -101,6 +104,130 @@ object YtTools {
         val name = p.name.takeIf { !it.startsWith("Video ") && !it.startsWith("New Video") }
         if (name != null) append("\nWorking title: ").append(name).append("\n")
         append("\nScript:\n").append(p.script.trim().take(9000))
+    }
+
+    private fun ideasFrom(arr: org.json.JSONArray?, seed: Int): List<com.gk.drawai.model.ThumbIdea> =
+        arr?.let { arr ->
+        (0 until arr.length()).mapNotNull { i ->
+            val it = arr.opt(i)
+            when (it) {
+                is org.json.JSONObject -> it.optString("prompt").trim().takeIf { s -> s.isNotEmpty() }?.let { pr ->
+                    com.gk.drawai.model.ThumbIdea(
+                        pr, it.optString("text").trim(), highlight = it.optString("highlight").trim(),
+                        layout = it.optString("layout").trim().uppercase(java.util.Locale.ROOT),
+                        left = it.optString("left").trim(), right = it.optString("right").trim(),
+                        leftNote = it.optString("leftNote").trim(), rightNote = it.optString("rightNote").trim(),
+                    )
+                }
+                is String -> it.trim().takeIf { s -> s.isNotEmpty() }?.let { pr -> com.gk.drawai.model.ThumbIdea(pr) }
+                else -> null
+            }
+        }
+    }?.take(3)?.let { varied(it, seed) } ?: emptyList()
+
+    /**
+     * Request for 3 FRESH thumbnail ideas (the 🔄 button): other words, another angle and another set of
+     * layouts than [avoid]. [round] changes the layouts every time.
+     */
+    fun ideasRequest(p: Project, avoid: List<com.gk.drawai.model.ThumbIdea>, round: Int): String = buildString {
+        append("You are a YouTube thumbnail expert. Give me 3 NEW thumbnail ideas for my video from its script below.\n")
+        append(languageRule(p.yt.language)).append("\n")
+        append("Reply ONLY with one JSON object, no other text, in exactly this shape:\n")
+        append("{ \"thumbnails\": [3 ideas, each with a DIFFERENT layout, each ").append(THUMB_SPEC).append("] }\n")
+        append("For these 3 ideas use these layouts, one per idea: ").append(roundLayouts(p, round)).append(".\n")
+        val old = avoid.map { it.text }.filter { it.isNotBlank() }
+        if (old.isNotEmpty()) append("I did NOT like these texts, so do not repeat them or their words: ")
+            .append(old.joinToString(" | ") { "\"$it\"" }).append(".\n")
+        append("Try a different angle this time — ").append(ANGLES[Math.floorMod(round, ANGLES.size)])
+            .append(" — and a different topic picture than before").append(avoid.firstOrNull()?.prompt?.takeIf { it.isNotBlank() }?.let { " (before: ${it.take(120)})" } ?: "").append(".\n")
+        append("\nScript:\n").append(p.script.trim().take(9000))
+    }
+
+    private val ANGLES = listOf(
+        "a shocking fact or warning", "a big number or a result", "a question the viewer must click to answer",
+        "a myth vs truth twist", "a secret or something nobody tells you", "a mistake people make",
+    )
+
+    /** The 3 layouts for refresh round [round]: round 0 is the video's own set, later rounds move on. */
+    fun roundLayouts(p: Project, round: Int): String =
+        varied(List(3) { com.gk.drawai.model.ThumbIdea("", layout = "") }, p.id.hashCode() + round * 3).joinToString(", ") { it.layout }
+
+    /** Reads the answer to [ideasRequest]. */
+    fun parseIdeas(raw: String, seed: Int): List<com.gk.drawai.model.ThumbIdea> {
+        val text = raw.replace("```json", "").replace("```", "")
+        val a = text.indexOf('{')
+        val b = text.lastIndexOf('}')
+        require(a >= 0 && b > a) { "No JSON in the answer" }
+        val ideas = ideasFrom(org.json.JSONObject(text.substring(a, b + 1)).optJSONArray("thumbnails"), seed)
+        require(ideas.isNotEmpty()) { "The answer has no thumbnail ideas" }
+        return ideas
+    }
+
+    /**
+     * Offline 🔄: 3 new thumbnail ideas from the script's key words with fresh hook texts, another set of
+     * layouts and another scene as the topic picture, never repeating a text from [avoid].
+     */
+    fun freshIdeas(p: Project, avoid: List<com.gk.drawai.model.ThumbIdea>, round: Int): List<com.gk.drawai.model.ThumbIdea> {
+        val rnd = kotlin.random.Random(p.id.hashCode() * 31 + round)
+        val script = p.script
+        val lang = when {
+            p.yt.language == "English" -> "en"
+            p.yt.language == "Hindi" -> "hi"
+            p.yt.language == "Hinglish" -> "hn"
+            Regex("[\\u0900-\\u097F]").containsMatchIn(script) -> "hi"
+            Regex("\\b(hai|hain|ka|ki|ke|aur|nahi|kya|ko|se)\\b", RegexOption.IGNORE_CASE).findAll(script).count() >= 3 -> "hn"
+            else -> "en"
+        }
+        val stop = setOf("this", "that", "with", "from", "have", "your", "about", "will", "they", "them", "there", "their", "what", "when",
+            "which", "were", "been", "into", "more", "very", "also", "just", "like", "aur", "lekin", "kyunki", "agar", "jaise", "hota",
+            "hoti", "hote", "karte", "karta", "karna", "raha", "rahe", "wala", "wali", "unke", "inke", "apne", "apni", "sabse", "kuch",
+            "bahut", "bhi", "yeh", "woh", "hain", "nahi", "है", "हैं", "और", "में", "की", "के", "का", "को", "से", "यह", "वह", "भी", "नहीं",
+            "लेकिन", "क्योंकि", "अपने", "बहुत", "कुछ", "होता", "होती", "करते", "करना", "रहा", "रहे", "वाले", "जाता", "जाती",
+            // the hook words themselves are never the topic
+            "sach", "raaz", "khatra", "khatarnak", "galat", "sahi", "jhooth", "truth", "secret", "danger", "dangerous", "myth", "fact",
+            "wrong", "right", "सच", "राज़", "खतरा", "खतरनाक", "गलत", "सही", "असली")
+        val counts = Regex("[\\p{L}\\p{M}]{4,}").findAll((p.yt.title + " " + p.yt.title + " " + script).lowercase())
+            .map { it.value }.filter { it !in stop }.groupingBy { it }.eachCount()
+        // the main topic words: the most used, title words first (only the top 3 make good thumbnail words)
+        val titleWords = Regex("[\\p{L}\\p{M}]{4,}").findAll(p.yt.title.ifBlank { p.name }.lowercase()).map { it.value }.toSet()
+        val keys = counts.entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.key in titleWords && it.value > 1 }.thenByDescending { it.value })
+            .map { it.key }.take(3).ifEmpty { listOf("video") }
+        val num = Regex("\\d+[%xX]?").find(script)?.value
+        val used = avoid.flatMap { listOf(it.text.uppercase(java.util.Locale.ROOT)) }.toMutableSet()
+        fun up(t: String) = t.uppercase(java.util.Locale.ROOT)
+        val hooks: List<(String) -> Pair<String, String>> = when (lang) {
+            "hi" -> listOf({ k -> "$k का सच" to "सच" }, { k -> "$k से बचो!" to "बचो" }, { k -> "99% लोग गलत" to "गलत" },
+                { k -> "$k का राज़" to "राज़" }, { k -> "$k = खतरा?" to "खतरा" }, { k -> "ये गलती मत करो" to "गलती" }, { k -> "$k का असली सच" to "असली" })
+            "hn" -> listOf({ k -> "$k KA SACH" to "SACH" }, { k -> "$k SE BACHO!" to "BACHO" }, { k -> "99% LOG GALAT" to "GALAT" },
+                { k -> "$k KA RAAZ" to "RAAZ" }, { k -> "$k = KHATRA?" to "KHATRA" }, { k -> "YE GALTI MAT KARO" to "GALTI" },
+                { k -> "$k SACH YA JHOOTH?" to "JHOOTH" }, { k -> "KOI NAHI BATATA" to "NAHI" })
+            else -> listOf({ k -> "TRUTH ABOUT $k" to "TRUTH" }, { k -> "STOP $k!" to "STOP" }, { k -> "99% GET THIS WRONG" to "WRONG" },
+                { k -> "$k SECRET" to "SECRET" }, { k -> "$k = DANGER?" to "DANGER" }, { k -> "DON'T IGNORE THIS" to "IGNORE" },
+                { k -> "$k: MYTH OR FACT?" to "MYTH" }, { k -> "NOBODY TELLS YOU" to "NOBODY" })
+        }
+        val pairs = when (lang) { "hi" -> listOf("गलत" to "सही", "पहले" to "बाद में", "मिथक" to "सच"); "hn" -> listOf("GALAT" to "SAHI", "PEHLE" to "BAAD MEIN", "MYTH" to "SACH")
+            else -> listOf("WRONG" to "RIGHT", "BEFORE" to "AFTER", "MYTH" to "FACT") }
+        val scenes = p.scenes.mapNotNull { it.text.takeIf { t -> t.isNotBlank() } }.ifEmpty { listOf(p.yt.title.ifBlank { keys.first() }) }
+        val layouts = roundLayouts(p, round).split(", ")
+        val order = hooks.indices.shuffled(rnd)
+        var h = 0
+        return layouts.mapIndexed { i, layout ->
+            val key = up(if (i == 0 || layout == "BIGWORD") keys[Math.floorMod(round, min(2, keys.size))] else keys[Math.floorMod(round + i, keys.size)])
+            var text: String; var hl: String
+            var tries = 0
+            do {
+                val (t, x) = hooks[order[h++ % order.size]](key); text = up(t); hl = up(x); tries++
+            } while (text in used && tries < hooks.size * 2)
+            if (layout == "BIGWORD") { text = key; hl = "" }
+            used += text
+            val (l, r) = pairs[Math.floorMod(round + i, pairs.size)]
+            com.gk.drawai.model.ThumbIdea(
+                scenes[Math.floorMod(round * 3 + i, scenes.size)], text, highlight = hl, layout = layout,
+                left = if (layout == "VERSUS") l else if (layout == "STATS") (if (lang == "en") "Before" else "Pehle") else "",
+                right = if (layout == "VERSUS") r else if (layout == "STATS") (if (lang == "en") "After" else "Baad") else "",
+                leftNote = if (layout == "STATS") (num ?: "1X") else "", rightNote = if (layout == "STATS") "10X" else "",
+            )
+        }
     }
 
     /** Reads an AI answer (JSON, maybe inside ``` fences or with extra words) into the kit. */
@@ -119,23 +246,7 @@ object YtTools {
         val titles = list("titles").ifEmpty { listOfNotNull(o.optString("title").takeIf { it.isNotBlank() }) }
         require(titles.isNotEmpty() || o.has("description")) { "The answer has no titles or description" }
         val desc = o.optString("description").trim()
-        val ideas = o.optJSONArray("thumbnails")?.let { arr ->
-            (0 until arr.length()).mapNotNull { i ->
-                val it = arr.opt(i)
-                when (it) {
-                    is org.json.JSONObject -> it.optString("prompt").trim().takeIf { s -> s.isNotEmpty() }?.let { pr ->
-                        com.gk.drawai.model.ThumbIdea(
-                            pr, it.optString("text").trim(), highlight = it.optString("highlight").trim(),
-                            layout = it.optString("layout").trim().uppercase(java.util.Locale.ROOT),
-                            left = it.optString("left").trim(), right = it.optString("right").trim(),
-                            leftNote = it.optString("leftNote").trim(), rightNote = it.optString("rightNote").trim(),
-                        )
-                    }
-                    is String -> it.trim().takeIf { s -> s.isNotEmpty() }?.let { pr -> com.gk.drawai.model.ThumbIdea(pr) }
-                    else -> null
-                }
-            }
-        }?.take(3)?.let { varied(it, seed) } ?: emptyList()
+        val ideas = ideasFrom(o.optJSONArray("thumbnails"), seed)
         val hashtags = hashtags(list("hashtags"))
         return base.copy(
             titles = titles.ifEmpty { base.titles },

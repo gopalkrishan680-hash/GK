@@ -520,10 +520,15 @@ private fun ChatGptThumbSection(vm: MainViewModel, ctx: Context) {
             "Tip: add your character in “My character” above — then ChatGPT puts the same face in every thumbnail.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error
         )
-        if (yt.thumbIdeas.isEmpty()) {
-            Spacer(Modifier.height(6.dp))
-            Text("First make the kit (A, B or C at the top) — it gives 3 thumbnail ideas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+        Spacer(Modifier.height(6.dp))
+        FilledTonalButton(onClick = { open = -1; vm.refreshThumbIdeas() }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (yt.thumbIdeas.isEmpty()) "✨ Make 3 thumbnail ideas" else "🔄 New texts & prompts (all 3)")
         }
+        Text(
+            if (yt.thumbIdeas.isEmpty()) "Or make the kit (A, B or C at the top) — it gives 3 thumbnail ideas too."
+            else "Don't like them? Tap again for other words, another angle and other layouts — or 🔄 on one idea to change only that one.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+        )
         yt.thumbIdeas.forEachIndexed { i, idea ->
             Spacer(Modifier.height(10.dp))
             val name = com.gk.drawai.youtube.ThumbComposer.LAYOUTS.firstOrNull { it.first == idea.layout }?.second ?: idea.layout
@@ -537,6 +542,7 @@ private fun ChatGptThumbSection(vm: MainViewModel, ctx: Context) {
                 }) { Text("Share…") }
                 TextButton(onClick = { vm.chatGptThumbPrompt(i)?.let { vm.copyToClipboard("Thumbnail prompt", it) } }) { Text("Copy prompt") }
                 TextButton(onClick = { open = if (open == i) -1 else i }) { Text(if (open == i) "Hide" else "See prompt") }
+                TextButton(onClick = { vm.refreshThumbIdeas(i) }) { Text("🔄 New") }
             }
             if (open == i) Text(
                 vm.chatGptThumbPrompt(i) ?: "", style = MaterialTheme.typography.bodySmall,
