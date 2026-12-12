@@ -744,8 +744,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             for ((n, k) in todo.withIndex()) {
                 val idea = project?.yt?.thumbIdeas?.getOrNull(k) ?: continue
                 withContext(Dispatchers.Main) { busy = "Making thumbnail ${k + 1} (${n + 1}/${todo.size})…" }
-                val prompt = idea.prompt.trim() + ". YouTube thumbnail, 16:9, eye-catching, sharp focus, vivid colours, " +
-                    "strong contrast, clean uncluttered background, leave space for a big title, no text, no letters, no watermark."
+                val yt = project?.yt ?: p.yt
+                val prompt = YtTools.thumbPrompt(idea.prompt, yt.thumbStyle, yt.thumbPos)
                 val bmp = try {
                     gen.generate(prompt, com.gk.drawai.model.Aspect.LANDSCAPE, System.currentTimeMillis() % 100_000, large = true)
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -761,8 +761,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         if (old != null && old != name) store.file(cur, old).delete()
                         val ideas = cur.yt.thumbIdeas.mapIndexed { j, t -> if (j == k) t.copy(file = name) else t }
                         val pick = if (cur.yt.thumbPick < 0) k else cur.yt.thumbPick
+                        val first = cur.yt.thumbPick < 0 && ideas[k].text.isNotBlank()
                         cur.copy(yt = cur.yt.copy(thumbIdeas = ideas, thumbPick = pick,
-                            thumbText = if (cur.yt.thumbPick < 0 && ideas[k].text.isNotBlank()) ideas[k].text else cur.yt.thumbText))
+                            thumbText = if (first) ideas[k].text else cur.yt.thumbText,
+                            thumbHighlight = if (first) ideas[k].highlight else cur.yt.thumbHighlight))
                     }
                     imageVersion++
                 }
@@ -781,7 +783,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Uses thumbnail idea [i] (its picture and its text) for the thumbnail. */
     fun pickThumbIdea(i: Int) = updateYt { yt ->
         val idea = yt.thumbIdeas.getOrNull(i)
-        yt.copy(thumbPick = i, thumbText = idea?.text?.takeIf { it.isNotBlank() } ?: yt.thumbText)
+        yt.copy(thumbPick = i, thumbText = idea?.text?.takeIf { it.isNotBlank() } ?: yt.thumbText,
+            thumbHighlight = if (idea?.text?.isNotBlank() == true) idea.highlight else yt.thumbHighlight)
     }
 
     /** Renders the thumbnail (call off the main thread). */
@@ -790,7 +793,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val sceneId = p.yt.thumbSceneId ?: p.scenes.firstOrNull { it.imageFile != null }?.id
         val file = idea ?: p.scenes.firstOrNull { it.id == sceneId }?.imageFile?.let { store.file(p, it) }
         val bg = file?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
-        return YtTools.thumbnail(bg, p.yt.thumbText.ifBlank { p.yt.title }, p.yt.thumbColor)
+        return YtTools.thumbnail(bg, p.yt.thumbText.ifBlank { p.yt.title }, p.yt.thumbColor, p.yt.thumbHighlight, p.yt.thumbPos)
+    }
+
+    /** Thumbnail idea [i] as it would look finished (its picture + its own text). Off the main thread. */
+    fun renderThumbIdea(p: Project, i: Int): Bitmap? {
+        val idea = p.yt.thumbIdeas.getOrNull(i) ?: return null
+        val f = idea.file?.let { store.file(p, it) }?.takeIf { it.exists() } ?: return null
+        val o = BitmapFactory.Options().apply { inSampleSize = 2 }
+        val bg = BitmapFactory.decodeFile(f.path, o) ?: return null
+        return YtTools.thumbnail(bg, idea.text.ifBlank { p.yt.title }, p.yt.thumbColor, idea.highlight, p.yt.thumbPos)
     }
 
     var lastShareFile by mutableStateOf<File?>(null)

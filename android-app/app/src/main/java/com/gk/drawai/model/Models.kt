@@ -409,13 +409,14 @@ enum class VisualAnim(val label: String) {
 
 /** YouTube kit: everything needed to upload the video. */
 /** One thumbnail idea from the kit: picture prompt + the big text; [file] once the picture is made. */
-data class ThumbIdea(val prompt: String, val text: String = "", val file: String? = null) {
-    fun toJson(): JSONObject = JSONObject().put("prompt", prompt).put("text", text).put("file", file ?: JSONObject.NULL)
+data class ThumbIdea(val prompt: String, val text: String = "", val file: String? = null, val highlight: String = "") {
+    fun toJson(): JSONObject = JSONObject().put("prompt", prompt).put("text", text).put("file", file ?: JSONObject.NULL).put("highlight", highlight)
 
     companion object {
         fun fromJson(o: JSONObject) = ThumbIdea(
             o.optString("prompt"), o.optString("text"),
             if (o.isNull("file")) null else o.optString("file").takeIf { it.isNotBlank() },
+            o.optString("highlight"),
         )
     }
 }
@@ -435,6 +436,12 @@ data class YtKit(
     val thumbIdeas: List<ThumbIdea> = emptyList(),
     /** Which made idea is the thumbnail background (-1 = a scene image). */
     val thumbPick: Int = -1,
+    /** Word(s) of the thumbnail text drawn on a colour box (empty = picked automatically). */
+    val thumbHighlight: String = "",
+    /** Picture style of the thumbnail ideas (see YtTools.THUMB_STYLES). */
+    val thumbStyle: String = "CARTOON3D",
+    /** Where the big text goes: LEFT, RIGHT or BOTTOM (the picture keeps that side free). */
+    val thumbPos: String = "LEFT",
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("titles", JSONArray().apply { titles.forEach { put(it) } })
@@ -442,6 +449,7 @@ data class YtKit(
         .put("language", language).put("thumbText", thumbText)
         .put("thumbSceneId", thumbSceneId ?: JSONObject.NULL).put("thumbColor", thumbColor)
         .put("thumbIdeas", JSONArray().apply { thumbIdeas.forEach { put(it.toJson()) } }).put("thumbPick", thumbPick)
+        .put("thumbHighlight", thumbHighlight).put("thumbStyle", thumbStyle).put("thumbPos", thumbPos)
 
     companion object {
         fun fromJson(o: JSONObject) = YtKit(
@@ -453,6 +461,9 @@ data class YtKit(
             thumbColor = o.optInt("thumbColor", 0xFFFFD600.toInt()),
             thumbIdeas = o.optJSONArray("thumbIdeas")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(ThumbIdea::fromJson) } } ?: emptyList(),
             thumbPick = o.optInt("thumbPick", -1),
+            thumbHighlight = o.optString("thumbHighlight"),
+            thumbStyle = o.optString("thumbStyle", "CARTOON3D"),
+            thumbPos = o.optString("thumbPos", "LEFT"),
         )
     }
 }

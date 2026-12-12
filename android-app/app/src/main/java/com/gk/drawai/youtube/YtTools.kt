@@ -14,6 +14,7 @@ import com.gk.drawai.model.Cue
 import com.gk.drawai.model.Project
 import com.gk.drawai.model.YtKit
 import kotlin.math.max
+import kotlin.math.min
 
 /** Offline YouTube helpers: chapters, subtitles, thumbnail, simple metadata. */
 object YtTools {
@@ -82,8 +83,11 @@ object YtTools {
         append("  \"titles\": [5 catchy but honest titles, each under 70 characters, curiosity + main keyword early],\n")
         append("  \"description\": \"a hook line, then 2-3 short paragraphs about what the viewer learns (use the main keywords naturally), then a line asking to like and subscribe\",\n")
         append("  \"tags\": [15 search tags people really type, mixing broad and specific, total under 450 characters],\n")
-        append("  \"hashtags\": [5 hashtags starting with #],\n")
-        append("  \"thumbnails\": [3 different thumbnail ideas, each {\"prompt\": \"an English image prompt for a 16:9 YouTube thumbnail: one clear subject, big expressive face or striking object, bold colours, high contrast, simple background, NO text or letters in the image\", \"text\": \"2-4 punchy words to write big on the thumbnail, in the kit language\"}]\n")
+        append("  \"hashtags\": [5 hashtags in lowercase starting with #],\n")
+        append("  \"thumbnails\": [3 very different, scroll-stopping thumbnail ideas, each {")
+        append("\"prompt\": \"in English: WHAT the picture shows - one big focal character or object with a strong emotion or a surprising twist, plus 1-2 symbolic props (no style words, no text in the picture)\", ")
+        append("\"text\": \"2-4 punchy words for the thumbnail, in the kit language, like top YouTubers write (a shocking fact, a number, a question or a warning; never just the title)\", ")
+        append("\"highlight\": \"the 1-2 most powerful words of that text, shown in a colour box\"}]\n")
         append("}\n")
         if (chapters.isNotBlank()) append("\nThe app adds these chapters to the description by itself, do not repeat them:\n").append(chapters).append("\n")
         val name = p.name.takeIf { !it.startsWith("Video ") && !it.startsWith("New Video") }
@@ -111,13 +115,15 @@ object YtTools {
             (0 until arr.length()).mapNotNull { i ->
                 val it = arr.opt(i)
                 when (it) {
-                    is org.json.JSONObject -> it.optString("prompt").trim().takeIf { s -> s.isNotEmpty() }?.let { pr -> com.gk.drawai.model.ThumbIdea(pr, it.optString("text").trim()) }
+                    is org.json.JSONObject -> it.optString("prompt").trim().takeIf { s -> s.isNotEmpty() }?.let { pr ->
+                        com.gk.drawai.model.ThumbIdea(pr, it.optString("text").trim(), highlight = it.optString("highlight").trim())
+                    }
                     is String -> it.trim().takeIf { s -> s.isNotEmpty() }?.let { pr -> com.gk.drawai.model.ThumbIdea(pr) }
                     else -> null
                 }
             }
         }?.take(3) ?: emptyList()
-        val hashtags = list("hashtags").joinToString(" ") { if (it.startsWith("#")) it.replace(" ", "") else "#" + it.replace(" ", "") }
+        val hashtags = hashtags(list("hashtags"))
         return base.copy(
             titles = titles.ifEmpty { base.titles },
             title = titles.firstOrNull() ?: base.title,
@@ -131,7 +137,36 @@ object YtTools {
             thumbIdeas = ideas.ifEmpty { base.thumbIdeas },
             thumbPick = if (ideas.isEmpty()) base.thumbPick else -1,
             thumbText = ideas.firstOrNull()?.text?.takeIf { it.isNotBlank() } ?: base.thumbText.ifBlank { titles.firstOrNull()?.take(40) ?: "" },
+            thumbHighlight = ideas.firstOrNull()?.highlight ?: base.thumbHighlight,
         )
+    }
+
+    /** "#Health Tips", "diabetes" → "#healthtips #diabetes" (all small letters, no spaces, no doubles). */
+    fun hashtags(items: List<String>): String = items.asSequence()
+        .flatMap { it.split(' ').filter { w -> w.isNotBlank() }.let { ws -> if (it.trim().startsWith("#") && ws.count { w -> w.startsWith("#") } > 1) ws else listOf(it) } }
+        .map { "#" + it.trim().trimStart('#').replace(Regex("\\s+"), "").lowercase(java.util.Locale.ROOT) }
+        .filter { it.length > 1 }.distinct().joinToString(" ")
+
+    /** Picture styles for the thumbnail ideas: label → style words for the image AI. */
+    val THUMB_STYLES: List<Triple<String, String, String>> = listOf(
+        Triple("CARTOON3D", "3D cartoon", "3D cartoon illustration like an animated movie, stylised characters with big expressive eyes and exaggerated emotions, glossy materials, soft cinematic lighting"),
+        Triple("DOODLE", "Doodle", "bold hand-drawn doodle illustration, thick clean black outlines, bright flat colours, playful explainer-video look"),
+        Triple("FLAT", "Flat art", "modern flat vector illustration, bold geometric shapes, smooth colourful gradients, clean graphic look"),
+        Triple("COMIC", "Comic", "comic book pop-art illustration, bold ink outlines, halftone dots, dramatic speed lines, punchy colours"),
+    )
+
+    /** Full image prompt for a thumbnail idea: what it shows + the chosen style + room for the text. */
+    fun thumbPrompt(idea: String, style: String, pos: String): String {
+        val look = THUMB_STYLES.firstOrNull { it.first == style }?.third ?: THUMB_STYLES.first().third
+        val room = when (pos) {
+            "RIGHT" -> "Put the main subject in the left half and keep the right 45% of the frame calm and empty for a big title"
+            "BOTTOM" -> "Put the main subject in the upper part and keep the bottom third calm and empty for a big title"
+            else -> "Put the main subject in the right half and keep the left 45% of the frame calm and empty for a big title"
+        }
+        return "${idea.trim().trimEnd('.')}. Eye-catching YouTube thumbnail, 16:9. Style: $look. " +
+            "One big clear focal subject, dramatic close-up composition, vibrant saturated colours, strong contrast, glowing rim light, " +
+            "simple bold colourful background with a soft radial glow. Stylised illustration, NOT a photograph, no realistic human faces. " +
+            "$room. Absolutely no text, letters, numbers, logos or watermarks in the picture."
     }
 
     /** Simple metadata without AI (used when no AI key works). */
@@ -151,55 +186,141 @@ object YtTools {
             title = p.yt.title.ifBlank { title },
             description = desc,
             tags = words.joinToString(", "),
-            hashtags = words.take(5).joinToString(" ") { "#$it" },
+            hashtags = hashtags(words.take(5)),
             thumbText = p.yt.thumbText.ifBlank { shortTitle(title, 40) },
         )
     }
 
-    /** 1280x720 YouTube thumbnail: scene image + big outlined text on a dark gradient. */
-    fun thumbnail(background: Bitmap?, text: String, color: Int): Bitmap {
+    private fun heavy(): Typeface =
+        if (android.os.Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.SANS_SERIF, 900, false) else Typeface.DEFAULT_BOLD
+
+    private fun clean(w: String) = w.trim { !it.isLetterOrDigit() }.uppercase(java.util.Locale.ROOT)
+
+    /**
+     * 1280x720 YouTube thumbnail in today's style: the picture, a shade on the text side, and a few big
+     * words stacked in lines (each line as big as it fits). Highlight words sit on a tilted colour box,
+     * the others are white with a thick black outline and a drop shadow.
+     * @param pos LEFT / RIGHT / BOTTOM — where the text goes (the picture keeps that side free).
+     */
+    fun thumbnail(background: Bitmap?, text: String, color: Int, highlight: String = "", pos: String = "LEFT"): Bitmap {
         val w = 1280
         val h = 720
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
-        c.drawColor(Color.rgb(30, 30, 40))
         if (background != null) {
+            c.drawColor(Color.rgb(30, 30, 40))
             val s = max(w / background.width.toFloat(), h / background.height.toFloat())
             val m = android.graphics.Matrix().apply {
                 postScale(s, s); postTranslate((w - background.width * s) / 2f, (h - background.height * s) / 2f)
             }
             c.drawBitmap(background, m, Paint(Paint.FILTER_BITMAP_FLAG))
+        } else {
+            c.drawPaint(Paint().apply { shader = android.graphics.RadialGradient(w * 0.7f, h * 0.45f, w * 0.8f, Color.rgb(60, 40, 120), Color.rgb(15, 12, 30), Shader.TileMode.CLAMP) })
         }
-        // Dark gradient at the bottom so the text pops
-        val g = Paint().apply {
-            shader = LinearGradient(0f, h * 0.35f, 0f, h.toFloat(), Color.TRANSPARENT, Color.argb(215, 0, 0, 0), Shader.TileMode.CLAMP)
-        }
-        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), g)
-        val t = text.trim().uppercase()
-        if (t.isEmpty()) return out
+        val words = text.trim().split(Regex("\\s+")).filter { it.isNotBlank() }.map { it.uppercase(java.util.Locale.ROOT) }
+        if (words.isEmpty()) return out
 
-        // Biggest text size that fits in 3 lines
-        val fill = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD; this.color = color }
-        val maxW = (w * 0.9f).toInt()
-        var size = 150f
-        var layout: StaticLayout
-        while (true) {
-            fill.textSize = size
-            layout = StaticLayout.Builder.obtain(t, 0, t.length, fill, maxW).setAlignment(Layout.Alignment.ALIGN_CENTER)
-                .setLineSpacing(0f, 0.92f).build()
-            if ((layout.lineCount <= 3 && layout.height <= h * 0.55f) || size <= 48f) break
-            size -= 8f
+        // Shade the text side so the words pop on any picture
+        val shade = Paint()
+        shade.shader = when (pos) {
+            "RIGHT" -> LinearGradient(w.toFloat(), 0f, w * 0.38f, 0f, Color.argb(190, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            "BOTTOM" -> LinearGradient(0f, h.toFloat(), 0f, h * 0.38f, Color.argb(205, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            else -> LinearGradient(0f, 0f, w * 0.62f, 0f, Color.argb(190, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP)
         }
-        val stroke = TextPaint(fill).apply {
-            style = Paint.Style.STROKE; strokeWidth = size / 7f; strokeJoin = Paint.Join.ROUND; this.color = Color.BLACK
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), shade)
+
+        // Which words get the colour box
+        val wanted = highlight.split(Regex("[\\s,]+")).map(::clean).filter { it.isNotEmpty() }.toSet()
+        val hl = BooleanArray(words.size) { clean(words[it]) in wanted }
+        if (hl.none { it } && words.size > 1) {
+            val k = words.indexOfFirst { w0 -> w0.any(Char::isDigit) }.takeIf { it >= 0 } ?: words.indices.maxBy { clean(words[it]).length }
+            hl[k] = true
         }
-        val strokeLayout = StaticLayout.Builder.obtain(t, 0, t.length, stroke, maxW).setAlignment(Layout.Alignment.ALIGN_CENTER)
-            .setLineSpacing(0f, 0.92f).build()
-        c.save()
-        c.translate((w - maxW) / 2f, h - layout.height - h * 0.06f)
-        strokeLayout.draw(c)
-        layout.draw(c)
-        c.restore()
+
+        val box = when (pos) {
+            "RIGHT" -> android.graphics.RectF(w * 0.43f, h * 0.08f, w * 0.955f, h * 0.92f)
+            "BOTTOM" -> android.graphics.RectF(w * 0.05f, h * 0.5f, w * 0.95f, h * 0.95f)
+            else -> android.graphics.RectF(w * 0.045f, h * 0.08f, w * 0.575f, h * 0.92f)
+        }
+        val face = heavy()
+        val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; textSize = 100f }
+        val pad = 0.16f // colour box padding (× text size) on each side
+        fun widthAt100(a: Int, b: Int): Float {
+            var x = 0f
+            for (k in a until b) {
+                x += tp.measureText(words[k]) + if (hl[k]) 2 * pad * 100f else 0f
+                if (k < b - 1) x += 0.26f * 100f
+            }
+            return x
+        }
+
+        // Best way to stack the words in 1-4 lines: every line as big as fits, all lines together fit the box
+        var best: List<Pair<Int, Int>> = listOf(0 to words.size)
+        var bestSizes = floatArrayOf(0f)
+        var bestScore = -1f
+        val maxSize = h * (if (pos == "BOTTOM") 0.24f else 0.27f)
+        val n = words.size
+        fun consider(lines: List<Pair<Int, Int>>) {
+            val sizes = FloatArray(lines.size) { li -> min(maxSize, box.width() / widthAt100(lines[li].first, lines[li].second) * 100f) }
+            val total = sizes.sum() * 1.12f
+            if (total > box.height()) { val k = box.height() / total; for (i in sizes.indices) sizes[i] *= k }
+            val minS = sizes.min()
+            // a tiny word ("KA", "KI", "IS") alone on a line looks broken: keep it with a neighbour
+            val lonely = lines.count { (x, y) -> y - x == 1 && clean(words[x]).length <= 3 && !hl[x] }
+            val score = minS * 0.6f + sizes.average().toFloat() * 0.4f - lonely * 40f - (if (lines.size == 1 && n > 2) 15f else 0f)
+            if (score > bestScore) { bestScore = score; best = lines; bestSizes = sizes }
+        }
+        for (lines in 1..min(4, n)) {
+            // all ways to cut n words into [lines] groups (n is small)
+            fun cut(start: Int, left: Int, acc: List<Pair<Int, Int>>) {
+                if (left == 1) { consider(acc + (start to n)); return }
+                for (e in start + 1..n - left + 1) cut(e, left - 1, acc + (start to e))
+            }
+            cut(0, lines, emptyList())
+        }
+
+        // Draw, block centred vertically in the box
+        val totalH = bestSizes.sum() * 1.12f
+        var y = box.top + (box.height() - totalH) / 2f
+        val fill = TextPaint(tp).apply { this.color = Color.WHITE }
+        val stroke = TextPaint(tp).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; this.color = Color.BLACK }
+        val shadow = TextPaint(tp).apply { this.color = Color.argb(150, 0, 0, 0) }
+        val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+        val boxShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = Color.argb(130, 0, 0, 0) }
+        val lum = 0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)
+        val onBox = TextPaint(tp).apply { this.color = if (lum > 140) Color.rgb(15, 15, 20) else Color.WHITE }
+        best.forEachIndexed { li, (a, b) ->
+            val size = bestSizes[li]
+            for (p in listOf(fill, stroke, shadow, onBox)) p.textSize = size
+            stroke.strokeWidth = size * 0.13f
+            val lineW = widthAt100(a, b) * size / 100f
+            var x = when (pos) {
+                "RIGHT" -> box.right - lineW
+                "BOTTOM" -> box.centerX() - lineW / 2
+                else -> box.left
+            }
+            val baseline = y + size * 0.93f
+            for (k in a until b) {
+                val ww = fill.measureText(words[k])
+                if (hl[k]) {
+                    val r = android.graphics.RectF(x, y + size * 0.02f, x + ww + 2 * pad * size, y + size * 1.08f)
+                    c.save()
+                    c.rotate(if (li % 2 == 0) -2.5f else 2f, r.centerX(), r.centerY())
+                    c.drawRoundRect(android.graphics.RectF(r.left + size * 0.05f, r.top + size * 0.07f, r.right + size * 0.05f, r.bottom + size * 0.07f), size * 0.12f, size * 0.12f, boxShadow)
+                    c.drawRoundRect(r, size * 0.12f, size * 0.12f, boxPaint)
+                    c.drawText(words[k], x + pad * size, baseline, onBox)
+                    c.restore()
+                    x += ww + 2 * pad * size
+                } else {
+                    c.drawText(words[k], x + size * 0.05f, baseline + size * 0.06f, shadow)
+                    c.drawText(words[k], x, baseline, stroke)
+                    c.drawText(words[k], x, baseline, fill)
+                    x += ww
+                }
+                x += 0.26f * size
+            }
+            y += size * 1.12f
+        }
         return out
     }
 }

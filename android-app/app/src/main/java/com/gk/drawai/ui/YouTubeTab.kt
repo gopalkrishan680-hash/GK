@@ -180,6 +180,7 @@ private fun MakeKitSection(vm: MainViewModel, ctx: Context) {
 }
 
 /** The 3 thumbnail ideas: make all three, keep the best. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ThumbIdeasSection(vm: MainViewModel) {
     val p = vm.project ?: return
@@ -187,9 +188,18 @@ private fun ThumbIdeasSection(vm: MainViewModel) {
     if (yt.thumbIdeas.isEmpty()) return
     YtCard("Thumbnail ideas (make all three, keep the best)") {
         Text(
-            "Made with your image AI (Settings). Tap a finished picture to use it as the thumbnail below.",
+            "Made with your image AI (Settings) as a stylised illustration — no real-photo people. " +
+                "The big words are added by the app, sharp and editable. Tap a finished one to use it.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
         )
+        Spacer(Modifier.height(6.dp))
+        Text("Picture style", style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            YtTools.THUMB_STYLES.forEach { (key, label, _) ->
+                FilterChip(yt.thumbStyle == key, { vm.updateYt { it.copy(thumbStyle = key) } }, label = { Text(label) })
+            }
+        }
+        TextPosChips(vm)
         Spacer(Modifier.height(6.dp))
         Button(onClick = { vm.makeThumbIdeas(-1) }, modifier = Modifier.fillMaxWidth()) {
             Text(if (yt.thumbIdeas.all { it.file != null }) "🔁 Make all three again" else "🎨 Make all three")
@@ -198,12 +208,16 @@ private fun ThumbIdeasSection(vm: MainViewModel) {
             Spacer(Modifier.height(10.dp))
             val picked = yt.thumbPick == i && idea.file != null
             Text("${i + 1}." + if (picked) "  ✅ used" else "", style = MaterialTheme.typography.labelLarge)
-            idea.file?.let { f ->
+            if (idea.file != null) {
+                val shown by produceState<Bitmap?>(null, idea.file, idea.text, idea.highlight, yt.thumbColor, yt.thumbPos, vm.imageVersion) {
+                    delay(200)
+                    value = withContext(Dispatchers.Default) { runCatching { vm.renderThumbIdea(p, i) }.getOrNull() }
+                }
                 Box(
-                    Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp))
+                    Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(Color.DarkGray)
                         .border(BorderStroke(if (picked) 4.dp else 1.dp, if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline), RoundedCornerShape(10.dp))
                         .clickable { vm.pickThumbIdea(i) }
-                ) { Thumb(vm.store.file(p, f), vm.imageVersion, Modifier.fillMaxSize()) }
+                ) { shown?.let { Image(it.asImageBitmap(), "Thumbnail idea ${i + 1}", Modifier.fillMaxSize()) } }
                 Spacer(Modifier.height(4.dp))
             }
             OutlinedTextField(
@@ -212,7 +226,11 @@ private fun ThumbIdeasSection(vm: MainViewModel) {
             )
             OutlinedTextField(
                 idea.text, { v -> vm.updateYt { it.copy(thumbIdeas = it.thumbIdeas.mapIndexed { j, t -> if (j == i) t.copy(text = v) else t }) } },
-                label = { Text("Big text") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                label = { Text("Big text (2-4 words)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                idea.highlight, { v -> vm.updateYt { it.copy(thumbIdeas = it.thumbIdeas.mapIndexed { j, t -> if (j == i) t.copy(highlight = v) else t }) } },
+                label = { Text("Highlight word(s) — in the colour box") }, singleLine = true, modifier = Modifier.fillMaxWidth()
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { vm.makeThumbIdeas(i) }) { Text(if (idea.file == null) "🎨 Make" else "🔁 Make again") }
@@ -293,7 +311,7 @@ private fun ThumbnailSection(vm: MainViewModel, ctx: Context) {
     val yt = p.yt
     val withImages = p.scenes.filter { it.imageFile != null }
     // Re-render the preview a moment after the user stops typing
-    val thumb by produceState<Bitmap?>(null, yt.thumbText, yt.title, yt.thumbColor, yt.thumbSceneId, yt.thumbPick, vm.imageVersion) {
+    val thumb by produceState<Bitmap?>(null, yt.thumbText, yt.title, yt.thumbColor, yt.thumbSceneId, yt.thumbPick, yt.thumbHighlight, yt.thumbPos, vm.imageVersion) {
         delay(250)
         value = withContext(Dispatchers.Default) { runCatching { vm.renderThumbnail(p) }.getOrNull() }
     }
@@ -323,11 +341,16 @@ private fun ThumbnailSection(vm: MainViewModel, ctx: Context) {
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             yt.thumbText, { v -> vm.updateYt { it.copy(thumbText = v) } },
-            label = { Text("Big text (short = better, 2-5 words)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+            label = { Text("Big text (short = better, 2-4 words)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
         )
+        OutlinedTextField(
+            yt.thumbHighlight, { v -> vm.updateYt { it.copy(thumbHighlight = v) } },
+            label = { Text("Highlight word(s) — in the colour box (empty = automatic)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+        )
+        TextPosChips(vm)
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Text colour", style = MaterialTheme.typography.labelLarge)
+            Text("Box colour", style = MaterialTheme.typography.labelLarge)
             THUMB_COLORS.forEach { c ->
                 Box(
                     Modifier.size(30.dp).clip(CircleShape).background(Color(c))
@@ -357,6 +380,18 @@ private fun SubtitlesSection(vm: MainViewModel, ctx: Context) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton(onClick = { vm.srtFile()?.let { shareFile(ctx, it, "application/x-subrip", "Share subtitles") } }) { Text("Share .srt") }
             OutlinedButton(onClick = { vm.srtFile()?.let { vm.copyToClipboard("Subtitles", it.readText()) } }) { Text("Copy") }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TextPosChips(vm: MainViewModel) {
+    val yt = vm.project?.yt ?: return
+    Text("Big text on the", style = MaterialTheme.typography.labelLarge)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf("LEFT" to "Left", "RIGHT" to "Right", "BOTTOM" to "Bottom").forEach { (key, label) ->
+            FilterChip(yt.thumbPos == key, { vm.updateYt { it.copy(thumbPos = key) } }, label = { Text(label) })
         }
     }
 }

@@ -383,7 +383,7 @@ class TextAi(private val s: AppSettings) {
             title = titles.getOrNull(oldIndex) ?: titles.firstOrNull() ?: yt.title,
             description = o.optString("description").ifBlank { yt.description },
             tags = list("tags").joinToString(", ").ifBlank { yt.tags },
-            hashtags = list("hashtags").joinToString(" ") { if (it.startsWith("#")) it else "#$it" }.ifBlank { yt.hashtags },
+            hashtags = com.gk.drawai.youtube.YtTools.hashtags(list("hashtags")).ifBlank { yt.hashtags },
             thumbIdeas = yt.thumbIdeas.mapIndexed { i, t -> t.copy(text = texts.getOrNull(i) ?: t.text) },
             thumbText = texts.getOrNull(yt.thumbPick.coerceAtLeast(0))?.takeIf { yt.thumbIdeas.isNotEmpty() } ?: yt.thumbText,
         )
