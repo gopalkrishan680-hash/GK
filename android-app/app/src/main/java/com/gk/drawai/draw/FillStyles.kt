@@ -427,20 +427,27 @@ class FillPainter(private val w: Int, private val h: Int) {
         return lo
     }
 
-    private fun strokeTo(target: Float) {
+    /**
+     * Brush strokes up to length [target]: whole segments go into the layer for good, the last
+     * unfinished bit is drawn on [canvas] only for this frame. So the picture depends only on the
+     * time, not on how often frames were drawn before (same result at any frame rate / in parallel).
+     */
+    private fun strokeTo(target: Float, canvas: Canvas) {
         if (px.isEmpty()) return
         if (target < drawn) { layer.eraseColor(Color.TRANSPARENT); drawn = 0f }
-        if (target <= drawn) return
-        val i0 = pointAt(drawn)
         val i1 = pointAt(target)
-        for (k in i0 + 1..i1) if (conn[k]) layerCanvas.drawLine(px[k - 1], py[k - 1], px[k], py[k], brush)
-        // partial segment up to the exact target length
+        if (target > drawn) {
+            val i0 = pointAt(drawn)
+            for (k in i0 + 1..i1) if (conn[k]) layerCanvas.drawLine(px[k - 1], py[k - 1], px[k], py[k], brush)
+            drawn = cum[i1]
+        }
+        canvas.drawBitmap(layer, 0f, 0f, bmp)
+        // partial segment up to the exact target length (this frame only)
         if (i1 + 1 < px.size && conn[i1 + 1]) {
             val segLen = cum[i1 + 1] - cum[i1]
             val t = if (segLen > 0) ((target - cum[i1]) / segLen).coerceIn(0f, 1f) else 0f
-            layerCanvas.drawLine(px[i1], py[i1], px[i1] + (px[i1 + 1] - px[i1]) * t, py[i1] + (py[i1 + 1] - py[i1]) * t, brush)
+            if (t > 0f) canvas.drawLine(px[i1], py[i1], px[i1] + (px[i1 + 1] - px[i1]) * t, py[i1] + (py[i1 + 1] - py[i1]) * t, brush)
         }
-        drawn = target
     }
 
     private fun followTo(e: Float) {
@@ -535,7 +542,7 @@ class FillPainter(private val w: Int, private val h: Int) {
                     bmp.alpha = (255 * e).toInt(); canvas.drawBitmap(img, 0f, 0f, bmp); bmp.alpha = 255
                 }
             }
-            else -> { strokeTo(e * cum.last() * 1.001f); canvas.drawBitmap(layer, 0f, 0f, bmp) }
+            else -> strokeTo(e * cum.last() * 1.001f, canvas)
         }
         // Finish: blend in the full picture so no gaps remain
         val fin = ((cp - 0.85f) / 0.15f).coerceIn(0f, 1f)

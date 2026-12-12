@@ -1,7 +1,5 @@
 package com.gk.drawai.export
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.media.Image
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
@@ -15,6 +13,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.concurrent.CancellationException
+import java.util.concurrent.Executors
 import kotlin.math.ceil
 import kotlin.math.min
 
@@ -74,13 +73,14 @@ class VideoExporter(
         var audioEx: MediaExtractor? = null
         var muxerStarted = false
 
-        val composer = FrameComposer(project, w, h, store.envelope(project), store.outroLogo(project))
-        val frame = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(frame)
-        val argb = IntArray(w * h)
+        // Frames are drawn on several cores at once (same pixels, just in parallel)
+        val env = store.envelope(project)
+        val logo = store.outroLogo(project)
+        val frames = FrameSource(store, project, w, h, fps, totalFrames) { FrameComposer(project, w, h, env, logo) }.start()
+        val convertPool = Executors.newFixedThreadPool(frames.convertBands())
+        val bands = frames.convertBands()
         val info = MediaCodec.BufferInfo()
-        // Images of the current board (each loaded once, at board-spot size)
-        val cache = HashMap<Int, com.gk.drawai.draw.SceneAsset>()
+        val startedAt = System.currentTimeMillis()
 
         var frameNo = 0
         var inputDone = false
@@ -96,21 +96,14 @@ class VideoExporter(
                             encoder.queueInputBuffer(idx, 0, 0, pts, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                             inputDone = true
                         } else {
-                            val t = frameNo * 1000L / fps
-                            composer.render(canvas, t) { i ->
-                                cache.getOrPut(i) {
-                                    val first = composer.boardFirstScene(i)
-                                    cache.keys.filter { it < first }.forEach { cache.remove(it) }
-                                    composer.loadAsset(store, i)
-                                }
-                            }
-                            frame.getPixels(argb, 0, w, 0, 0, w, h)
+                            val argb = frames.frame(frameNo, cancelled)
                             val cap = encoder.getInputBuffer(idx)?.capacity() ?: (w * h * 3 / 2)
                             val img = encoder.getInputImage(idx) ?: throw IOException("Encoder gave no input image")
-                            fillYuv(img, argb, w, h)
+                            fillYuv(img, argb, w, h, convertPool, bands)
+                            frames.release(frameNo, argb)
                             encoder.queueInputBuffer(idx, 0, min(cap, w * h * 3 / 2), pts, 0)
                             frameNo++
-                            if (frameNo % 5 == 0) onProgress(0.08f + 0.92f * frameNo / totalFrames, "Rendering video… ${frameNo}/$totalFrames frames")
+                            if (frameNo % 5 == 0) onProgress(0.08f + 0.92f * frameNo / totalFrames, progressText(frameNo, totalFrames, startedAt))
                         }
                     }
                 }
@@ -167,53 +160,27 @@ class VideoExporter(
             audioEx?.release()
             if (muxerStarted) runCatching { muxer.stop() }
             runCatching { muxer.release() }
-            frame.recycle()
+            frames.close()
+            convertPool.shutdownNow()
             audioTmp?.delete()
         }
     }
 
-    /** ARGB → YUV420 (BT.601), kisi bhi plane layout (I420/NV12/NV21) ke liye. */
-    private fun fillYuv(img: Image, argb: IntArray, w: Int, h: Int) {
-        val planes = img.planes
-        val yP = planes[0]
-        val yBuf = yP.buffer
-        val yRow = yP.rowStride
-        val yPix = yP.pixelStride
-        val row = ByteArray(w)
-        for (j in 0 until h) {
-            val base = j * w
-            for (i in 0 until w) {
-                val c = argb[base + i]
-                val r = (c shr 16) and 255; val g = (c shr 8) and 255; val b = c and 255
-                row[i] = (((66 * r + 129 * g + 25 * b + 128) shr 8) + 16).toByte()
-            }
-            if (yPix == 1) {
-                yBuf.position(j * yRow)
-                yBuf.put(row, 0, w)
-            } else {
-                for (i in 0 until w) yBuf.put(j * yRow + i * yPix, row[i])
-            }
-        }
-        val uP = planes[1]; val vP = planes[2]
-        val uBuf = uP.buffer; val vBuf = vP.buffer
-        val uRow = uP.rowStride; val uPix = uP.pixelStride
-        val vRow = vP.rowStride; val vPix = vP.pixelStride
-        for (j in 0 until h / 2) {
-            for (i in 0 until w / 2) {
-                // 2x2 ka average
-                val i0 = (2 * j) * w + 2 * i
-                var r = 0; var g = 0; var b = 0
-                for (k in intArrayOf(i0, i0 + 1, i0 + w, i0 + w + 1)) {
-                    val c = argb[k]
-                    r += (c shr 16) and 255; g += (c shr 8) and 255; b += c and 255
-                }
-                r = r shr 2; g = g shr 2; b = b shr 2
-                val u = ((-38 * r - 74 * g + 112 * b + 128) shr 8) + 128
-                val v = ((112 * r - 94 * g - 18 * b + 128) shr 8) + 128
-                uBuf.put(j * uRow + i * uPix, u.toByte())
-                vBuf.put(j * vRow + i * vPix, v.toByte())
-            }
-        }
+    /** ARGB → YUV420 (BT.601) for any plane layout (I420/NV12/NV21), on several cores. */
+    private fun fillYuv(img: Image, argb: IntArray, w: Int, h: Int, pool: java.util.concurrent.ExecutorService, bands: Int) {
+        val p = img.planes
+        fun plane(k: Int) = YuvConverter.Plane(p[k].buffer, p[k].rowStride, p[k].pixelStride)
+        YuvConverter.convert(argb, w, h, plane(0), plane(1), plane(2), pool, bands)
+    }
+
+    /** "Rendering video… 1200/9000 frames · about 3 min left" */
+    private fun progressText(done: Int, total: Int, startedAt: Long): String {
+        val base = "Rendering video… $done/$total frames"
+        val spent = System.currentTimeMillis() - startedAt
+        if (done < 60 || spent < 4000) return base
+        val leftS = ((spent.toDouble() / done) * (total - done) / 1000).toLong()
+        val left = if (leftS >= 90) "about ${(leftS + 30) / 60} min left" else "about ${leftS}s left"
+        return "$base · $left"
     }
 }
 

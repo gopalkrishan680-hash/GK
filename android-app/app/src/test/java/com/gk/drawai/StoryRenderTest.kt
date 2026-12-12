@@ -42,7 +42,7 @@ class StoryRenderTest {
         })
     }
 
-    private fun story(dir: File, theme: BoardTheme): Pair<Project, ProjectStore> {
+    internal fun story(dir: File, theme: BoardTheme): Pair<Project, ProjectStore> {
         val imgs = dir.listFiles { f -> f.name.endsWith(".jpg") }!!.sortedBy { it.name }
         val cues = listOf(
             Cue(300, 5000, "Delhi ki hawa aaj itni zehreeli ho gayi hai ki saans lena mushkil hai."),

@@ -19,6 +19,9 @@ is sketched, then colour is painted in. Export as MP4.
   "breathes" once it is complete.
 - **End card** after the voiceover: the title is written by hand, then a "Like & Subscribe" button
   pops up (text editable, can be turned off).
+- **Faster export**: frames are drawn on several CPU cores at once (2–3 at a time, by the phone's cores
+  and memory), scene images are prepared ahead, and the colour conversion for the encoder runs in
+  parallel. Same pixels as before, so the quality does not change; the export screen shows the time left.
 - **Channel logo** on the end card: upload your logo once (Video tab → End card → Upload my logo);
   every video then ends with your logo (round or as it is) above the "Like & Subscribe" button
   instead of the title.
