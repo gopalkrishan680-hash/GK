@@ -37,6 +37,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +58,9 @@ private val THUMB_COLORS = listOf(0xFFFFD600, 0xFFFFFFFF, 0xFFFF3D00, 0xFF00E5FF
 
 /** "YouTube Kit" tab: titles, description, tags, chapters, thumbnail and subtitles. */
 fun LazyListScope.youTubeTab(vm: MainViewModel, ctx: Context) {
+    item { MakeKitSection(vm, ctx) }
     item { KitSection(vm) }
+    item { ThumbIdeasSection(vm) }
     item { ChaptersSection(vm) }
     item { ThumbnailSection(vm, ctx) }
     item { SubtitlesSection(vm, ctx) }
@@ -85,22 +90,147 @@ private fun CopyField(vm: MainViewModel, label: String, value: String, minLines:
     }
 }
 
+private val KIT_LANGS = listOf("Auto" to "Auto (like the script)", "English" to "English", "Hindi" to "Hindi", "Hinglish" to "Hinglish")
+
+private fun openLink(ctx: Context, url: String) {
+    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+}
+
+/** Make the kit: A · free with a chat AI, B · automatic with the key, C · quick offline. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MakeKitSection(vm: MainViewModel, ctx: Context) {
+    val p = vm.project ?: return
+    val yt = p.yt
+    var answer by remember { mutableStateOf("") }
+    var copied by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("YouTube kit", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(
+            "From your script: 3 thumbnail prompts (make all three, keep the best), 5 titles, a description with chapters and the tags.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text("Language", style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            KIT_LANGS.forEach { (key, label) ->
+                FilterChip(yt.language == key || (key == "Auto" && yt.language !in KIT_LANGS.map { it.first }),
+                    { vm.updateYt { it.copy(language = key) } }, label = { Text(label) })
+            }
+        }
+
+        YtCard("A · Free: ask ChatGPT / Gemini / Claude") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("1. ", fontWeight = FontWeight.Bold)
+                OutlinedButton(onClick = { copied = vm.copyYtRequest() }) { Text(if (copied) "✓ Request copied" else "Copy the request") }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text("2. Paste it into a chat:", fontWeight = FontWeight.Bold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    "ChatGPT" to "https://chatgpt.com/",
+                    "Gemini" to "https://gemini.google.com/app",
+                    "Claude" to "https://claude.ai/new",
+                ).forEach { (name, url) ->
+                    OutlinedButton(onClick = {
+                        if (!copied) copied = vm.copyYtRequest()
+                        openLink(ctx, url)
+                    }) { Text(name) }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text("3. Copy the whole answer and paste it here:", fontWeight = FontWeight.Bold)
+            OutlinedTextField(
+                answer, { answer = it },
+                placeholder = { Text("Paste the JSON answer here: {\"titles\": [ … ], \"thumbnails\": [ … ], … }") },
+                minLines = 4, maxLines = 8, modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { if (vm.applyYtAnswer(answer)) answer = "" }, enabled = answer.isNotBlank()) { Text("Apply") }
+                OutlinedButton(onClick = {
+                    val clip = vm.clipboardText()
+                    if (clip.isBlank()) vm.message = "Clipboard is empty — copy the answer in the chat first"
+                    else { answer = clip; if (clip.contains('{') && vm.applyYtAnswer(clip)) answer = "" }
+                }) { Text("Paste") }
+            }
+        }
+
+        YtCard("B · Automatic with your AI key") {
+            Text(
+                "Uses the Gemini / OpenAI / Pollinations key from Settings.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+            )
+            Spacer(Modifier.height(6.dp))
+            OutlinedButton(onClick = { vm.generateYtKit() }) { Text("✨ Make with AI") }
+        }
+
+        YtCard("C · Quick (offline, no AI)") {
+            Text(
+                "Keywords, chapters and tags straight from the script. Simple, but instant. Offline it cannot translate: " +
+                    "the story lines stay in the script's language — use 🌐 Make it English after.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+            )
+            Spacer(Modifier.height(6.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { vm.quickYtKit() }) { Text("⚡ Quick kit") }
+                OutlinedButton(onClick = { vm.translateYtKit("English") }) { Text("🌐 Make it English") }
+            }
+        }
+    }
+}
+
+/** The 3 thumbnail ideas: make all three, keep the best. */
+@Composable
+private fun ThumbIdeasSection(vm: MainViewModel) {
+    val p = vm.project ?: return
+    val yt = p.yt
+    if (yt.thumbIdeas.isEmpty()) return
+    YtCard("Thumbnail ideas (make all three, keep the best)") {
+        Text(
+            "Made with your image AI (Settings). Tap a finished picture to use it as the thumbnail below.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+        )
+        Spacer(Modifier.height(6.dp))
+        Button(onClick = { vm.makeThumbIdeas(-1) }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (yt.thumbIdeas.all { it.file != null }) "🔁 Make all three again" else "🎨 Make all three")
+        }
+        yt.thumbIdeas.forEachIndexed { i, idea ->
+            Spacer(Modifier.height(10.dp))
+            val picked = yt.thumbPick == i && idea.file != null
+            Text("${i + 1}." + if (picked) "  ✅ used" else "", style = MaterialTheme.typography.labelLarge)
+            idea.file?.let { f ->
+                Box(
+                    Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp))
+                        .border(BorderStroke(if (picked) 4.dp else 1.dp, if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline), RoundedCornerShape(10.dp))
+                        .clickable { vm.pickThumbIdea(i) }
+                ) { Thumb(vm.store.file(p, f), vm.imageVersion, Modifier.fillMaxSize()) }
+                Spacer(Modifier.height(4.dp))
+            }
+            OutlinedTextField(
+                idea.prompt, { v -> vm.updateYt { it.copy(thumbIdeas = it.thumbIdeas.mapIndexed { j, t -> if (j == i) t.copy(prompt = v) else t }) } },
+                label = { Text("Picture prompt") }, minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                idea.text, { v -> vm.updateYt { it.copy(thumbIdeas = it.thumbIdeas.mapIndexed { j, t -> if (j == i) t.copy(text = v) else t }) } },
+                label = { Text("Big text") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { vm.makeThumbIdeas(i) }) { Text(if (idea.file == null) "🎨 Make" else "🔁 Make again") }
+                if (idea.file != null && !picked) TextButton(onClick = { vm.pickThumbIdea(i) }) { Text("Use this one") }
+                TextButton(onClick = { vm.copyToClipboard("Thumbnail prompt", idea.prompt) }) { Text("Copy prompt") }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun KitSection(vm: MainViewModel) {
     val p = vm.project ?: return
     val yt = p.yt
-    YtCard("Title, description & tags") {
-        Text("Language", style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("English", "Hindi", "Hinglish").forEach { l ->
-                FilterChip(yt.language == l, { vm.updateYt { it.copy(language = l) } }, label = { Text(l) })
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Button(onClick = { vm.generateYtKit() }, modifier = Modifier.fillMaxWidth()) { Text("✨ Generate YouTube kit with AI") }
-        Text(
-            "Uses your Gemini / OpenAI / Pollinations key. Without a key a simple kit is made offline.",
+    YtCard("Your kit: title, description & tags") {
+        if (yt.title.isBlank() && yt.description.isBlank()) Text(
+            "Empty — make it above with A, B or C (or write it yourself).",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
         )
         if (yt.titles.size > 1) {
@@ -163,7 +293,7 @@ private fun ThumbnailSection(vm: MainViewModel, ctx: Context) {
     val yt = p.yt
     val withImages = p.scenes.filter { it.imageFile != null }
     // Re-render the preview a moment after the user stops typing
-    val thumb by produceState<Bitmap?>(null, yt.thumbText, yt.title, yt.thumbColor, yt.thumbSceneId, vm.imageVersion) {
+    val thumb by produceState<Bitmap?>(null, yt.thumbText, yt.title, yt.thumbColor, yt.thumbSceneId, yt.thumbPick, vm.imageVersion) {
         delay(250)
         value = withContext(Dispatchers.Default) { runCatching { vm.renderThumbnail(p) }.getOrNull() }
     }
@@ -172,19 +302,20 @@ private fun ThumbnailSection(vm: MainViewModel, ctx: Context) {
             thumb?.let { Image(it.asImageBitmap(), "Thumbnail", Modifier.fillMaxSize()) }
         }
         Spacer(Modifier.height(8.dp))
-        if (withImages.isEmpty()) {
+        if (withImages.isEmpty() && yt.thumbIdeas.none { it.file != null }) {
             Text("Make some scene images first to use as the background.", style = MaterialTheme.typography.bodySmall)
         } else {
-            Text("Background", style = MaterialTheme.typography.labelLarge)
+            Text(if (yt.thumbIdeas.getOrNull(yt.thumbPick)?.file != null) "Background: thumbnail idea ${yt.thumbPick + 1} (or tap a scene)" else "Background",
+                style = MaterialTheme.typography.labelLarge)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(withImages, key = { it.id }) { s ->
-                    val selected = s.id == (yt.thumbSceneId ?: withImages.first().id)
+                    val selected = yt.thumbIdeas.getOrNull(yt.thumbPick)?.file == null && s.id == (yt.thumbSceneId ?: withImages.first().id)
                     Box(
                         Modifier.width(if (p.imageAspect == Aspect.PORTRAIT) 50.dp else 96.dp)
                             .aspectRatio(p.imageAspect.widthOverHeight)
                             .clip(RoundedCornerShape(6.dp))
                             .border(BorderStroke(if (selected) 3.dp else 0.dp, MaterialTheme.colorScheme.primary), RoundedCornerShape(6.dp))
-                            .clickable { vm.updateYt { it.copy(thumbSceneId = s.id) } }
+                            .clickable { vm.updateYt { it.copy(thumbSceneId = s.id, thumbPick = -1) } }
                     ) { Thumb(vm.store.file(p, s.imageFile!!), vm.imageVersion, Modifier.fillMaxSize()) }
                 }
             }

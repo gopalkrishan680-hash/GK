@@ -350,33 +350,42 @@ class TextAi(private val s: AppSettings) {
 
     /** Title ideas, description, tags and hashtags for YouTube. */
     suspend fun youtubeKit(project: Project, chapters: String): com.gk.drawai.model.YtKit {
-        val system = """
-            You are a YouTube growth expert. Write upload metadata for the video script given by the user.
-            Write everything in ${project.yt.language}.
-            Reply ONLY with a JSON object:
-            {"titles": [5 catchy, honest titles under 70 characters],
-             "description": "2-3 short engaging paragraphs, then a call to subscribe",
-             "tags": [15 search tags],
-             "hashtags": [5 hashtags starting with #]}
-        """.trimIndent()
-        val user = "Video name: ${project.name}\n\nScript:\n${project.script.take(6000)}"
+        val request = com.gk.drawai.youtube.YtTools.kitRequest(project, chapters)
+        return withRetry {
+            com.gk.drawai.youtube.YtTools.parseKit(project.yt, chat("Follow the instructions exactly and reply only with JSON.", request, 0.7), chapters)
+        }
+    }
+
+    /** Translates the kit (titles, description, tags, hashtags, thumbnail texts) into [lang], keeping the meaning. */
+    suspend fun translateKit(yt: com.gk.drawai.model.YtKit, lang: String): com.gk.drawai.model.YtKit {
+        val src = JSONObject()
+            .put("titles", JSONArray(yt.titles.ifEmpty { listOf(yt.title) }))
+            .put("description", yt.description)
+            .put("tags", JSONArray(yt.tags.split(',').map { it.trim() }.filter { it.isNotEmpty() }))
+            .put("hashtags", JSONArray(yt.hashtags.split(' ').filter { it.isNotBlank() }))
+            .put("thumbnailTexts", JSONArray(yt.thumbIdeas.map { it.text }))
+        val system = "Translate this YouTube upload kit into $lang. Keep the meaning, tone and hook, write it the way a native " +
+            "YouTuber would (not word by word). Keep timestamps, numbers, names and emojis. Tags become what $lang speakers search. " +
+            "Reply ONLY with JSON in the same shape and the same number of items."
         val o = withRetry {
-            val text = chat(system, user)
-            val a = text.indexOf('{'); val b = text.lastIndexOf('}')
+            val t = chat(system, src.toString(), 0.2)
+            val a = t.indexOf('{'); val b = t.lastIndexOf('}')
             if (a < 0 || b <= a) throw IOException("AI did not return valid JSON, try again")
-            JSONObject(text.substring(a, b + 1))
+            JSONObject(t.substring(a, b + 1))
         }
         fun list(k: String) = o.optJSONArray(k)?.let { arr -> (0 until arr.length()).map { arr.optString(it).trim() } }?.filter { it.isNotEmpty() } ?: emptyList()
         val titles = list("titles")
-        val desc = o.optString("description").trim()
-        val hashtags = list("hashtags").joinToString(" ") { if (it.startsWith("#")) it else "#" + it.replace(" ", "") }
-        return project.yt.copy(
-            titles = titles,
-            title = titles.firstOrNull() ?: project.yt.title,
-            description = if (chapters.isBlank()) desc else "$desc\n\nChapters:\n$chapters",
-            tags = list("tags").joinToString(", "),
-            hashtags = hashtags,
-            thumbText = project.yt.thumbText.ifBlank { titles.firstOrNull()?.take(40) ?: "" },
+        val texts = list("thumbnailTexts")
+        val oldIndex = yt.titles.indexOf(yt.title).coerceAtLeast(0)
+        return yt.copy(
+            language = lang,
+            titles = titles.ifEmpty { yt.titles },
+            title = titles.getOrNull(oldIndex) ?: titles.firstOrNull() ?: yt.title,
+            description = o.optString("description").ifBlank { yt.description },
+            tags = list("tags").joinToString(", ").ifBlank { yt.tags },
+            hashtags = list("hashtags").joinToString(" ") { if (it.startsWith("#")) it else "#$it" }.ifBlank { yt.hashtags },
+            thumbIdeas = yt.thumbIdeas.mapIndexed { i, t -> t.copy(text = texts.getOrNull(i) ?: t.text) },
+            thumbText = texts.getOrNull(yt.thumbPick.coerceAtLeast(0))?.takeIf { yt.thumbIdeas.isNotEmpty() } ?: yt.thumbText,
         )
     }
 

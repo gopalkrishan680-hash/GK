@@ -427,6 +427,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return (0 until gridCount(p)).joinToString("\n\n---\n\n") { g -> "GRID ${g + 1}\n" + gridPrompt(g) }
     }
 
+    /** Plain text on the clipboard (for "Paste"). */
+    fun clipboardText(): String {
+        val cm = app.getSystemService(ClipboardManager::class.java)
+        val clip = cm.primaryClip ?: return ""
+        return (0 until clip.itemCount).joinToString("\n") { clip.getItemAt(it).coerceToText(app)?.toString() ?: "" }.trim()
+    }
+
     fun copyToClipboard(label: String, text: String) {
         val cm = app.getSystemService(ClipboardManager::class.java)
         cm.setPrimaryClip(ClipData.newPlainText(label, text))
@@ -663,29 +670,125 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun chapters(): String = project?.let { YtTools.chapters(it) } ?: ""
 
+    /** A · the request to paste into ChatGPT / Gemini / Claude. */
+    fun ytRequest(): String? {
+        val p = project ?: return null
+        if (p.script.isBlank()) { message = "Write the script first"; return null }
+        return YtTools.kitRequest(p, YtTools.chapters(p))
+    }
+
+    fun copyYtRequest(): Boolean {
+        val r = ytRequest() ?: return false
+        copyToClipboard("Request", r)
+        message = "Request copied ✓ — paste it into the chat"
+        return true
+    }
+
+    /** A · the answer pasted back from the chat. @return true when it worked. */
+    fun applyYtAnswer(text: String): Boolean {
+        val p = project ?: return false
+        return try {
+            val kit = YtTools.parseKit(p.yt, text, YtTools.chapters(p))
+            update(true) { it.copy(yt = kit) }
+            message = "YouTube kit filled ✓ — ${kit.titles.size} titles, ${kit.thumbIdeas.size} thumbnail ideas"
+            true
+        } catch (e: Exception) {
+            message = "Could not read the answer: ${e.message?.take(90)}"
+            false
+        }
+    }
+
+    /** B · automatic with the AI key from Settings. */
     fun generateYtKit() {
         val p = project ?: return
         if (p.script.isBlank()) { message = "Write the script first"; return }
-        runTask("AI is writing titles, description and tags…") {
-            val kit = try {
-                TextAi(settings).youtubeKit(p, YtTools.chapters(p))
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) { message = "AI not available (${e.message?.take(80)}) — made a simple kit offline instead" }
-                YtTools.localKit(p)
-            }
+        runTask("AI is writing titles, description, tags and thumbnail ideas…") {
+            val kit = TextAi(settings).youtubeKit(p, YtTools.chapters(p))
             withContext(Dispatchers.Main) {
                 update(true) { it.copy(yt = kit) }
-                if (message == null) message = "YouTube kit ready ✓"
+                message = "YouTube kit ready ✓"
             }
         }
     }
 
+    /** C · quick offline kit (no AI). */
+    fun quickYtKit() {
+        val p = project ?: return
+        if (p.script.isBlank()) { message = "Write the script first"; return }
+        update(true) { it.copy(yt = YtTools.localKit(it)) }
+        message = "Quick kit made from the script ✓"
+    }
+
+    /** 🌐 Make it English (or another language) with the AI key. */
+    fun translateYtKit(lang: String) {
+        val p = project ?: return
+        if (p.yt.title.isBlank() && p.yt.description.isBlank()) { message = "Make the kit first"; return }
+        runTask("Translating the kit to $lang…") {
+            val kit = TextAi(settings).translateKit(p.yt, lang)
+            withContext(Dispatchers.Main) {
+                update(true) { it.copy(yt = kit) }
+                message = "Kit is now in $lang ✓"
+            }
+        }
+    }
+
+    /** Makes the picture of thumbnail idea [i] (or all ideas without a picture when i < 0). */
+    fun makeThumbIdeas(i: Int) {
+        val p = project ?: return
+        val todo = if (i >= 0) listOf(i) else p.yt.thumbIdeas.indices.filter { p.yt.thumbIdeas[it].file == null }.ifEmpty { p.yt.thumbIdeas.indices.toList() }
+        if (todo.isEmpty()) { message = "Make the kit first (A, B or C) to get thumbnail ideas"; return }
+        runTask(if (todo.size > 1) "Making ${todo.size} thumbnails…" else "Making thumbnail ${i + 1}…") {
+            val gen = ImageGenerator(settings)
+            var made = 0
+            var lastError: String? = null
+            for ((n, k) in todo.withIndex()) {
+                val idea = project?.yt?.thumbIdeas?.getOrNull(k) ?: continue
+                withContext(Dispatchers.Main) { busy = "Making thumbnail ${k + 1} (${n + 1}/${todo.size})…" }
+                val prompt = idea.prompt.trim() + ". YouTube thumbnail, 16:9, eye-catching, sharp focus, vivid colours, " +
+                    "strong contrast, clean uncluttered background, leave space for a big title, no text, no letters, no watermark."
+                val bmp = try {
+                    gen.generate(prompt, com.gk.drawai.model.Aspect.LANDSCAPE, System.currentTimeMillis() % 100_000, large = true)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    lastError = e.message?.take(80); continue
+                }
+                val name = "thumbidea_${k}_${System.currentTimeMillis() / 1000}.jpg"
+                FileOutputStream(store.file(p, name)).use { bmp.compress(Bitmap.CompressFormat.JPEG, 94, it) }
+                withContext(Dispatchers.Main) {
+                    update(true) { cur ->
+                        val old = cur.yt.thumbIdeas.getOrNull(k)?.file
+                        if (old != null && old != name) store.file(cur, old).delete()
+                        val ideas = cur.yt.thumbIdeas.mapIndexed { j, t -> if (j == k) t.copy(file = name) else t }
+                        val pick = if (cur.yt.thumbPick < 0) k else cur.yt.thumbPick
+                        cur.copy(yt = cur.yt.copy(thumbIdeas = ideas, thumbPick = pick,
+                            thumbText = if (cur.yt.thumbPick < 0 && ideas[k].text.isNotBlank()) ideas[k].text else cur.yt.thumbText))
+                    }
+                    imageVersion++
+                }
+                made++
+            }
+            withContext(Dispatchers.Main) {
+                message = when {
+                    made == todo.size -> if (made > 1) "$made thumbnails ready — tap the best one ✓" else "Thumbnail ready ✓"
+                    made > 0 -> "$made of ${todo.size} made (${lastError ?: "error"}) — try the others again"
+                    else -> "Could not make the thumbnail: ${lastError ?: "unknown error"}"
+                }
+            }
+        }
+    }
+
+    /** Uses thumbnail idea [i] (its picture and its text) for the thumbnail. */
+    fun pickThumbIdea(i: Int) = updateYt { yt ->
+        val idea = yt.thumbIdeas.getOrNull(i)
+        yt.copy(thumbPick = i, thumbText = idea?.text?.takeIf { it.isNotBlank() } ?: yt.thumbText)
+    }
+
     /** Renders the thumbnail (call off the main thread). */
     fun renderThumbnail(p: Project): Bitmap {
+        val idea = p.yt.thumbIdeas.getOrNull(p.yt.thumbPick)?.file?.let { store.file(p, it) }?.takeIf { it.exists() }
         val sceneId = p.yt.thumbSceneId ?: p.scenes.firstOrNull { it.imageFile != null }?.id
-        val file = p.scenes.firstOrNull { it.id == sceneId }?.imageFile?.let { store.file(p, it) }
+        val file = idea ?: p.scenes.firstOrNull { it.id == sceneId }?.imageFile?.let { store.file(p, it) }
         val bg = file?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
         return YtTools.thumbnail(bg, p.yt.thumbText.ifBlank { p.yt.title }, p.yt.thumbColor)
     }

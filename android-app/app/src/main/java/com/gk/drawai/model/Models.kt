@@ -408,31 +408,51 @@ enum class VisualAnim(val label: String) {
 }
 
 /** YouTube kit: everything needed to upload the video. */
+/** One thumbnail idea from the kit: picture prompt + the big text; [file] once the picture is made. */
+data class ThumbIdea(val prompt: String, val text: String = "", val file: String? = null) {
+    fun toJson(): JSONObject = JSONObject().put("prompt", prompt).put("text", text).put("file", file ?: JSONObject.NULL)
+
+    companion object {
+        fun fromJson(o: JSONObject) = ThumbIdea(
+            o.optString("prompt"), o.optString("text"),
+            if (o.isNull("file")) null else o.optString("file").takeIf { it.isNotBlank() },
+        )
+    }
+}
+
 data class YtKit(
     val titles: List<String> = emptyList(),
     val title: String = "",
     val description: String = "",
     val tags: String = "",
     val hashtags: String = "",
-    val language: String = "English",
+    /** "Auto" = same language as the script; or English / Hindi / Hinglish. */
+    val language: String = "Auto",
     val thumbText: String = "",
     val thumbSceneId: String? = null,
     val thumbColor: Int = 0xFFFFD600.toInt(),
+    /** 3 thumbnail ideas (make all three, keep the best). */
+    val thumbIdeas: List<ThumbIdea> = emptyList(),
+    /** Which made idea is the thumbnail background (-1 = a scene image). */
+    val thumbPick: Int = -1,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("titles", JSONArray().apply { titles.forEach { put(it) } })
         .put("title", title).put("description", description).put("tags", tags).put("hashtags", hashtags)
         .put("language", language).put("thumbText", thumbText)
         .put("thumbSceneId", thumbSceneId ?: JSONObject.NULL).put("thumbColor", thumbColor)
+        .put("thumbIdeas", JSONArray().apply { thumbIdeas.forEach { put(it.toJson()) } }).put("thumbPick", thumbPick)
 
     companion object {
         fun fromJson(o: JSONObject) = YtKit(
             titles = o.optJSONArray("titles")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
             title = o.optString("title"), description = o.optString("description"),
             tags = o.optString("tags"), hashtags = o.optString("hashtags"),
-            language = o.optString("language", "English"), thumbText = o.optString("thumbText"),
+            language = o.optString("language", "Auto"), thumbText = o.optString("thumbText"),
             thumbSceneId = if (o.isNull("thumbSceneId")) null else o.optString("thumbSceneId"),
             thumbColor = o.optInt("thumbColor", 0xFFFFD600.toInt()),
+            thumbIdeas = o.optJSONArray("thumbIdeas")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(ThumbIdea::fromJson) } } ?: emptyList(),
+            thumbPick = o.optInt("thumbPick", -1),
         )
     }
 }

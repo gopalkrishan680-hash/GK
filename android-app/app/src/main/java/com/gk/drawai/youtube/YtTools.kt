@@ -62,6 +62,78 @@ object YtTools {
         return cues.mapIndexed { i, c -> "${i + 1}\n${t(c.startMs)} --> ${t(c.endMs)}\n${c.text}\n" }.joinToString("\n")
     }
 
+    /** How the AI is told which language to write in. */
+    fun languageRule(lang: String): String = when (lang) {
+        "English" -> "Write everything in English (translate the meaning of the script, do not copy its language)."
+        "Hindi" -> "Write everything in Hindi in Devanagari script."
+        "Hinglish" -> "Write everything in Hinglish: Hindi words in Latin letters mixed with common English words, like Indian YouTubers write."
+        else -> "Write everything in the same language and the same script as the video script (Hindi in Devanagari stays Devanagari, Hinglish in Latin letters stays Hinglish, English stays English)."
+    }
+
+    /**
+     * The full request for an AI chat (ChatGPT / Gemini / Claude, or the app's own key):
+     * 5 titles, description, tags, hashtags and 3 thumbnail ideas, answered as JSON.
+     */
+    fun kitRequest(p: Project, chapters: String): String = buildString {
+        append("You are a YouTube growth expert. Make the upload kit for my video from its script below.\n")
+        append(languageRule(p.yt.language)).append("\n")
+        append("Reply ONLY with one JSON object, no other text, in exactly this shape:\n")
+        append("{\n")
+        append("  \"titles\": [5 catchy but honest titles, each under 70 characters, curiosity + main keyword early],\n")
+        append("  \"description\": \"a hook line, then 2-3 short paragraphs about what the viewer learns (use the main keywords naturally), then a line asking to like and subscribe\",\n")
+        append("  \"tags\": [15 search tags people really type, mixing broad and specific, total under 450 characters],\n")
+        append("  \"hashtags\": [5 hashtags starting with #],\n")
+        append("  \"thumbnails\": [3 different thumbnail ideas, each {\"prompt\": \"an English image prompt for a 16:9 YouTube thumbnail: one clear subject, big expressive face or striking object, bold colours, high contrast, simple background, NO text or letters in the image\", \"text\": \"2-4 punchy words to write big on the thumbnail, in the kit language\"}]\n")
+        append("}\n")
+        if (chapters.isNotBlank()) append("\nThe app adds these chapters to the description by itself, do not repeat them:\n").append(chapters).append("\n")
+        val name = p.name.takeIf { !it.startsWith("Video ") && !it.startsWith("New Video") }
+        if (name != null) append("\nWorking title: ").append(name).append("\n")
+        append("\nScript:\n").append(p.script.trim().take(9000))
+    }
+
+    /** Reads an AI answer (JSON, maybe inside ``` fences or with extra words) into the kit. */
+    fun parseKit(base: YtKit, raw: String, chapters: String): YtKit {
+        val text = raw.replace("```json", "").replace("```", "")
+        val a = text.indexOf('{')
+        val b = text.lastIndexOf('}')
+        require(a >= 0 && b > a) { "No JSON found — copy the whole answer, from { to }" }
+        val o = org.json.JSONObject(text.substring(a, b + 1))
+        fun list(k: String): List<String> {
+            val arr = o.optJSONArray(k)
+            if (arr != null) return (0 until arr.length()).map { arr.optString(it).trim() }.filter { it.isNotEmpty() }
+            val str = o.optString(k)
+            return if (str.isBlank()) emptyList() else str.split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }
+        }
+        val titles = list("titles").ifEmpty { listOfNotNull(o.optString("title").takeIf { it.isNotBlank() }) }
+        require(titles.isNotEmpty() || o.has("description")) { "The answer has no titles or description" }
+        val desc = o.optString("description").trim()
+        val ideas = o.optJSONArray("thumbnails")?.let { arr ->
+            (0 until arr.length()).mapNotNull { i ->
+                val it = arr.opt(i)
+                when (it) {
+                    is org.json.JSONObject -> it.optString("prompt").trim().takeIf { s -> s.isNotEmpty() }?.let { pr -> com.gk.drawai.model.ThumbIdea(pr, it.optString("text").trim()) }
+                    is String -> it.trim().takeIf { s -> s.isNotEmpty() }?.let { pr -> com.gk.drawai.model.ThumbIdea(pr) }
+                    else -> null
+                }
+            }
+        }?.take(3) ?: emptyList()
+        val hashtags = list("hashtags").joinToString(" ") { if (it.startsWith("#")) it.replace(" ", "") else "#" + it.replace(" ", "") }
+        return base.copy(
+            titles = titles.ifEmpty { base.titles },
+            title = titles.firstOrNull() ?: base.title,
+            description = when {
+                desc.isBlank() -> base.description
+                chapters.isBlank() || desc.contains(chapters.lineSequence().first()) -> desc
+                else -> "$desc\n\nChapters:\n$chapters"
+            },
+            tags = list("tags").joinToString(", ").ifBlank { base.tags },
+            hashtags = hashtags.ifBlank { base.hashtags },
+            thumbIdeas = ideas.ifEmpty { base.thumbIdeas },
+            thumbPick = if (ideas.isEmpty()) base.thumbPick else -1,
+            thumbText = ideas.firstOrNull()?.text?.takeIf { it.isNotBlank() } ?: base.thumbText.ifBlank { titles.firstOrNull()?.take(40) ?: "" },
+        )
+    }
+
     /** Simple metadata without AI (used when no AI key works). */
     fun localKit(p: Project): YtKit {
         val first = p.script.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: p.name

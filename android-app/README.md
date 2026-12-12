@@ -19,6 +19,10 @@ is sketched, then colour is painted in. Export as MP4.
   "breathes" once it is complete.
 - **End card** after the voiceover: the title is written by hand, then a "Like & Subscribe" button
   pops up (text editable, can be turned off).
+- **YouTube kit** (like a full upload kit): language Auto / English / Hindi / Hinglish, then
+  A · free: copy the request → paste it into ChatGPT / Gemini / Claude → paste the JSON answer back → Apply;
+  B · automatic with the AI key; C · quick offline kit + 🌐 Make it English. You get 5 titles, a description
+  with chapters, tags, hashtags and 3 thumbnail ideas — make all three pictures, keep the best one.
 - **Faster export**: frames are drawn on several CPU cores at once (2–3 at a time, by the phone's cores
   and memory), scene images are prepared ahead, and the colour conversion for the encoder runs in
   parallel. Same pixels as before, so the quality does not change; the export screen shows the time left.
