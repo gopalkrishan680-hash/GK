@@ -185,8 +185,11 @@ object Cutout {
         val luma = 0.299f * r + 0.587f * g + 0.114f * b
         val sat = max(r, max(g, b)) - min(r, min(g, b))
         val studio = (luma > 185f && sat < 60) || luma < 45f
-        if (uniform < 0.6f || (!studio && uniform < 0.93f)) return croppedOnWhite(px, w, h, border)
         val std = if (close > 0) sqrt(sq / close).toFloat() else 0f
+        // green screen (character pictures are asked on #00B140): flat, clearly green, even if the subject covers part of the border
+        val chroma = g > r + 60 && g > b + 40 && std < 14f && uniform >= 0.55f
+        if (chroma) return Bg(r, g, b, (34f + 2.2f * std).coerceIn(34f, 60f))
+        if (uniform < 0.6f || (!studio && uniform < 0.93f)) return croppedOnWhite(px, w, h, border)
         return Bg(r, g, b, (26f + 2.2f * std).coerceIn(26f, 58f))
     }
 

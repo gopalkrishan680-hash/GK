@@ -23,6 +23,10 @@ is sketched, then colour is painted in. Export as MP4.
   A · free: copy the request → paste it into ChatGPT / Gemini / Claude → paste the JSON answer back → Apply;
   B · automatic with the AI key; C · quick offline kit + 🌐 Make it English. You get 5 titles, a description
   with chapters, tags, hashtags and 3 thumbnail ideas — make all three pictures, keep the best one.
+- **Creator-style thumbnails with your own character**: upload your face/mascot once (or let the AI draw
+  one, Gemini can make more poses of the same character). Every thumbnail idea uses one of 6 layouts
+  (Hero, Versus, Side text, Screen, Stats, Big word) with a glowing golden title, picture cards, number
+  badges and your character with a rim glow — and every video gets a different mix of layouts.
 - **Faster export**: frames are drawn on several CPU cores at once (2–3 at a time, by the phone's cores
   and memory), scene images are prepared ahead, and the colour conversion for the encoder runs in
   parallel. Same pixels as before, so the quality does not change; the export screen shows the time left.

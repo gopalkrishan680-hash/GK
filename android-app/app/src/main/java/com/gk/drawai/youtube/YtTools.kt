@@ -84,11 +84,19 @@ object YtTools {
         append("  \"description\": \"a hook line, then 2-3 short paragraphs about what the viewer learns (use the main keywords naturally), then a line asking to like and subscribe\",\n")
         append("  \"tags\": [15 search tags people really type, mixing broad and specific, total under 450 characters],\n")
         append("  \"hashtags\": [5 hashtags in lowercase starting with #],\n")
-        append("  \"thumbnails\": [3 very different, scroll-stopping thumbnail ideas, each {")
-        append("\"prompt\": \"in English: WHAT the picture shows - one big focal character or object with a strong emotion or a surprising twist, plus 1-2 symbolic props (no style words, no text in the picture)\", ")
-        append("\"text\": \"2-4 punchy words for the thumbnail, in the kit language, like top YouTubers write (a shocking fact, a number, a question or a warning; never just the title)\", ")
-        append("\"highlight\": \"the 1-2 most powerful words of that text, shown in a colour box\"}]\n")
+        append("  \"thumbnails\": [3 thumbnail ideas, each with a DIFFERENT layout, each {")
+        append("\"layout\": one of ").append(ThumbComposer.LAYOUTS.joinToString(", ") { "\"${it.first}\" (${it.third})" }).append(", ")
+        append("\"text\": \"2-4 punchy words, in the kit language, like top YouTubers write (a shocking fact, a number, a question or a warning; never just the title)\", ")
+        append("\"highlight\": \"the 1-2 most powerful words of that text\", ")
+        append("\"left\": \"VERSUS: left label like NOOB, DAY 1, OFF, BEFORE / STATS: first card label like Views\", ")
+        append("\"right\": \"VERSUS: right label like PRO, DAY 30, ON, AFTER / STATS: second card label like Revenue\", ")
+        append("\"leftNote\": \"short number for the left card like 27 Views or 90 kg (empty if none)\", ")
+        append("\"rightNote\": \"short number for the right card like 60K Views or 70 kg (empty if none)\", ")
+        append("\"prompt\": \"in English: the topic picture shown in the cards - one clear striking subject or scene about the video (no people needed, no text)\"}]\n")
         append("}\n")
+        // a different set of layouts for every video, so the channel never looks the same twice
+        val suggest = varied(List(3) { com.gk.drawai.model.ThumbIdea("", layout = "") }, p.id.hashCode()).joinToString(", ") { it.layout }
+        append("For this video use these 3 layouts, one per idea: ").append(suggest).append(" (swap one only if it really does not fit the topic).\n")
         if (chapters.isNotBlank()) append("\nThe app adds these chapters to the description by itself, do not repeat them:\n").append(chapters).append("\n")
         val name = p.name.takeIf { !it.startsWith("Video ") && !it.startsWith("New Video") }
         if (name != null) append("\nWorking title: ").append(name).append("\n")
@@ -96,7 +104,7 @@ object YtTools {
     }
 
     /** Reads an AI answer (JSON, maybe inside ``` fences or with extra words) into the kit. */
-    fun parseKit(base: YtKit, raw: String, chapters: String): YtKit {
+    fun parseKit(base: YtKit, raw: String, chapters: String, seed: Int = 0): YtKit {
         val text = raw.replace("```json", "").replace("```", "")
         val a = text.indexOf('{')
         val b = text.lastIndexOf('}')
@@ -116,13 +124,18 @@ object YtTools {
                 val it = arr.opt(i)
                 when (it) {
                     is org.json.JSONObject -> it.optString("prompt").trim().takeIf { s -> s.isNotEmpty() }?.let { pr ->
-                        com.gk.drawai.model.ThumbIdea(pr, it.optString("text").trim(), highlight = it.optString("highlight").trim())
+                        com.gk.drawai.model.ThumbIdea(
+                            pr, it.optString("text").trim(), highlight = it.optString("highlight").trim(),
+                            layout = it.optString("layout").trim().uppercase(java.util.Locale.ROOT),
+                            left = it.optString("left").trim(), right = it.optString("right").trim(),
+                            leftNote = it.optString("leftNote").trim(), rightNote = it.optString("rightNote").trim(),
+                        )
                     }
                     is String -> it.trim().takeIf { s -> s.isNotEmpty() }?.let { pr -> com.gk.drawai.model.ThumbIdea(pr) }
                     else -> null
                 }
             }
-        }?.take(3) ?: emptyList()
+        }?.take(3)?.let { varied(it, seed) } ?: emptyList()
         val hashtags = hashtags(list("hashtags"))
         return base.copy(
             titles = titles.ifEmpty { base.titles },
@@ -141,6 +154,23 @@ object YtTools {
         )
     }
 
+    /**
+     * Every idea gets a known layout and no two ideas share one. Missing ones are filled from a
+     * rotation that starts at a different place for every video, so the channel does not look the same each time.
+     */
+    fun varied(ideas: List<com.gk.drawai.model.ThumbIdea>, seed: Int): List<com.gk.drawai.model.ThumbIdea> {
+        val keys = ThumbComposer.LAYOUTS.map { it.first }
+        val start = Math.floorMod(seed, keys.size)
+        // 5 and 6 share no factor, so this visits every layout once, in a different order per video
+        val pool = keys.indices.map { keys[(start + it * 5) % keys.size] }
+        val used = HashSet<String>()
+        return ideas.map { idea ->
+            val layout = if (idea.layout in keys && idea.layout !in used) idea.layout else pool.first { it !in used }
+            used += layout
+            idea.copy(layout = layout)
+        }
+    }
+
     /** "#Health Tips", "diabetes" → "#healthtips #diabetes" (all small letters, no spaces, no doubles). */
     fun hashtags(items: List<String>): String = items.asSequence()
         .flatMap { it.split(' ').filter { w -> w.isNotBlank() }.let { ws -> if (it.trim().startsWith("#") && ws.count { w -> w.startsWith("#") } > 1) ws else listOf(it) } }
@@ -155,18 +185,13 @@ object YtTools {
         Triple("COMIC", "Comic", "comic book pop-art illustration, bold ink outlines, halftone dots, dramatic speed lines, punchy colours"),
     )
 
-    /** Full image prompt for a thumbnail idea: what it shows + the chosen style + room for the text. */
-    fun thumbPrompt(idea: String, style: String, pos: String): String {
+    /** Image prompt for the topic picture of a thumbnail idea (shown in cards and as the blurred background). */
+    fun thumbPrompt(idea: String, style: String, @Suppress("UNUSED_PARAMETER") pos: String = ""): String {
         val look = THUMB_STYLES.firstOrNull { it.first == style }?.third ?: THUMB_STYLES.first().third
-        val room = when (pos) {
-            "RIGHT" -> "Put the main subject in the left half and keep the right 45% of the frame calm and empty for a big title"
-            "BOTTOM" -> "Put the main subject in the upper part and keep the bottom third calm and empty for a big title"
-            else -> "Put the main subject in the right half and keep the left 45% of the frame calm and empty for a big title"
-        }
-        return "${idea.trim().trimEnd('.')}. Eye-catching YouTube thumbnail, 16:9. Style: $look. " +
-            "One big clear focal subject, dramatic close-up composition, vibrant saturated colours, strong contrast, glowing rim light, " +
-            "simple bold colourful background with a soft radial glow. Stylised illustration, NOT a photograph, no realistic human faces. " +
-            "$room. Absolutely no text, letters, numbers, logos or watermarks in the picture."
+        return "${idea.trim().trimEnd('.')}. Style: $look. " +
+            "One big clear striking subject in the centre, dramatic composition, vibrant saturated colours, strong contrast, glowing rim light, " +
+            "rich colourful background. Stylised illustration, NOT a photograph, no realistic human faces. " +
+            "Absolutely no text, letters, numbers, logos or watermarks in the picture."
     }
 
     /** Simple metadata without AI (used when no AI key works). */
@@ -188,6 +213,13 @@ object YtTools {
             tags = words.joinToString(", "),
             hashtags = hashtags(words.take(5)),
             thumbText = p.yt.thumbText.ifBlank { shortTitle(title, 40) },
+            // offline thumbnail ideas: the title's words in three different layouts
+            thumbIdeas = p.yt.thumbIdeas.ifEmpty {
+                val words = title.split(Regex("\\s+")).filter { it.isNotBlank() }
+                val short = words.take(4).joinToString(" ")
+                varied(List(3) { com.gk.drawai.model.ThumbIdea(p.scenes.firstOrNull()?.text ?: title, short, layout = "") }, p.id.hashCode())
+                    .map { if (it.layout == "BIGWORD") it.copy(text = words.maxByOrNull { w -> w.length } ?: short) else it }
+            },
         )
     }
 
@@ -229,6 +261,23 @@ object YtTools {
         }
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), shade)
 
+        val box = when (pos) {
+            "RIGHT" -> android.graphics.RectF(w * 0.43f, h * 0.08f, w * 0.955f, h * 0.92f)
+            "BOTTOM" -> android.graphics.RectF(w * 0.05f, h * 0.5f, w * 0.95f, h * 0.95f)
+            else -> android.graphics.RectF(w * 0.045f, h * 0.08f, w * 0.575f, h * 0.92f)
+        }
+        stackText(c, words, highlight, color, box, pos, h * (if (pos == "BOTTOM") 0.24f else 0.27f))
+        return out
+    }
+
+    /**
+     * Big words stacked in lines inside [box] (each line as big as fits, up to [maxSize]):
+     * highlight words on a tilted [color] box, the rest in [textColor] with a thick outline and shadow.
+     * @param pos LEFT / RIGHT / BOTTOM (= centred) alignment.
+     */
+    fun stackText(c: Canvas, words: List<String>, highlight: String, color: Int, box: android.graphics.RectF, pos: String, maxSize: Float,
+                  textColor: Int = Color.WHITE) {
+        if (words.isEmpty()) return
         // Which words get the colour box
         val wanted = highlight.split(Regex("[\\s,]+")).map(::clean).filter { it.isNotEmpty() }.toSet()
         val hl = BooleanArray(words.size) { clean(words[it]) in wanted }
@@ -237,11 +286,6 @@ object YtTools {
             hl[k] = true
         }
 
-        val box = when (pos) {
-            "RIGHT" -> android.graphics.RectF(w * 0.43f, h * 0.08f, w * 0.955f, h * 0.92f)
-            "BOTTOM" -> android.graphics.RectF(w * 0.05f, h * 0.5f, w * 0.95f, h * 0.95f)
-            else -> android.graphics.RectF(w * 0.045f, h * 0.08f, w * 0.575f, h * 0.92f)
-        }
         val face = heavy()
         val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; textSize = 100f }
         val pad = 0.16f // colour box padding (× text size) on each side
@@ -258,7 +302,6 @@ object YtTools {
         var best: List<Pair<Int, Int>> = listOf(0 to words.size)
         var bestSizes = floatArrayOf(0f)
         var bestScore = -1f
-        val maxSize = h * (if (pos == "BOTTOM") 0.24f else 0.27f)
         val n = words.size
         fun consider(lines: List<Pair<Int, Int>>) {
             val sizes = FloatArray(lines.size) { li -> min(maxSize, box.width() / widthAt100(lines[li].first, lines[li].second) * 100f) }
@@ -282,7 +325,7 @@ object YtTools {
         // Draw, block centred vertically in the box
         val totalH = bestSizes.sum() * 1.12f
         var y = box.top + (box.height() - totalH) / 2f
-        val fill = TextPaint(tp).apply { this.color = Color.WHITE }
+        val fill = TextPaint(tp).apply { this.color = textColor }
         val stroke = TextPaint(tp).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; this.color = Color.BLACK }
         val shadow = TextPaint(tp).apply { this.color = Color.argb(150, 0, 0, 0) }
         val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
@@ -321,6 +364,5 @@ object YtTools {
             }
             y += size * 1.12f
         }
-        return out
     }
 }

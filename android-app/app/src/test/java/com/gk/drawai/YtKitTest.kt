@@ -79,8 +79,8 @@ class YtKitTest {
     @Test
     fun promptAsksForStylisedPictureWithRoom() {
         val pr = YtTools.thumbPrompt("worried man with a glucometer", "CARTOON3D", "LEFT")
-        assertTrue(pr.contains("3D cartoon") && pr.contains("NOT a photograph") && pr.contains("left 45%"))
-        assertTrue(YtTools.thumbPrompt("x", "COMIC", "RIGHT").contains("right 45%"))
+        assertTrue(pr.contains("3D cartoon") && pr.contains("NOT a photograph"))
+        assertTrue(YtTools.thumbPrompt("x", "COMIC").contains("comic"))
     }
 
     /** Thumbnails in today's style; writes a sheet to -DtestOut/thumbs.png when given. */

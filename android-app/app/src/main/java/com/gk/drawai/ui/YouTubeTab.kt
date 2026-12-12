@@ -60,6 +60,7 @@ private val THUMB_COLORS = listOf(0xFFFFD600, 0xFFFFFFFF, 0xFFFF3D00, 0xFF00E5FF
 fun LazyListScope.youTubeTab(vm: MainViewModel, ctx: Context) {
     item { MakeKitSection(vm, ctx) }
     item { KitSection(vm) }
+    item { CharacterSection(vm) }
     item { ThumbIdeasSection(vm) }
     item { ChaptersSection(vm) }
     item { ThumbnailSection(vm, ctx) }
@@ -179,63 +180,128 @@ private fun MakeKitSection(vm: MainViewModel, ctx: Context) {
     }
 }
 
-/** The 3 thumbnail ideas: make all three, keep the best. */
+/** "My character": the channel's own face in every thumbnail. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CharacterSection(vm: MainViewModel) {
+    val p = vm.project ?: return
+    val version = vm.characterVersion
+    val poses = remember(version) { vm.characterPoses() }
+    var desc by remember { mutableStateOf("") }
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
+    ) { it?.let(vm::addCharacterPose) }
+    YtCard("🧑 My character (in every thumbnail)") {
+        Text(
+            "Your own face or mascot, the same in every video — like big channels do. Upload a picture of yourself or your mascot " +
+                "(plain background works best), or let the AI draw one. Several poses = more variety.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+        )
+        if (poses.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(poses, key = { it.name }) { f ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(84.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF22222A))) {
+                            Thumb(f, version, Modifier.fillMaxSize(), androidx.compose.ui.layout.ContentScale.Fit)
+                        }
+                        TextButton(onClick = { vm.removeCharacterPose(f) }) { Text("Remove", style = MaterialTheme.typography.bodySmall) }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }) { Text("🖼 Upload a pose") }
+            if (poses.isNotEmpty()) OutlinedButton(onClick = { vm.makeCharacterPoses(3) }) { Text("✨ 3 more poses (Gemini)") }
+        }
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(
+            desc, { desc = it }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth(),
+            label = { Text("Or describe a character for the AI") },
+            placeholder = { Text("e.g. young Indian man, short black hair, neat beard, glasses, navy blazer over a white t-shirt") }
+        )
+        TextButton(onClick = { vm.createCharacter(desc) }, enabled = desc.isNotBlank()) { Text("🎨 Create my character") }
+        if (poses.isNotEmpty()) SwitchLine("Use my character in this video's thumbnails", p.yt.useCharacter) { v -> vm.updateYt { it.copy(useCharacter = v) } }
+    }
+}
+
+@Composable
+private fun SwitchLine(text: String, value: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(text, Modifier.weight(1f))
+        androidx.compose.material3.Switch(value, onChange)
+    }
+}
+
+/** The 3 thumbnail ideas, each in its own layout: pick the best. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ThumbIdeasSection(vm: MainViewModel) {
     val p = vm.project ?: return
     val yt = p.yt
     if (yt.thumbIdeas.isEmpty()) return
-    YtCard("Thumbnail ideas (make all three, keep the best)") {
+    YtCard("Thumbnail ideas — tap the best one") {
         Text(
-            "Made with your image AI (Settings) as a stylised illustration — no real-photo people. " +
-                "The big words are added by the app, sharp and editable. Tap a finished one to use it.",
+            "Each idea has its own layout, and every video gets a different mix. Your character, the title and the cards " +
+                "are drawn by the app (always sharp). 🎨 Make picture adds an AI topic picture; without it your scene images are used.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
         )
         Spacer(Modifier.height(6.dp))
-        Text("Picture style", style = MaterialTheme.typography.labelLarge)
+        Text("AI picture style", style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             YtTools.THUMB_STYLES.forEach { (key, label, _) ->
                 FilterChip(yt.thumbStyle == key, { vm.updateYt { it.copy(thumbStyle = key) } }, label = { Text(label) })
             }
         }
-        TextPosChips(vm)
         Spacer(Modifier.height(6.dp))
         Button(onClick = { vm.makeThumbIdeas(-1) }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (yt.thumbIdeas.all { it.file != null }) "🔁 Make all three again" else "🎨 Make all three")
+            Text(if (yt.thumbIdeas.all { it.file != null }) "🔁 Make all three pictures again" else "🎨 Make all three pictures")
         }
+        val poseCount = remember(vm.characterVersion) { vm.characterPoses().size }
         yt.thumbIdeas.forEachIndexed { i, idea ->
-            Spacer(Modifier.height(10.dp))
-            val picked = yt.thumbPick == i && idea.file != null
-            Text("${i + 1}." + if (picked) "  ✅ used" else "", style = MaterialTheme.typography.labelLarge)
-            if (idea.file != null) {
-                val shown by produceState<Bitmap?>(null, idea.file, idea.text, idea.highlight, yt.thumbColor, yt.thumbPos, vm.imageVersion) {
-                    delay(200)
-                    value = withContext(Dispatchers.Default) { runCatching { vm.renderThumbIdea(p, i) }.getOrNull() }
-                }
-                Box(
-                    Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(Color.DarkGray)
-                        .border(BorderStroke(if (picked) 4.dp else 1.dp, if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline), RoundedCornerShape(10.dp))
-                        .clickable { vm.pickThumbIdea(i) }
-                ) { shown?.let { Image(it.asImageBitmap(), "Thumbnail idea ${i + 1}", Modifier.fillMaxSize()) } }
-                Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(12.dp))
+            val picked = yt.thumbPick == i
+            fun edit(t: (com.gk.drawai.model.ThumbIdea) -> com.gk.drawai.model.ThumbIdea) =
+                vm.updateYt { it.copy(thumbIdeas = it.thumbIdeas.mapIndexed { j, x -> if (j == i) t(x) else x }) }
+            Text("${i + 1}. " + (com.gk.drawai.youtube.ThumbComposer.LAYOUTS.firstOrNull { it.first == idea.layout }?.second ?: idea.layout) +
+                if (picked) "  ✅ used" else "", style = MaterialTheme.typography.labelLarge)
+            val shown by produceState<Bitmap?>(null, idea, yt.thumbColor, yt.useCharacter, vm.imageVersion, vm.characterVersion) {
+                delay(250)
+                value = withContext(Dispatchers.Default) { runCatching { vm.renderThumbIdea(p, i) }.getOrNull() }
             }
-            OutlinedTextField(
-                idea.prompt, { v -> vm.updateYt { it.copy(thumbIdeas = it.thumbIdeas.mapIndexed { j, t -> if (j == i) t.copy(prompt = v) else t }) } },
-                label = { Text("Picture prompt") }, minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                idea.text, { v -> vm.updateYt { it.copy(thumbIdeas = it.thumbIdeas.mapIndexed { j, t -> if (j == i) t.copy(text = v) else t }) } },
-                label = { Text("Big text (2-4 words)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                idea.highlight, { v -> vm.updateYt { it.copy(thumbIdeas = it.thumbIdeas.mapIndexed { j, t -> if (j == i) t.copy(highlight = v) else t }) } },
-                label = { Text("Highlight word(s) — in the colour box") }, singleLine = true, modifier = Modifier.fillMaxWidth()
-            )
+            Box(
+                Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(Color.DarkGray)
+                    .border(BorderStroke(if (picked) 4.dp else 1.dp, if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline), RoundedCornerShape(10.dp))
+                    .clickable { vm.pickThumbIdea(i) }
+            ) { shown?.let { Image(it.asImageBitmap(), "Thumbnail idea ${i + 1}", Modifier.fillMaxSize()) } }
+            Spacer(Modifier.height(4.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                com.gk.drawai.youtube.ThumbComposer.LAYOUTS.forEach { (key, label, _) ->
+                    FilterChip(idea.layout == key, { edit { it.copy(layout = key) } }, label = { Text(label) })
+                }
+            }
+            OutlinedTextField(idea.text, { v -> edit { it.copy(text = v) } }, label = { Text("Big text (2-4 words)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(idea.highlight, { v -> edit { it.copy(highlight = v) } }, label = { Text("Highlight word(s)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            if (idea.layout == "VERSUS" || idea.layout == "STATS") Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(idea.left, { v -> edit { it.copy(left = v) } }, label = { Text(if (idea.layout == "VERSUS") "Left label" else "Card 1 label") }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(idea.right, { v -> edit { it.copy(right = v) } }, label = { Text(if (idea.layout == "VERSUS") "Right label" else "Card 2 label") }, singleLine = true, modifier = Modifier.weight(1f))
+            }
+            if (idea.layout == "VERSUS" || idea.layout == "STATS" || idea.layout == "HERO") Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(idea.leftNote, { v -> edit { it.copy(leftNote = v) } }, label = { Text("Left number") }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(idea.rightNote, { v -> edit { it.copy(rightNote = v) } }, label = { Text("Right number") }, singleLine = true, modifier = Modifier.weight(1f))
+            }
+            if (poseCount > 1 && yt.useCharacter) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.Center) {
+                Text("Pose", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 14.dp))
+                FilterChip(idea.pose < 0, { edit { it.copy(pose = -1) } }, label = { Text("Auto") })
+                (0 until poseCount).forEach { k -> FilterChip(idea.pose == k, { edit { it.copy(pose = k) } }, label = { Text("${k + 1}") }) }
+            }
+            OutlinedTextField(idea.prompt, { v -> edit { it.copy(prompt = v) } }, label = { Text("AI picture prompt") }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { vm.makeThumbIdeas(i) }) { Text(if (idea.file == null) "🎨 Make" else "🔁 Make again") }
-                if (idea.file != null && !picked) TextButton(onClick = { vm.pickThumbIdea(i) }) { Text("Use this one") }
-                TextButton(onClick = { vm.copyToClipboard("Thumbnail prompt", idea.prompt) }) { Text("Copy prompt") }
+                TextButton(onClick = { vm.makeThumbIdeas(i) }) { Text(if (idea.file == null) "🎨 Make picture" else "🔁 New picture") }
+                if (!picked) TextButton(onClick = { vm.pickThumbIdea(i) }) { Text("Use this one") }
             }
         }
     }
@@ -311,7 +377,7 @@ private fun ThumbnailSection(vm: MainViewModel, ctx: Context) {
     val yt = p.yt
     val withImages = p.scenes.filter { it.imageFile != null }
     // Re-render the preview a moment after the user stops typing
-    val thumb by produceState<Bitmap?>(null, yt.thumbText, yt.title, yt.thumbColor, yt.thumbSceneId, yt.thumbPick, yt.thumbHighlight, yt.thumbPos, vm.imageVersion) {
+    val thumb by produceState<Bitmap?>(null, yt, vm.imageVersion, vm.characterVersion) {
         delay(250)
         value = withContext(Dispatchers.Default) { runCatching { vm.renderThumbnail(p) }.getOrNull() }
     }
@@ -320,14 +386,14 @@ private fun ThumbnailSection(vm: MainViewModel, ctx: Context) {
             thumb?.let { Image(it.asImageBitmap(), "Thumbnail", Modifier.fillMaxSize()) }
         }
         Spacer(Modifier.height(8.dp))
-        if (withImages.isEmpty() && yt.thumbIdeas.none { it.file != null }) {
+        if (withImages.isEmpty()) {
             Text("Make some scene images first to use as the background.", style = MaterialTheme.typography.bodySmall)
         } else {
-            Text(if (yt.thumbIdeas.getOrNull(yt.thumbPick)?.file != null) "Background: thumbnail idea ${yt.thumbPick + 1} (or tap a scene)" else "Background",
+            Text(if (yt.thumbPick in yt.thumbIdeas.indices) "Or a simple thumbnail on a scene picture:" else "Background",
                 style = MaterialTheme.typography.labelLarge)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(withImages, key = { it.id }) { s ->
-                    val selected = yt.thumbIdeas.getOrNull(yt.thumbPick)?.file == null && s.id == (yt.thumbSceneId ?: withImages.first().id)
+                    val selected = yt.thumbPick !in yt.thumbIdeas.indices && s.id == (yt.thumbSceneId ?: withImages.first().id)
                     Box(
                         Modifier.width(if (p.imageAspect == Aspect.PORTRAIT) 50.dp else 96.dp)
                             .aspectRatio(p.imageAspect.widthOverHeight)
@@ -339,18 +405,25 @@ private fun ThumbnailSection(vm: MainViewModel, ctx: Context) {
             }
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        val usingIdea = yt.thumbPick in yt.thumbIdeas.indices
+        if (usingIdea) Text(
+            "Using thumbnail idea ${yt.thumbPick + 1} — edit it above. Tap a scene picture to make a simple one instead.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+        )
+        if (!usingIdea) OutlinedTextField(
             yt.thumbText, { v -> vm.updateYt { it.copy(thumbText = v) } },
             label = { Text("Big text (short = better, 2-4 words)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
-            yt.thumbHighlight, { v -> vm.updateYt { it.copy(thumbHighlight = v) } },
-            label = { Text("Highlight word(s) — in the colour box (empty = automatic)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
-        )
-        TextPosChips(vm)
+        if (!usingIdea) {
+            OutlinedTextField(
+                yt.thumbHighlight, { v -> vm.updateYt { it.copy(thumbHighlight = v) } },
+                label = { Text("Highlight word(s) — in the colour box (empty = automatic)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+            )
+            TextPosChips(vm)
+        }
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Box colour", style = MaterialTheme.typography.labelLarge)
+            Text("Colour", style = MaterialTheme.typography.labelLarge)
             THUMB_COLORS.forEach { c ->
                 Box(
                     Modifier.size(30.dp).clip(CircleShape).background(Color(c))

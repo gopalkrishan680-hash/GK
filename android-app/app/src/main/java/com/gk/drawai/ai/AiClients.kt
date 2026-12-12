@@ -195,6 +195,32 @@ class ImageGenerator(private val s: AppSettings) {
         throw IOException("Gemini response had no image (the model may not support images — check model name in Settings)")
     }
 
+    /** Gemini image model with a reference picture: "draw the same character in a new pose". */
+    suspend fun withReference(prompt: String, reference: Bitmap, aspect: Aspect): Bitmap = withRetry {
+        require(s.geminiKey.isNotBlank()) { "New poses need a Gemini API key in Settings (or upload the poses yourself)" }
+        val png = java.io.ByteArrayOutputStream().also { reference.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        val parts = JSONArray()
+            .put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/png").put("data", Base64.encodeToString(png, Base64.NO_WRAP))))
+            .put(JSONObject().put("text", prompt))
+        val body = JSONObject()
+            .put("contents", JSONArray().put(JSONObject().put("parts", parts)))
+            .put("generationConfig", JSONObject()
+                .put("responseModalities", JSONArray().put("TEXT").put("IMAGE"))
+                .put("imageConfig", JSONObject().put("aspectRatio", aspect.ratio)))
+        val res = Http.postJson(
+            "https://generativelanguage.googleapis.com/v1beta/models/${s.geminiImageModel}:generateContent",
+            body, mapOf("x-goog-api-key" to s.geminiKey)
+        )
+        val out = res.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+            ?: throw IOException("Gemini returned no image: ${res.toString().take(200)}")
+        for (i in 0 until out.length()) {
+            val o = out.getJSONObject(i)
+            val inline = o.optJSONObject("inlineData") ?: o.optJSONObject("inline_data")
+            if (inline != null) return@withRetry decodeImage(Base64.decode(inline.getString("data"), Base64.DEFAULT))
+        }
+        throw IOException("Gemini answered without an image, try again")
+    }
+
     private fun openai(base: String, key: String, model: String, prompt: String, aspect: Aspect): Bitmap {
         require(key.isNotBlank()) { "Add your OpenAI API key in Settings" }
         val size = if (model.startsWith("dall-e-3")) when (aspect) {
@@ -352,7 +378,7 @@ class TextAi(private val s: AppSettings) {
     suspend fun youtubeKit(project: Project, chapters: String): com.gk.drawai.model.YtKit {
         val request = com.gk.drawai.youtube.YtTools.kitRequest(project, chapters)
         return withRetry {
-            com.gk.drawai.youtube.YtTools.parseKit(project.yt, chat("Follow the instructions exactly and reply only with JSON.", request, 0.7), chapters)
+            com.gk.drawai.youtube.YtTools.parseKit(project.yt, chat("Follow the instructions exactly and reply only with JSON.", request, 0.7), chapters, project.id.hashCode())
         }
     }
 

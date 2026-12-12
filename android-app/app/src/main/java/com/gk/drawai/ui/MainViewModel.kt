@@ -688,7 +688,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun applyYtAnswer(text: String): Boolean {
         val p = project ?: return false
         return try {
-            val kit = YtTools.parseKit(p.yt, text, YtTools.chapters(p))
+            val kit = YtTools.parseKit(p.yt, text, YtTools.chapters(p), p.id.hashCode())
             update(true) { it.copy(yt = kit) }
             message = "YouTube kit filled ✓ — ${kit.titles.size} titles, ${kit.thumbIdeas.size} thumbnail ideas"
             true
@@ -780,6 +780,107 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------------- My character (thumbnails) ----------------
+
+    val characters by lazy { com.gk.drawai.youtube.CharacterStore(app) }
+    /** Changes whenever a pose is added or removed. */
+    var characterVersion by mutableIntStateOf(0)
+        private set
+
+    fun characterPoses(): List<File> = characters.poses()
+
+    fun addCharacterPose(uri: Uri) = runTask("Adding your character…") {
+        val bytes = app.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+        val b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: error("This file is not a picture")
+        val err = characters.add(b)
+        withContext(Dispatchers.Main) {
+            characterVersion++
+            message = err ?: "Character pose added ✓"
+        }
+    }
+
+    fun removeCharacterPose(f: File) {
+        characters.remove(f)
+        characterVersion++
+    }
+
+    /** Draws a new character from a description (any image AI), cut out from its green background. */
+    fun createCharacter(description: String) {
+        if (description.isBlank()) { message = "Describe your character first"; return }
+        runTask("Drawing your character…") {
+            val prompt = com.gk.drawai.youtube.CharacterStore.createPrompt(description, com.gk.drawai.youtube.CharacterStore.POSES[0])
+            val bmp = ImageGenerator(settings).generate(prompt, com.gk.drawai.model.Aspect.SQUARE, System.currentTimeMillis() % 100_000, large = true)
+            val err = characters.add(bmp)
+            withContext(Dispatchers.Main) {
+                characterVersion++
+                message = err ?: "Character ready ✓ — make more poses next"
+            }
+        }
+    }
+
+    /** Same character in new poses (Gemini looks at the first pose). */
+    fun makeCharacterPoses(count: Int = 3) {
+        val first = characters.poses().firstOrNull() ?: run { message = "Add or create your character first"; return }
+        runTask("Making new poses…") {
+            val ref = characters.load(first, 1024) ?: error("Could not read the character picture")
+            // the reference goes on green so Gemini keeps the backdrop the same
+            val onGreen = Bitmap.createBitmap(ref.width, ref.height, Bitmap.Config.ARGB_8888).also {
+                val c = android.graphics.Canvas(it); c.drawColor(android.graphics.Color.rgb(0, 177, 64)); c.drawBitmap(ref, 0f, 0f, null)
+            }
+            val have = characters.poses().size
+            val todo = com.gk.drawai.youtube.CharacterStore.POSES.drop(1).shuffled().take(count)
+            var made = 0
+            var lastErr: String? = null
+            for ((n, pose) in todo.withIndex()) {
+                if (have + made >= 8) break
+                withContext(Dispatchers.Main) { busy = "Making pose ${n + 1}/${todo.size}…" }
+                try {
+                    val b = ImageGenerator(settings).withReference(com.gk.drawai.youtube.CharacterStore.posePrompt(pose), onGreen, com.gk.drawai.model.Aspect.SQUARE)
+                    val err = characters.add(b)
+                    if (err == null) made++ else lastErr = err
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    lastErr = e.message?.take(100)
+                }
+                withContext(Dispatchers.Main) { characterVersion++ }
+            }
+            withContext(Dispatchers.Main) {
+                message = if (made > 0) "$made new pose${if (made > 1) "s" else ""} ✓" else "No pose made: ${lastErr ?: "unknown error"}"
+            }
+        }
+    }
+
+    /** Small, evenly spread scene images of the video, for the thumbnail cards. */
+    private fun sceneCards(p: Project, n: Int): List<Bitmap> {
+        val withImg = p.scenes.filter { it.imageFile != null }
+        if (withImg.isEmpty()) return emptyList()
+        val k = kotlin.math.min(n, withImg.size)
+        val picks = (0 until k).map { withImg[(it + 1) * withImg.size / (k + 1)] }.distinct()
+        return picks.mapNotNull { s ->
+            val f = store.file(p, s.imageFile!!).takeIf { it.exists() } ?: return@mapNotNull null
+            BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = 2 })
+        }
+    }
+
+    /** The idea drawn as a full creator-style thumbnail (character, title, cards, layout). Off the main thread. */
+    fun composeIdea(p: Project, i: Int, maxPreview: Boolean = false): Bitmap? {
+        val idea = p.yt.thumbIdeas.getOrNull(i) ?: return null
+        val pic = idea.file?.let { store.file(p, it) }?.takeIf { it.exists() }?.let {
+            BitmapFactory.decodeFile(it.path, BitmapFactory.Options().apply { inSampleSize = if (maxPreview) 2 else 1 })
+        }
+        val poses = if (p.yt.useCharacter) characters.poses() else emptyList()
+        val pose = if (poses.isEmpty()) null else {
+            val k = if (idea.pose >= 0) idea.pose else Math.floorMod(p.id.hashCode() + i * 7, poses.size)
+            characters.load(poses[k % poses.size], 900)
+        }
+        val spec = com.gk.drawai.youtube.ThumbComposer.Spec(
+            idea.layout, idea.text.ifBlank { p.yt.title }, idea.highlight, idea.left, idea.right, idea.leftNote, idea.rightNote,
+            p.yt.thumbColor, p.id.hashCode() + i,
+        )
+        return com.gk.drawai.youtube.ThumbComposer.compose(spec, pic, sceneCards(p, 3), pose)
+    }
+
     /** Uses thumbnail idea [i] (its picture and its text) for the thumbnail. */
     fun pickThumbIdea(i: Int) = updateYt { yt ->
         val idea = yt.thumbIdeas.getOrNull(i)
@@ -789,6 +890,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Renders the thumbnail (call off the main thread). */
     fun renderThumbnail(p: Project): Bitmap {
+        if (p.yt.thumbPick in p.yt.thumbIdeas.indices) composeIdea(p, p.yt.thumbPick)?.let { return it }
         val idea = p.yt.thumbIdeas.getOrNull(p.yt.thumbPick)?.file?.let { store.file(p, it) }?.takeIf { it.exists() }
         val sceneId = p.yt.thumbSceneId ?: p.scenes.firstOrNull { it.imageFile != null }?.id
         val file = idea ?: p.scenes.firstOrNull { it.id == sceneId }?.imageFile?.let { store.file(p, it) }
@@ -797,13 +899,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Thumbnail idea [i] as it would look finished (its picture + its own text). Off the main thread. */
-    fun renderThumbIdea(p: Project, i: Int): Bitmap? {
-        val idea = p.yt.thumbIdeas.getOrNull(i) ?: return null
-        val f = idea.file?.let { store.file(p, it) }?.takeIf { it.exists() } ?: return null
-        val o = BitmapFactory.Options().apply { inSampleSize = 2 }
-        val bg = BitmapFactory.decodeFile(f.path, o) ?: return null
-        return YtTools.thumbnail(bg, idea.text.ifBlank { p.yt.title }, p.yt.thumbColor, idea.highlight, p.yt.thumbPos)
-    }
+    fun renderThumbIdea(p: Project, i: Int): Bitmap? = composeIdea(p, i, maxPreview = true)
+
 
     var lastShareFile by mutableStateOf<File?>(null)
 
