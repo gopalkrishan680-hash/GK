@@ -374,54 +374,8 @@ class TextAi(private val s: AppSettings) {
         return out
     }
 
-    /** Title ideas, description, tags and hashtags for YouTube. */
-    suspend fun youtubeKit(project: Project, chapters: String): com.gk.drawai.model.YtKit {
-        val request = com.gk.drawai.youtube.YtTools.kitRequest(project, chapters)
-        return withRetry {
-            com.gk.drawai.youtube.YtTools.parseKit(project.yt, chat("Follow the instructions exactly and reply only with JSON.", request, 0.7), chapters, project.id.hashCode())
-        }
-    }
-
-    /** 🔄 3 fresh thumbnail ideas (texts + picture prompts) that differ from [avoid]. */
-    suspend fun freshThumbIdeas(project: Project, avoid: List<com.gk.drawai.model.ThumbIdea>, round: Int): List<com.gk.drawai.model.ThumbIdea> {
-        val request = com.gk.drawai.youtube.YtTools.ideasRequest(project, avoid, round)
-        return withRetry {
-            com.gk.drawai.youtube.YtTools.parseIdeas(chat("Follow the instructions exactly and reply only with JSON.", request, 0.95), project.id.hashCode() + round * 3)
-        }
-    }
-
-    /** Translates the kit (titles, description, tags, hashtags, thumbnail texts) into [lang], keeping the meaning. */
-    suspend fun translateKit(yt: com.gk.drawai.model.YtKit, lang: String): com.gk.drawai.model.YtKit {
-        val src = JSONObject()
-            .put("titles", JSONArray(yt.titles.ifEmpty { listOf(yt.title) }))
-            .put("description", yt.description)
-            .put("tags", JSONArray(yt.tags.split(',').map { it.trim() }.filter { it.isNotEmpty() }))
-            .put("hashtags", JSONArray(yt.hashtags.split(' ').filter { it.isNotBlank() }))
-            .put("thumbnailTexts", JSONArray(yt.thumbIdeas.map { it.text }))
-        val system = "Translate this YouTube upload kit into $lang. Keep the meaning, tone and hook, write it the way a native " +
-            "YouTuber would (not word by word). Keep timestamps, numbers, names and emojis. Tags become what $lang speakers search. " +
-            "Reply ONLY with JSON in the same shape and the same number of items."
-        val o = withRetry {
-            val t = chat(system, src.toString(), 0.2)
-            val a = t.indexOf('{'); val b = t.lastIndexOf('}')
-            if (a < 0 || b <= a) throw IOException("AI did not return valid JSON, try again")
-            JSONObject(t.substring(a, b + 1))
-        }
-        fun list(k: String) = o.optJSONArray(k)?.let { arr -> (0 until arr.length()).map { arr.optString(it).trim() } }?.filter { it.isNotEmpty() } ?: emptyList()
-        val titles = list("titles")
-        val texts = list("thumbnailTexts")
-        val oldIndex = yt.titles.indexOf(yt.title).coerceAtLeast(0)
-        return yt.copy(
-            language = lang,
-            titles = titles.ifEmpty { yt.titles },
-            title = titles.getOrNull(oldIndex) ?: titles.firstOrNull() ?: yt.title,
-            description = o.optString("description").ifBlank { yt.description },
-            tags = list("tags").joinToString(", ").ifBlank { yt.tags },
-            hashtags = com.gk.drawai.youtube.YtTools.hashtags(list("hashtags")).ifBlank { yt.hashtags },
-            thumbIdeas = yt.thumbIdeas.mapIndexed { i, t -> t.copy(text = texts.getOrNull(i) ?: t.text) },
-            thumbText = texts.getOrNull(yt.thumbPick.coerceAtLeast(0))?.takeIf { yt.thumbIdeas.isNotEmpty() } ?: yt.thumbText,
-        )
-    }
+    /** YouTube kit: the whole request goes as it is (the same text the user can paste into a chat). */
+    suspend fun ask(prompt: String, temperature: Double): String = withRetry { chat("Follow the instructions exactly.", prompt, temperature) }
 
     /** Gemini listens to the voiceover and returns the start time (ms) of every sentence. */
     suspend fun alignAudio(audio: File, sentences: List<String>): List<Long> {

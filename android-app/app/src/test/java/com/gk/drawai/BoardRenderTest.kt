@@ -79,19 +79,19 @@ class BoardRenderTest {
     @Test
     fun youtubeTools() {
         val p = project(20, 4)
-        val ch = YtTools.chapters(p)
+        val ch = com.gk.drawai.youtube.VoxKit.chapters(p)
         println(ch)
-        val lines = ch.lines()
-        assertTrue(lines.size >= 3)
-        assertTrue(lines[0].startsWith("0:00 "))
+        assertTrue(ch.size >= 3)
+        assertEquals(0L, ch[0].first)
+        assertEquals("Intro", ch[0].second)
         val srt = YtTools.srt(p)
         assertTrue(srt.startsWith("1\n00:00:00,000 --> 00:00:04,000\n"))
-        val kit = YtTools.localKit(p.copy(script = "Rohan school jaata hai. Rohan padhai karta hai. School mein masti."))
+        val kit = com.gk.drawai.youtube.VoxKit.quick(p.copy(script = "Rohan school jaata hai. Rohan padhai karta hai. School mein masti."))
         assertTrue(kit.title.isNotBlank())
-        assertTrue(kit.tags.contains("rohan"))
+        assertEquals(3, kit.thumbIdeas.size)
         val out = System.getProperty("testOut")
         if (out != null) {
-            val th = YtTools.thumbnail(null, "Rohan ki kahani", 0xFFFFD600.toInt())
+            val th = com.gk.drawai.youtube.VoxKit.drawThumbnail(null, null, "Rohan ki kahani", "", true, "yellow", "circle")
             assertEquals(1280, th.width)
             FileOutputStream(File(out, "thumb.png")).use { th.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }

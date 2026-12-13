@@ -112,14 +112,14 @@ appears exactly when its original words are spoken. Texts you type yourself are 
 
 ## YouTube Kit
 
-- AI title ideas, description, tags and hashtags (English / Hindi / Hinglish); simple offline kit without a key.
-- Chapters (timestamps) made automatically from the synced scenes.
-- Thumbnail maker (1280x720): pick a scene image, big outlined text, colour; save or share.
-- Subtitles `.srt` for YouTube Studio.
-- **My character + creator thumbnails:** upload your own character once; 6 layouts (hero, before/after, side, screen, stats, big word) change per video.
-- **🤖 Make the thumbnail in ChatGPT:** each idea gets a ready image prompt. "Send to ChatGPT" opens the ChatGPT app with the prompt and your character picture attached (the prompt is copied too). ChatGPT draws the thumbnail with the same character; save it and tap "Use ChatGPT's thumbnail" to bring it back (cropped to 1280x720).
-- **ChatGPT designs, picked from the script:** 9 thumbnail designs — story collage, case file, warning sign, face-off, giant word, map + title (dark documentary look) and white doodle, split colour, cartoon scene (explainer look). No settings: the AI reads the script and picks the best design, the story's concrete elements and your expression for each idea.
-- **🔄 New texts & prompts:** don't like the ideas? One tap gives 3 fresh ones (other words, another angle, other layouts); 🔄 on one idea changes only that one. Uses the AI when it is reachable, otherwise makes them offline from the script.
+The same YouTube tab as in Vox Studio:
+
+- **Language:** Auto (like the script), Hinglish, Hindi or English.
+- **A · Free:** copy the request → paste it into ChatGPT / Gemini / Claude → paste the JSON answer back → Apply.
+- **B · Automatic** with the AI key from Settings. **C · Quick** offline kit straight from the script.
+- **Result:** 3 thumbnail prompts in the Vox documentary look — paper collage, black-and-white archival prints, yellow highlighter, red circle (copy, 🛡 AI-safe version, open Gemini / ChatGPT), 5 titles (x/100), a description with chapters (🌐 Make it English — automatic with an AI key), tags (x/500) and lowercase hashtags.
+- **Thumbnail maker:** a scene picture or a video frame, the person cut out with a white border, big text with one highlight word (yellow / red / accent), red circle and / or arrow, person left or right. Saves a 1280×720 PNG.
+- Subtitles (.srt) are under Export.
 
 ## How to use
 

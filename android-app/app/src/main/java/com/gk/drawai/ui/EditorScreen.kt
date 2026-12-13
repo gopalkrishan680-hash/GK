@@ -376,6 +376,9 @@ fun EditorScreen(vm: MainViewModel) {
                             "${p.aspect.videoSize(p.hd1080).let { "${it.first}x${it.second}" }} · ${p.fps} fps",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
                     )
+                    TextButton(onClick = { vm.srtFile()?.let { shareFile(ctx, it, "application/x-subrip", "Share subtitles") } }) {
+                        Text("Download subtitles (SRT)")
+                    }
                 }
             }
             nextButton(vm, "Next: YouTube Kit")

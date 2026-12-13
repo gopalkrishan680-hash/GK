@@ -34,6 +34,7 @@ import com.gk.drawai.model.formatMs
 import com.gk.drawai.timing.AudioAnalyzer
 import com.gk.drawai.timing.Envelope
 import com.gk.drawai.timing.Timing
+import com.gk.drawai.youtube.VoxKit
 import com.gk.drawai.youtube.YtTools
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -664,36 +665,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         })
     }
 
-    // ---------------- YouTube kit ----------------
+    // ---------------- YouTube kit (as in Vox Studio) ----------------
 
     fun updateYt(t: (com.gk.drawai.model.YtKit) -> com.gk.drawai.model.YtKit) = update { it.copy(yt = t(it.yt)) }
 
-    fun chapters(): String = project?.let { YtTools.chapters(it) } ?: ""
+    /** The line under the A / B / C cards. */
+    var ytInfo by mutableStateOf("")
 
-    /** A · the request to paste into ChatGPT / Gemini / Claude. */
-    fun ytRequest(): String? {
-        val p = project ?: return null
-        if (p.script.isBlank()) { message = "Write the script first"; return null }
-        return YtTools.kitRequest(p, YtTools.chapters(p))
-    }
+    val hasAiKey get() = settings.geminiKey.isNotBlank() || settings.openaiKey.isNotBlank() || settings.pollinationsToken.isNotBlank()
 
-    fun copyYtRequest(): Boolean {
-        val r = ytRequest() ?: return false
-        copyToClipboard("Request", r)
-        message = "Request copied ✓ — paste it into the chat"
+    private fun ytReady(p: Project): Boolean {
+        if (p.scenes.isEmpty() && p.script.isBlank()) { message = "Make the scenes first (step 1)"; return false }
         return true
     }
 
-    /** A · the answer pasted back from the chat. @return true when it worked. */
+    /** A · copies the request for ChatGPT / Gemini / Claude. */
+    fun copyYtRequest() {
+        val p = project ?: return
+        if (!ytReady(p)) return
+        copyToClipboard("YouTube kit request", VoxKit.request(p))
+        message = "Request copied — paste it into the chat"
+    }
+
+    /** A · the answer pasted back. @return true when it worked. */
     fun applyYtAnswer(text: String): Boolean {
         val p = project ?: return false
         return try {
-            val kit = YtTools.parseKit(p.yt, text, YtTools.chapters(p), p.id.hashCode())
+            val kit = VoxKit.apply(p.yt, VoxKit.parseReply(text))
             update(true) { it.copy(yt = kit) }
-            message = "YouTube kit filled ✓ — ${kit.titles.size} titles, ${kit.thumbIdeas.size} thumbnail ideas"
+            ytInfo = "✔ YouTube kit ready below."
             true
         } catch (e: Exception) {
-            message = "Could not read the answer: ${e.message?.take(90)}"
+            ytInfo = "⚠ " + (e.message ?: "Could not read the answer")
             false
         }
     }
@@ -701,12 +704,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** B · automatic with the AI key from Settings. */
     fun generateYtKit() {
         val p = project ?: return
-        if (p.script.isBlank()) { message = "Write the script first"; return }
-        runTask("AI is writing titles, description, tags and thumbnail ideas…") {
-            val kit = TextAi(settings).youtubeKit(p, YtTools.chapters(p))
-            withContext(Dispatchers.Main) {
-                update(true) { it.copy(yt = kit) }
-                message = "YouTube kit ready ✓"
+        if (!ytReady(p)) return
+        ytInfo = "Asking the AI…"
+        runTask("Asking the AI for the YouTube kit…") {
+            try {
+                val txt = TextAi(settings).ask(VoxKit.request(p), 0.8)
+                val kit = VoxKit.apply(p.yt, VoxKit.parseReply(txt))
+                withContext(Dispatchers.Main) { update(true) { it.copy(yt = kit) }; ytInfo = "✔ The AI made the YouTube kit." }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { ytInfo = "⚠ " + (e.message ?: "The AI did not answer") }
             }
         }
     }
@@ -714,322 +722,140 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** C · quick offline kit (no AI). */
     fun quickYtKit() {
         val p = project ?: return
-        if (p.script.isBlank()) { message = "Write the script first"; return }
-        update(true) { it.copy(yt = YtTools.localKit(it)) }
-        message = "Quick kit made from the script ✓"
-    }
-
-    /** 🌐 Make it English (or another language) with the AI key. */
-    fun translateYtKit(lang: String) {
-        val p = project ?: return
-        if (p.yt.title.isBlank() && p.yt.description.isBlank()) { message = "Make the kit first"; return }
-        runTask("Translating the kit to $lang…") {
-            val kit = TextAi(settings).translateKit(p.yt, lang)
-            withContext(Dispatchers.Main) {
-                update(true) { it.copy(yt = kit) }
-                message = "Kit is now in $lang ✓"
-            }
+        try {
+            val kit = VoxKit.quick(p)
+            update(true) { it.copy(yt = kit) }
+            ytInfo = "✔ Quick kit made from the script (offline). For better titles and thumbnails use A or B."
+        } catch (e: Exception) {
+            ytInfo = "⚠ " + e.message
         }
     }
 
-    private var ideaRound = 0
-
-    /**
-     * 🔄 New thumbnail texts + prompts: all 3 ideas, or only idea [only]. Asks the AI for fresh ones
-     * (other words, another angle, other layouts); without AI it makes new ones offline from the script.
-     */
-    fun refreshThumbIdeas(only: Int = -1) {
+    /** 🌐 Rewrites the description in English (with an AI key automatically; else copies a request for the chat). */
+    fun ytMakeEnglish() {
         val p = project ?: return
-        if (p.script.isBlank()) { message = "Write the script first"; return }
-        val round = ++ideaRound
-        val old = p.yt.thumbIdeas
-        runTask(if (only >= 0) "New idea ${only + 1}…" else "Thinking of new thumbnail ideas…") {
-            var offline = false
-            val fresh = try {
-                TextAi(settings).freshThumbIdeas(p, old, round)
+        if (p.yt.description.isBlank()) { message = "Make the YouTube kit first"; return }
+        if (!hasAiKey) {
+            copyToClipboard("Request", VoxKit.englishRequest(p.yt.description))
+            ytInfo = "📋 Request copied. Paste it in ChatGPT / Gemini / Claude, then paste the English answer into the Description box below. (With an AI key in Settings this happens automatically.)"
+            return
+        }
+        ytInfo = "Making the description English…"
+        val before = p.yt.description
+        updateYt { it.copy(autoEn = before) }
+        runTask("Making the description English…") {
+            try {
+                val d = VoxKit.cleanEnglish(TextAi(settings).ask(VoxKit.englishRequest(before), 0.4))
+                require(d.isNotBlank()) { "The AI did not answer" }
+                withContext(Dispatchers.Main) { updateYt { it.copy(description = d, autoEn = d) }; ytInfo = "✔ The description is now in English." }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                offline = true
-                YtTools.freshIdeas(p, old, round)
-            }
-            withContext(Dispatchers.Main) {
-                val cur = project ?: return@withContext
-                val now = cur.yt.thumbIdeas
-                val next = if (only in now.indices && now.size >= 1) {
-                    // keep the other ideas; take the fresh one whose layout the others do not use
-                    val others = now.filterIndexed { k, _ -> k != only }.map { it.layout }.toSet()
-                    val pick = fresh.firstOrNull { it.layout !in others && it.text != now[only].text } ?: fresh.first()
-                    now.toMutableList().also { it[only] = pick }
-                } else fresh
-                // drop the pictures of ideas that were replaced
-                now.forEachIndexed { k, idea -> if (idea.file != null && next.getOrNull(k)?.file != idea.file) store.file(cur, idea.file).delete() }
-                update(true) {
-                    it.copy(yt = it.yt.copy(
-                        thumbIdeas = next,
-                        thumbPick = if (it.yt.thumbPick == com.gk.drawai.model.CUSTOM_THUMB) it.yt.thumbPick
-                            else if (only >= 0 && it.yt.thumbPick != only) it.yt.thumbPick else -1,
-                    ))
-                }
-                message = (if (only >= 0) "Idea ${only + 1} is new ✓" else "3 new thumbnail ideas ✓") +
-                    if (offline) " (made offline — AI not reachable)" else ""
+                withContext(Dispatchers.Main) { ytInfo = "⚠ " + (e.message ?: "The AI did not answer") }
             }
         }
     }
 
-    /** Makes the picture of thumbnail idea [i] (or all ideas without a picture when i < 0). */
-    fun makeThumbIdeas(i: Int) {
-        val p = project ?: return
-        val todo = if (i >= 0) listOf(i) else p.yt.thumbIdeas.indices.filter { p.yt.thumbIdeas[it].file == null }.ifEmpty { p.yt.thumbIdeas.indices.toList() }
-        if (todo.isEmpty()) { message = "Make the kit first (A, B or C) to get thumbnail ideas"; return }
-        runTask(if (todo.size > 1) "Making ${todo.size} thumbnails…" else "Making thumbnail ${i + 1}…") {
-            val gen = ImageGenerator(settings)
-            var made = 0
-            var lastError: String? = null
-            for ((n, k) in todo.withIndex()) {
-                val idea = project?.yt?.thumbIdeas?.getOrNull(k) ?: continue
-                withContext(Dispatchers.Main) { busy = "Making thumbnail ${k + 1} (${n + 1}/${todo.size})…" }
-                val yt = project?.yt ?: p.yt
-                val prompt = YtTools.thumbPrompt(idea.prompt, yt.thumbStyle, yt.thumbPos)
-                val bmp = try {
-                    gen.generate(prompt, com.gk.drawai.model.Aspect.LANDSCAPE, System.currentTimeMillis() % 100_000, large = true)
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    lastError = e.message?.take(80); continue
-                }
-                val name = "thumbidea_${k}_${System.currentTimeMillis() / 1000}.jpg"
-                FileOutputStream(store.file(p, name)).use { bmp.compress(Bitmap.CompressFormat.JPEG, 94, it) }
-                withContext(Dispatchers.Main) {
-                    update(true) { cur ->
-                        val old = cur.yt.thumbIdeas.getOrNull(k)?.file
-                        if (old != null && old != name) store.file(cur, old).delete()
-                        val ideas = cur.yt.thumbIdeas.mapIndexed { j, t -> if (j == k) t.copy(file = name) else t }
-                        val pick = if (cur.yt.thumbPick < 0) k else cur.yt.thumbPick
-                        val first = cur.yt.thumbPick < 0 && ideas[k].text.isNotBlank()
-                        cur.copy(yt = cur.yt.copy(thumbIdeas = ideas, thumbPick = pick,
-                            thumbText = if (first) ideas[k].text else cur.yt.thumbText,
-                            thumbHighlight = if (first) ideas[k].highlight else cur.yt.thumbHighlight))
-                    }
-                    imageVersion++
-                }
-                made++
-            }
-            withContext(Dispatchers.Main) {
-                message = when {
-                    made == todo.size -> if (made > 1) "$made thumbnails ready — tap the best one ✓" else "Thumbnail ready ✓"
-                    made > 0 -> "$made of ${todo.size} made (${lastError ?: "error"}) — try the others again"
-                    else -> "Could not make the thumbnail: ${lastError ?: "unknown error"}"
-                }
-            }
-        }
+    /** 🛡 AI-safe: copies thumbnail prompt [i] made safe for image AIs. */
+    fun copySafeThumb(i: Int) {
+        val t = project?.yt?.thumbIdeas?.getOrNull(i) ?: return
+        val (text, changes) = VoxKit.safePrompt(t.prompt)
+        copyToClipboard("Thumbnail prompt", text + " " + VoxKit.SAFE_SUFFIX)
+        message = "AI-safe thumbnail prompt copied" + if (changes.isNotEmpty()) ": " + changes.joinToString(", ") else ""
     }
 
-    // ---------------- My character (thumbnails) ----------------
+    // ---- thumbnail maker
 
-    val characters by lazy { com.gk.drawai.youtube.CharacterStore(app) }
-    /** Changes whenever a pose is added or removed. */
-    var characterVersion by mutableIntStateOf(0)
+    /** A frame of the video, when "Use a video frame as picture" was tapped (not saved). */
+    var thumbFrame by mutableStateOf<Bitmap?>(null)
         private set
+    private val cutCache = HashMap<String, Bitmap?>()
 
-    fun characterPoses(): List<File> = characters.poses()
-
-    fun addCharacterPose(uri: Uri) = runTask("Adding your character…") {
-        val bytes = app.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
-        val b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: error("This file is not a picture")
-        val err = characters.add(b)
-        withContext(Dispatchers.Main) {
-            characterVersion++
-            message = err ?: "Character pose added ✓"
-        }
-    }
-
-    fun removeCharacterPose(f: File) {
-        characters.remove(f)
-        characterVersion++
-    }
-
-    /** Draws a new character from a description (any image AI), cut out from its green background. */
-    fun createCharacter(description: String) {
-        if (description.isBlank()) { message = "Describe your character first"; return }
-        runTask("Drawing your character…") {
-            val prompt = com.gk.drawai.youtube.CharacterStore.createPrompt(description, com.gk.drawai.youtube.CharacterStore.POSES[0])
-            val bmp = ImageGenerator(settings).generate(prompt, com.gk.drawai.model.Aspect.SQUARE, System.currentTimeMillis() % 100_000, large = true)
-            val err = characters.add(bmp)
-            withContext(Dispatchers.Main) {
-                characterVersion++
-                message = err ?: "Character ready ✓ — make more poses next"
+    /** Pictures for the thumbnail: id → label. */
+    fun thumbPictures(p: Project): List<Pair<String, String>> =
+        (if (thumbFrame != null) listOf(com.gk.drawai.model.FRAME_PICTURE to "Video frame") else emptyList()) +
+            p.scenes.withIndex().filter { it.value.imageFile != null }.map { (i, s) ->
+                s.id to "Scene ${i + 1}: " + s.text.split(Regex("\\s+")).take(5).joinToString(" ")
             }
-        }
+
+    private fun thumbKey(p: Project): String? {
+        val pics = thumbPictures(p).map { it.first }
+        return p.yt.thumbSceneId?.takeIf { it in pics } ?: p.scenes.firstOrNull { it.imageFile != null }?.id ?: pics.firstOrNull()
     }
 
-    /** Same character in new poses (Gemini looks at the first pose). */
-    fun makeCharacterPoses(count: Int = 3) {
-        val first = characters.poses().firstOrNull() ?: run { message = "Add or create your character first"; return }
-        runTask("Making new poses…") {
-            val ref = characters.load(first, 1024) ?: error("Could not read the character picture")
-            // the reference goes on green so Gemini keeps the backdrop the same
-            val onGreen = Bitmap.createBitmap(ref.width, ref.height, Bitmap.Config.ARGB_8888).also {
-                val c = android.graphics.Canvas(it); c.drawColor(android.graphics.Color.rgb(0, 177, 64)); c.drawBitmap(ref, 0f, 0f, null)
-            }
-            val have = characters.poses().size
-            val todo = com.gk.drawai.youtube.CharacterStore.POSES.drop(1).shuffled().take(count)
-            var made = 0
-            var lastErr: String? = null
-            for ((n, pose) in todo.withIndex()) {
-                if (have + made >= 8) break
-                withContext(Dispatchers.Main) { busy = "Making pose ${n + 1}/${todo.size}…" }
-                try {
-                    val b = ImageGenerator(settings).withReference(com.gk.drawai.youtube.CharacterStore.posePrompt(pose), onGreen, com.gk.drawai.model.Aspect.SQUARE)
-                    val err = characters.add(b)
-                    if (err == null) made++ else lastErr = err
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    lastErr = e.message?.take(100)
-                }
-                withContext(Dispatchers.Main) { characterVersion++ }
-            }
-            withContext(Dispatchers.Main) {
-                message = if (made > 0) "$made new pose${if (made > 1) "s" else ""} ✓" else "No pose made: ${lastErr ?: "unknown error"}"
-            }
-        }
-    }
-
-    /** Small, evenly spread scene images of the video, for the thumbnail cards. */
-    private fun sceneCards(p: Project, n: Int): List<Bitmap> {
-        val withImg = p.scenes.filter { it.imageFile != null }
-        if (withImg.isEmpty()) return emptyList()
-        val k = kotlin.math.min(n, withImg.size)
-        val picks = (0 until k).map { withImg[(it + 1) * withImg.size / (k + 1)] }.distinct()
-        return picks.mapNotNull { s ->
-            val f = store.file(p, s.imageFile!!).takeIf { it.exists() } ?: return@mapNotNull null
-            BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = 2 })
-        }
-    }
-
-    /** The idea drawn as a full creator-style thumbnail (character, title, cards, layout). Off the main thread. */
-    fun composeIdea(p: Project, i: Int, maxPreview: Boolean = false): Bitmap? {
-        val idea = p.yt.thumbIdeas.getOrNull(i) ?: return null
-        val pic = idea.file?.let { store.file(p, it) }?.takeIf { it.exists() }?.let {
-            BitmapFactory.decodeFile(it.path, BitmapFactory.Options().apply { inSampleSize = if (maxPreview) 2 else 1 })
-        }
-        val poses = if (p.yt.useCharacter) characters.poses() else emptyList()
-        val pose = if (poses.isEmpty()) null else {
-            val k = if (idea.pose >= 0) idea.pose else Math.floorMod(p.id.hashCode() + i * 7, poses.size)
-            characters.load(poses[k % poses.size], 900)
-        }
-        val spec = com.gk.drawai.youtube.ThumbComposer.Spec(
-            idea.layout, idea.text.ifBlank { p.yt.title }, idea.highlight, idea.left, idea.right, idea.leftNote, idea.rightNote,
-            p.yt.thumbColor, p.id.hashCode() + i,
-        )
-        return com.gk.drawai.youtube.ThumbComposer.compose(spec, pic, sceneCards(p, 3), pose)
-    }
-
-    // ---------------- ChatGPT thumbnail maker ----------------
-
-    /** The ChatGPT prompt for thumbnail idea [i]. */
-    /** The ideas with their ChatGPT design filled in (automatic ones differ per video, never twice in a video). */
-    fun designedIdeas(): List<com.gk.drawai.model.ThumbIdea> {
-        val p = project ?: return emptyList()
-        return com.gk.drawai.youtube.ThumbDesigns.assign(p.yt.thumbIdeas, p.id.hashCode(), com.gk.drawai.youtube.ThumbDesigns.familyFor(p.script))
-    }
-
-    fun chatGptThumbPrompt(i: Int): String? {
-        val p = project ?: return null
-        val idea = designedIdeas().getOrNull(i) ?: return null
-        val hasChar = p.yt.useCharacter && characters.poses().isNotEmpty()
-        return YtTools.chatGptThumbPrompt(idea, p.yt, p.yt.title.ifBlank { p.name }, hasChar)
-    }
-
-    /**
-     * The character picture to attach in ChatGPT: the chosen pose on a plain light background
-     * (a cut-out with transparency can show up black in some apps). Null when there is no character.
-     */
-    fun characterForChat(i: Int): File? {
-        val p = project ?: return null
-        if (!p.yt.useCharacter) return null
-        val poses = characters.poses()
-        if (poses.isEmpty()) return null
-        val idea = p.yt.thumbIdeas.getOrNull(i)
-        val k = if (idea != null && idea.pose >= 0) idea.pose else Math.floorMod(p.id.hashCode() + i * 7, poses.size)
-        val b = characters.load(poses[k % poses.size], 1024) ?: return null
-        val pad = b.height / 12
-        val out = Bitmap.createBitmap(b.width + 2 * pad, b.height + pad, Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(out).apply { drawColor(android.graphics.Color.rgb(236, 236, 240)); drawBitmap(b, pad.toFloat(), pad.toFloat(), null) }
-        val f = File(app.cacheDir, "exports/my_character.jpg").apply { parentFile?.mkdirs() }
-        FileOutputStream(f).use { out.compress(Bitmap.CompressFormat.JPEG, 95, it) }
-        return f
-    }
-
-    /** Brings the thumbnail made in ChatGPT back into the app (cropped to 1280x720) and uses it. */
-    fun importChatGptThumb(uri: Uri) = runTask("Adding your thumbnail…") {
-        val p = project ?: return@runTask
-        val bytes = app.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
-        val src = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: error("This file is not a picture")
-        val out = Bitmap.createBitmap(1280, 720, Bitmap.Config.ARGB_8888)
-        val s = kotlin.math.max(1280f / src.width, 720f / src.height)
-        android.graphics.Canvas(out).drawBitmap(src, android.graphics.Matrix().apply {
-            postScale(s, s); postTranslate((1280 - src.width * s) / 2f, (720 - src.height * s) / 2f)
-        }, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
-        val name = "thumb_chatgpt_${System.currentTimeMillis() / 1000}.jpg"
-        FileOutputStream(store.file(p, name)).use { out.compress(Bitmap.CompressFormat.JPEG, 95, it) }
-        withContext(Dispatchers.Main) {
-            update(true) { cur ->
-                cur.yt.customThumb?.takeIf { it != name }?.let { store.file(cur, it).delete() }
-                cur.copy(yt = cur.yt.copy(customThumb = name, thumbPick = com.gk.drawai.model.CUSTOM_THUMB))
-            }
-            imageVersion++
-            message = if (kotlin.math.abs(src.width / src.height.toFloat() - 16f / 9f) > 0.05f)
-                "Thumbnail added ✓ (it was not 16:9, so the edges were cropped)" else "Thumbnail added ✓"
-        }
-    }
-
-    /** Uses thumbnail idea [i] (its picture and its text) for the thumbnail. */
-    fun pickThumbIdea(i: Int) = updateYt { yt ->
-        val idea = yt.thumbIdeas.getOrNull(i)
-        yt.copy(thumbPick = i, thumbText = idea?.text?.takeIf { it.isNotBlank() } ?: yt.thumbText,
-            thumbHighlight = if (idea?.text?.isNotBlank() == true) idea.highlight else yt.thumbHighlight)
-    }
-
-    /** Renders the thumbnail (call off the main thread). */
+    /** The thumbnail as the maker draws it (off the main thread). */
     fun renderThumbnail(p: Project): Bitmap {
-        if (p.yt.thumbPick == com.gk.drawai.model.CUSTOM_THUMB) {
-            p.yt.customThumb?.let { store.file(p, it) }?.takeIf { it.exists() }?.let { f -> BitmapFactory.decodeFile(f.path)?.let { return it } }
+        val key = thumbKey(p)
+        var src: Bitmap? = null
+        var cut: Bitmap? = null
+        if (key == com.gk.drawai.model.FRAME_PICTURE) src = thumbFrame
+        else if (key != null) {
+            val f = p.scenes.firstOrNull { it.id == key }?.imageFile?.let { store.file(p, it) }?.takeIf { it.exists() }
+            if (f != null) {
+                src = decodeSized(f, 1600)
+                val ck = f.path + "|" + f.lastModified()
+                cut = synchronized(cutCache) { cutCache[ck] } ?: src?.let { b ->
+                    runCatching { com.gk.drawai.draw.Cutout.process(b).takeIf { it.cut }?.bitmap }.getOrNull()
+                }.also { r -> synchronized(cutCache) { if (cutCache.size > 12) cutCache.clear(); cutCache[ck] = r } }
+            }
         }
-        if (p.yt.thumbPick in p.yt.thumbIdeas.indices) composeIdea(p, p.yt.thumbPick)?.let { return it }
-        val idea = p.yt.thumbIdeas.getOrNull(p.yt.thumbPick)?.file?.let { store.file(p, it) }?.takeIf { it.exists() }
-        val sceneId = p.yt.thumbSceneId ?: p.scenes.firstOrNull { it.imageFile != null }?.id
-        val file = idea ?: p.scenes.firstOrNull { it.id == sceneId }?.imageFile?.let { store.file(p, it) }
-        val bg = file?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
-        return YtTools.thumbnail(bg, p.yt.thumbText.ifBlank { p.yt.title }, p.yt.thumbColor, p.yt.thumbHighlight, p.yt.thumbPos)
+        val yt = p.yt
+        return VoxKit.drawThumbnail(src, cut, yt.thumbText.ifBlank { VoxKit.hookText(p) }, yt.thumbHighlight, yt.thumbSide != "left", yt.thumbCol, yt.thumbExtra)
     }
 
-    /** Thumbnail idea [i] as it would look finished (its picture + its own text). Off the main thread. */
-    fun renderThumbIdea(p: Project, i: Int): Bitmap? = composeIdea(p, i, maxPreview = true)
+    private fun decodeSized(f: File, maxSide: Int): Bitmap? {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(f.path, o)
+        var sample = 1
+        while (maxOf(o.outWidth, o.outHeight) / (sample * 2) >= maxSide) sample *= 2
+        return BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample })
+    }
 
+    /** Takes a 1280×720 frame of the video (the end of the picked scene, fully drawn) as the thumbnail picture. */
+    fun useFrameAsPicture() {
+        val p = project ?: return
+        if (p.scenes.isEmpty()) { message = "Make the scenes first"; return }
+        runTask("Taking a video frame…") {
+            val idx = p.scenes.indexOfFirst { it.id == p.yt.thumbSceneId }.takeIf { it >= 0 }
+                ?: p.scenes.indexOfFirst { it.imageFile != null }.coerceAtLeast(0)
+            val composer = com.gk.drawai.draw.FrameComposer(p, 1280, 720, store.envelope(p), store.outroLogo(p))
+            val assets = HashMap<Int, com.gk.drawai.draw.SceneAsset>()
+            val bmp = Bitmap.createBitmap(1280, 720, Bitmap.Config.ARGB_8888)
+            composer.render(android.graphics.Canvas(bmp), (p.scenes[idx].endMs - 80).coerceAtLeast(0)) { i ->
+                assets.getOrPut(i) { composer.loadAsset(store, i) }
+            }
+            withContext(Dispatchers.Main) {
+                thumbFrame = bmp
+                updateYt { it.copy(thumbSceneId = com.gk.drawai.model.FRAME_PICTURE) }
+            }
+        }
+    }
 
     var lastShareFile by mutableStateOf<File?>(null)
 
+    /** Saves the thumbnail as a PNG in Pictures/AIDrawStudio. */
     fun saveThumbnail() {
         val p = project ?: return
         runTask("Saving thumbnail…") {
             val bmp = renderThumbnail(p)
-            val f = File(app.cacheDir, "exports/thumbnail_${System.currentTimeMillis() / 1000}.jpg").apply { parentFile?.mkdirs() }
-            FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+            val safe = p.name.replace(Regex("[^A-Za-z0-9_-]+"), "_").trim('_').ifBlank { "video" }
+            val f = File(app.cacheDir, "exports/${safe}-thumbnail.png").apply { parentFile?.mkdirs() }
+            FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
             val saved = runCatching {
                 if (Build.VERSION.SDK_INT >= 29) {
                     val cv = ContentValues().apply {
-                        put(MediaStore.Images.Media.DISPLAY_NAME, f.name)
-                        put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                        put(MediaStore.Images.Media.DISPLAY_NAME, "${safe}-thumbnail-${System.currentTimeMillis() / 1000}.png")
+                        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
                         put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/AIDrawStudio")
                     }
                     val uri = app.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv)!!
                     app.contentResolver.openOutputStream(uri)!!.use { o -> f.inputStream().use { it.copyTo(o) } }
-                    "Pictures/AIDrawStudio/${f.name}"
+                    "Pictures/AIDrawStudio"
                 } else null
             }.getOrNull()
             withContext(Dispatchers.Main) {
                 lastShareFile = f
-                message = if (saved != null) "Thumbnail saved: $saved" else "Thumbnail ready — use Share"
+                message = if (saved != null) "Thumbnail saved in $saved" else "Thumbnail ready — use Share"
             }
         }
     }
@@ -1037,7 +863,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Writes the .srt subtitle file and returns it (for sharing / YouTube upload). */
     fun srtFile(): File? {
         val p = project ?: return null
-        if (p.scenes.isEmpty()) { message = "Create scenes first"; return null }
+        if (p.scenes.isEmpty()) { message = "Make the scenes first"; return null }
         val f = File(app.cacheDir, "exports/${p.name.replace(Regex("[^A-Za-z0-9_-]+"), "_").ifBlank { "subtitles" }}.srt")
         f.parentFile?.mkdirs()
         f.writeText(YtTools.srt(p))

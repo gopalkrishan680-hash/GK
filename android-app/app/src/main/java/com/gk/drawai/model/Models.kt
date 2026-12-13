@@ -408,96 +408,64 @@ enum class VisualAnim(val label: String) {
 }
 
 /** YouTube kit: everything needed to upload the video. */
-/** One thumbnail idea from the kit: picture prompt + the big text; [file] once the picture is made. */
+/** One thumbnail idea of the kit: what it shows ([idea]), the big words ([text]) and the image prompt. */
 data class ThumbIdea(
     val prompt: String,
     val text: String = "",
-    val file: String? = null,
-    val highlight: String = "",
-    /** Thumbnail layout (see ThumbComposer.LAYOUTS). */
-    val layout: String = "HERO",
-    /** Labels / numbers for the cards (VERSUS: NOOB / PRO, notes "3 views" / "10M views"; STATS: label + value). */
-    val left: String = "",
-    val right: String = "",
-    val leftNote: String = "",
-    val rightNote: String = "",
-    /** Which character pose (-1 = automatic). */
-    val pose: Int = -1,
-    /** ChatGPT thumbnail design (see ThumbDesigns.DESIGNS); empty = automatic. */
-    val design: String = "",
-    /** 2-3 concrete things from the story to show (for the ChatGPT prompt). */
-    val elements: String = "",
-    /** My character's expression / pose for this thumbnail. */
-    val mood: String = "",
+    val idea: String = "",
 ) {
-    fun toJson(): JSONObject = JSONObject().put("prompt", prompt).put("text", text).put("file", file ?: JSONObject.NULL).put("highlight", highlight)
-        .put("layout", layout).put("left", left).put("right", right).put("leftNote", leftNote).put("rightNote", rightNote).put("pose", pose)
-        .put("design", design).put("elements", elements).put("mood", mood)
+    fun toJson(): JSONObject = JSONObject().put("prompt", prompt).put("text", text).put("idea", idea)
 
     companion object {
-        fun fromJson(o: JSONObject) = ThumbIdea(
-            o.optString("prompt"), o.optString("text"),
-            if (o.isNull("file")) null else o.optString("file").takeIf { it.isNotBlank() },
-            o.optString("highlight"),
-            o.optString("layout", "HERO"), o.optString("left"), o.optString("right"),
-            o.optString("leftNote"), o.optString("rightNote"), o.optInt("pose", -1),
-            o.optString("design"), o.optString("elements"), o.optString("mood"),
-        )
+        fun fromJson(o: JSONObject) = ThumbIdea(o.optString("prompt"), o.optString("text"), o.optString("idea"))
     }
 }
 
-/** thumbPick value: use the thumbnail brought back from ChatGPT. */
-const val CUSTOM_THUMB = -2
-
+/** YouTube kit (as in Vox Studio): titles, description with chapters, tags, hashtags, 3 thumbnail prompts + the thumbnail maker. */
 data class YtKit(
     val titles: List<String> = emptyList(),
     val title: String = "",
     val description: String = "",
     val tags: String = "",
     val hashtags: String = "",
-    /** "Auto" = same language as the script; or English / Hindi / Hinglish. */
+    /** "Auto" = like the script; or Hinglish / Hindi / English. */
     val language: String = "Auto",
-    val thumbText: String = "",
-    val thumbSceneId: String? = null,
-    val thumbColor: Int = 0xFFFFD600.toInt(),
-    /** 3 thumbnail ideas (make all three, keep the best). */
+    /** 3 thumbnail prompts (make all three, keep the best). */
     val thumbIdeas: List<ThumbIdea> = emptyList(),
-    /** Which made idea is the thumbnail background (-1 = a scene image). */
-    val thumbPick: Int = -1,
-    /** Word(s) of the thumbnail text drawn on a colour box (empty = picked automatically). */
+    /** The description that was already made English automatically (so it is not done twice). */
+    val autoEn: String = "",
+    // thumbnail maker
+    val thumbText: String = "",
     val thumbHighlight: String = "",
-    /** Picture style of the thumbnail ideas (see YtTools.THUMB_STYLES). */
-    val thumbStyle: String = "CARTOON3D",
-    /** Where the big text goes: LEFT, RIGHT or BOTTOM (the picture keeps that side free). */
-    val thumbPos: String = "LEFT",
-    /** Put the channel character (My character) into the thumbnails. */
-    val useCharacter: Boolean = true,
-    /** A finished thumbnail brought back from ChatGPT (file in the project); used when thumbPick == CUSTOM_THUMB. */
-    val customThumb: String? = null,
+    /** Scene id of the picture, or [FRAME_PICTURE] for a frame of the video. */
+    val thumbSceneId: String? = null,
+    /** "right" / "left": where the person goes. */
+    val thumbSide: String = "right",
+    /** "yellow" / "red" / "accent": the highlight word colour. */
+    val thumbCol: String = "yellow",
+    /** "circle" / "arrow" / "both" / "none". */
+    val thumbExtra: String = "circle",
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("titles", JSONArray().apply { titles.forEach { put(it) } })
-        .put("title", title).put("description", description).put("tags", tags).put("hashtags", hashtags)
-        .put("language", language).put("thumbText", thumbText)
-        .put("thumbSceneId", thumbSceneId ?: JSONObject.NULL).put("thumbColor", thumbColor)
-        .put("thumbIdeas", JSONArray().apply { thumbIdeas.forEach { put(it.toJson()) } }).put("thumbPick", thumbPick)
-        .put("thumbHighlight", thumbHighlight).put("thumbStyle", thumbStyle).put("thumbPos", thumbPos).put("useCharacter", useCharacter).put("customThumb", customThumb ?: JSONObject.NULL)
+        .put("title", title).put("description", description).put("tags", tags).put("hashtags", hashtags).put("language", language)
+        .put("thumbIdeas", JSONArray().apply { thumbIdeas.forEach { put(it.toJson()) } }).put("autoEn", autoEn)
+        .put("thumbText", thumbText).put("thumbHighlight", thumbHighlight).put("thumbSceneId", thumbSceneId ?: JSONObject.NULL)
+        .put("thumbSide", thumbSide).put("thumbCol", thumbCol).put("thumbExtra", thumbExtra)
 
     companion object {
         fun fromJson(o: JSONObject) = YtKit(
             titles = o.optJSONArray("titles")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
             title = o.optString("title"), description = o.optString("description"),
             tags = o.optString("tags"), hashtags = o.optString("hashtags"),
-            language = o.optString("language", "Auto"), thumbText = o.optString("thumbText"),
-            thumbSceneId = if (o.isNull("thumbSceneId")) null else o.optString("thumbSceneId"),
-            thumbColor = o.optInt("thumbColor", 0xFFFFD600.toInt()),
+            language = o.optString("language", "Auto"),
             thumbIdeas = o.optJSONArray("thumbIdeas")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(ThumbIdea::fromJson) } } ?: emptyList(),
-            thumbPick = o.optInt("thumbPick", -1),
-            thumbHighlight = o.optString("thumbHighlight"),
-            thumbStyle = o.optString("thumbStyle", "CARTOON3D"),
-            thumbPos = o.optString("thumbPos", "LEFT"),
-            useCharacter = o.optBoolean("useCharacter", true),
-            customThumb = if (o.isNull("customThumb")) null else o.optString("customThumb").takeIf { it.isNotBlank() },
+            autoEn = o.optString("autoEn"),
+            thumbText = o.optString("thumbText"), thumbHighlight = o.optString("thumbHighlight"),
+            thumbSceneId = if (o.isNull("thumbSceneId")) null else o.optString("thumbSceneId"),
+            thumbSide = o.optString("thumbSide", "right"), thumbCol = o.optString("thumbCol", "yellow"), thumbExtra = o.optString("thumbExtra", "circle"),
         )
     }
 }
+
+const val FRAME_PICTURE = "__frame"
