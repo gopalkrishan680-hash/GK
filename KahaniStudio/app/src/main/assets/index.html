@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kahani Studio</title>
+<style>
+:root{
+  --bg:#14110F; --card:#1F1B18; --card2:#29231F; --line:#3A322C;
+  --cream:#F3E9D7; --muted:#B5A894; --red:#E63B2E; --red2:#FF5A4C;
+  --green:#3FB27F; --yellow:#F2C14E; --cyan:#4CC9F0;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--cream);font-family:system-ui,"Noto Sans Devanagari",sans-serif;font-size:15px;line-height:1.5}
+.serif{font-family:Georgia,"Noto Serif Devanagari","Noto Serif",serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 16px 8px;border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:22px;font-style:italic;letter-spacing:.2px}
+header h1 b{color:var(--red);font-style:normal}
+header p{margin:2px 0 0;color:var(--muted);font-size:12px}
+.busy{display:none;align-items:center;gap:10px;margin-top:8px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px}
+.busy.on{display:flex}
+.busy .spin{width:18px;height:18px;border-width:3px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0E0C0B;border-top:1px solid var(--line);z-index:6;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--muted);padding:9px 0 10px;font-size:11px;position:relative}
+nav button .ic{display:block;font-size:19px;line-height:1.2}
+nav button.on{color:var(--cream)}
+nav button.on .ic{color:var(--red)}
+nav button .dot{display:none;position:absolute;top:6px;left:50%;margin-left:10px;width:8px;height:8px;border-radius:50%;background:var(--red)}
+nav button.new-dot .dot{display:block}
+main{padding:14px 14px 90px}
+.page{display:none}.page.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px;font-weight:600;letter-spacing:.3px;text-transform:uppercase}
+label:first-child{margin-top:0}
+input,textarea,select{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--cream);border-radius:10px;padding:10px 12px;font:inherit}
+textarea{min-height:70px;resize:vertical}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--red);border-color:transparent}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--card2);color:var(--cream);border-radius:999px;padding:6px 12px;font-size:13px}
+.chip.on{background:var(--red);border-color:var(--red);color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:12px 16px;font:inherit;font-weight:700;background:var(--red);color:#fff;width:100%;margin-top:14px}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:var(--card2);color:var(--cream);border:1px solid var(--line);font-weight:600}
+.btn.small{width:auto;padding:8px 12px;margin:0;font-size:13px;border-radius:10px}
+.btn:disabled{opacity:.5}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.hint{color:var(--muted);font-size:13px}
+.formula{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px}
+.formula .n{color:var(--red);font-weight:800}
+.section{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--red);border-radius:12px;margin-bottom:12px;overflow:hidden}
+.section h3{margin:0;padding:10px 12px;font-size:17px;display:flex;align-items:center;gap:8px;background:var(--card2)}
+.section h3 .t{flex:1;font-style:italic}
+.section h3 .tm{font-size:11px;color:var(--muted);font-style:normal;font-family:system-ui}
+.section h3 button{background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:3px 8px;font-size:12px}
+.ln{padding:10px 12px;border-top:1px solid var(--line)}
+.vo{font-size:16px;line-height:1.6;outline:none}
+.vo:focus,.vis:focus{background:#00000040;border-radius:6px}
+.vis{margin-top:6px;font-size:12.5px;color:var(--cyan);outline:none}
+.vis:before{content:"🎬 ";}
+.hidevis .vis{display:none}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.pill{background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px;color:var(--muted)}
+.list-title{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin:4px 0 6px;font-weight:700}
+.opt{padding:8px 10px;background:var(--card2);border-radius:10px;margin-bottom:6px;font-size:14px}
+.opt .serif{font-style:italic}
+.saved-item{display:flex;align-items:center;gap:10px}
+.saved-item.cur{border-color:var(--red)}
+.saved-item .info{flex:1;min-width:0}
+.saved-item .info b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.saved-item .info span{font-size:12px;color:var(--muted)}
+.hook{padding:10px 12px;background:var(--card2);border-radius:10px;margin-bottom:8px}
+.hook small{color:var(--yellow);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+.hook p{margin:4px 0 0;font-size:15.5px}
+.spin{width:44px;height:44px;border:4px solid var(--line);border-top-color:var(--red);border-radius:50%;animation:s 1s linear infinite;flex:none}
+@keyframes s{to{transform:rotate(360deg)}}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--cream);color:#111;padding:8px 14px;border-radius:10px;font-size:13px;z-index:30;display:none;max-width:90%}
+.err{background:#3a1512;border:1px solid var(--red);color:#ffd2cc;border-radius:10px;padding:10px;font-size:13px;margin-top:10px;white-space:pre-wrap;display:none}
+.toggle{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.toggle input{width:auto}
+.empty{text-align:center;color:var(--muted);padding:30px 10px}
+pre.prompt{white-space:pre-wrap;background:var(--card2);border-radius:10px;padding:10px;font-size:12px;max-height:200px;overflow:auto;color:var(--muted)}
+a{color:var(--cyan)}
+.topic{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:8px}
+.topic .top{display:flex;gap:8px;align-items:flex-start}
+.topic .top .x{flex:1;min-width:0}
+.topic b{font-size:15.5px}
+.topic .d{font-size:13px;color:var(--muted);margin-top:2px}
+.topic .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.tag{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--card2);color:var(--muted);border:1px solid var(--line)}
+.tag.done{color:var(--green);border-color:var(--green)}
+.tag.mine{color:var(--yellow);border-color:var(--yellow)}
+.star{background:none;border:0;font-size:20px;color:var(--muted);padding:0 2px;line-height:1}
+.star.on{color:var(--yellow)}
+.topic .more{display:none;margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+.topic.open .more{display:block}
+.angles{display:flex;flex-wrap:wrap;gap:6px}
+.angles .chip{font-size:12px;padding:5px 10px}
+.progress{height:6px;background:var(--card2);border-radius:999px;overflow:hidden;margin-top:6px}
+.progress i{display:block;height:100%;background:var(--green)}
+.scroller{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.scroller::-webkit-scrollbar{display:none}
+.scroller .chip{white-space:nowrap;flex:none}
+.linked{display:none;align-items:center;gap:8px;background:#2a1d10;border:1px solid var(--yellow);color:var(--yellow);border-radius:10px;padding:7px 10px;font-size:13px;margin-bottom:10px}
+.linked.on{display:flex}
+.linked span{flex:1}
+.linked button{background:none;border:0;color:var(--yellow);font-size:16px}
+.lenbox{display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:8px}
+.lenbox .stp{width:46px;height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--cream);font-size:24px;font-weight:700}
+.lenbox .v{flex:1;text-align:center}
+.lenbox .v b{font-size:26px;font-family:Georgia,serif}
+.lenbox .v .hint{font-size:12px}
+.lenchips{margin-top:8px}
+.lenchips .chip{padding:5px 11px;font-size:12.5px}
+.stat{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--muted);font-size:17px;font-weight:800;flex:none}
+.stat.ok.on{background:var(--green);border-color:var(--green);color:#fff}
+.stat.no.on{background:var(--red);border-color:var(--red);color:#fff}
+.topic.st-done{border-left:4px solid var(--green)}
+.topic.st-skip{opacity:.55}
+.topic.st-skip b{text-decoration:line-through}
+.tag.ok{color:var(--green);border-color:var(--green)}
+.tag.no{color:var(--red2);border-color:var(--red2)}
+.prompter{display:none;position:fixed;inset:0;background:#000;z-index:40;flex-direction:column}
+.prompter.on{display:flex}
+.prompter .txt{flex:1;overflow:hidden;position:relative}
+.prompter .inner{position:absolute;left:0;right:0;padding:45vh 22px 60vh;font-size:30px;line-height:1.5;color:#fff;white-space:pre-wrap;font-family:Georgia,"Noto Serif Devanagari",serif}
+.prompter .guide{position:absolute;left:0;right:0;top:42vh;height:3px;background:#E63B2E80;pointer-events:none}
+.prompter .bar{display:flex;gap:8px;align-items:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#111;border-top:1px solid #333;flex-wrap:wrap}
+.prompter .bar input[type=range]{flex:1;min-width:90px}
+.prompter .bar span{font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1 class="serif">Kahani <b>Studio</b></h1>
+  <p>Your idea → video-essay style storytelling script</p>
+  <div class="busy" id="busy"><div class="spin"></div><div style="flex:1"><div id="busyMsg">Writing your story…</div><div class="hint" style="font-size:11.5px">You can switch tabs. Long scripts take 30–90 seconds.</div></div></div>
+</header>
+
+<main>
+<!-- ============ NEW SCRIPT ============ -->
+<section class="page on" id="p-new">
+  <div class="linked" id="linked"><span id="linkedTxt"></span><button id="unlink" title="Unlink">✕</button></div>
+  <div class="card">
+    <label>Video idea / topic</label>
+    <textarea id="topic" placeholder="e.g. Winners don't rely on talent, they use these 3 habits"></textarea>
+
+    <label>Your own story / experience (optional, makes the script feel real)</label>
+    <textarea id="story" placeholder="e.g. I failed maths in 12th, then practised 1 hour daily and..."></textarea>
+
+    <label>Audience</label>
+    <input id="audience" placeholder="e.g. Students and young professionals, 18–30">
+
+    <label>Video length (minutes)</label>
+    <div class="lenslot"></div>
+
+    <label>Script language</label>
+    <div class="chips" id="lang">
+      <button class="chip on" data-v="hindi">Hindi (Devanagari + English words)</button>
+      <button class="chip" data-v="hinglish">Hinglish (Roman)</button>
+      <button class="chip" data-v="english">English</button>
+    </div>
+
+    <label>Tone</label>
+    <div class="chips" id="tone">
+      <button class="chip on" data-v="calm">Calm & confident</button>
+      <button class="chip" data-v="intense">High energy</button>
+      <button class="chip" data-v="dark">Dark / mysterious</button>
+      <button class="chip" data-v="friendly">Friendly</button>
+    </div>
+
+    <label>Framework steps</label>
+    <div class="chips" id="steps">
+      <button class="chip" data-v="3">3</button>
+      <button class="chip on" data-v="auto">Let AI decide</button>
+      <button class="chip" data-v="5">5</button>
+    </div>
+
+    <button class="btn" id="genBtn">✦ Generate script</button>
+    <button class="btn ghost" id="pickTopicBtn" style="margin-top:8px">🌍 Need an idea? Pick from 100 problem topics</button>
+    <div class="err" id="genErr"></div>
+  </div>
+
+  <div class="card">
+    <div class="list-title">The storytelling formula</div>
+    <div class="formula">
+      <span class="n">1</span><span><b>Hook (0–15 sec)</b>: a surprising or contrarian line. No "Hello friends".</span>
+      <span class="n">2</span><span><b>Promise</b>: what the viewer gets by the end.</span>
+      <span class="n">3</span><span><b>Story</b>: one real, specific moment (age, place, numbers) tied to the topic.</span>
+      <span class="n">4</span><span><b>Framework</b>: 3–5 named steps / chapters.</span>
+      <span class="n">5</span><span><b>Examples</b>: each step shown in a different world: sports, study, gym, business, history.</span>
+      <span class="n">6</span><span><b>Summary</b>: everything in one line, calling back to the opening story.</span>
+      <span class="n">7</span><span><b>CTA</b>: just one, linked to the content.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TOPICS ============ -->
+<section class="page" id="p-topics">
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:8px"><div style="flex:1"><b class="serif" style="font-size:17px;font-style:italic">Problem topics</b><div class="hint" id="topicProg"></div></div>
+      <button class="btn small" id="randTopic">🎲 Surprise me</button></div>
+    <div class="progress"><i id="topicBar" style="width:0"></i></div>
+    <input id="topicSearch" placeholder="Search 1000 topics…" style="margin-top:10px">
+    <p class="hint" style="margin:8px 0 0">Tap ✓ when a topic is done, ✗ to skip it. Tap again to undo.</p>
+    <div class="scroller" id="topicCats" style="margin-top:8px"></div>
+    <div class="chips" id="topicFilter" style="margin-top:8px">
+      <button class="chip on" data-v="all">All</button>
+      <button class="chip" data-v="todo">To do</button>
+      <button class="chip" data-v="done">✓ Done</button>
+      <button class="chip" data-v="skip">✗ Skipped</button>
+      <button class="chip" data-v="script">📜 Has script</button>
+      <button class="chip" data-v="fav">★ Favourites</button>
+      <button class="chip" data-v="mine">My topics</button>
+    </div>
+  </div>
+  <div id="topicList"></div>
+  <button class="btn ghost" id="moreTopics" style="display:none;margin:0 0 12px">Show more</button>
+  <div class="card">
+    <div class="list-title">Add your own problem topic</div>
+    <input id="newTopicT" placeholder="Topic, e.g. Fake reviews on shopping apps">
+    <input id="newTopicD" placeholder="One line about it (optional)" style="margin-top:8px">
+    <button class="btn ghost" id="addTopic">＋ Add topic</button>
+  </div>
+</section>
+
+<!-- ============ SCRIPT VIEW ============ -->
+<section class="page" id="p-script">
+  <div id="scriptEmpty" class="empty">No script open yet.<br>Generate one from the <b>New</b> tab, or open one from <b>Saved</b>.</div>
+  <div id="scriptWrap" style="display:none">
+    <div class="btns" style="margin:0 0 10px;align-items:center">
+      <label class="toggle" style="margin:0;text-transform:none;letter-spacing:0"><input type="checkbox" id="showVis" checked> Show visual notes</label>
+    </div>
+    <div id="scriptOut"></div>
+    <div class="card">
+      <div class="btns" style="margin-top:0">
+        <button class="btn small" id="listenBtn">🔊 Listen</button>
+        <button class="btn small" id="prompterBtn">🎙 Teleprompter</button>
+        <button class="btn small ghost" id="copyVO">📋 Copy voiceover only</button>
+        <button class="btn small ghost" id="copyAll">📋 Copy with visuals</button>
+        <button class="btn small ghost" id="copyImg">🖼 Copy image prompts</button>
+        <button class="btn small ghost" id="shareBtn">↗ Share</button>
+        <button class="btn small ghost" id="saveTxt">⬇ Save .txt</button>
+      </div>
+      <p class="hint" style="margin:10px 0 0">Every script is saved automatically, including your edits. Tap any line to edit it. Tap "↻" on a section to rewrite just that part.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HOOKS ============ -->
+<section class="page" id="p-hooks">
+  <div class="card">
+    <label>Topic</label>
+    <textarea id="hookTopic" placeholder="e.g. Waking up early is overrated"></textarea>
+    <button class="btn" id="hookBtn">⚡ Generate 10 hooks</button>
+    <div class="err" id="hookErr"></div>
+  </div>
+  <div id="hookOut"></div>
+</section>
+
+<!-- ============ SAVED ============ -->
+<section class="page" id="p-saved">
+  <div id="savedOut"></div>
+</section>
+
+<!-- ============ SETTINGS ============ -->
+<section class="page" id="p-set">
+  <div class="card">
+    <label>Which AI writes the script?</label>
+    <div class="chips" id="prov">
+      <button class="chip on" data-v="gemini">Gemini (free key)</button>
+      <button class="chip" data-v="claude">Claude (paid key)</button>
+      <button class="chip" data-v="manual">No key (copy-paste)</button>
+    </div>
+
+    <div id="set-gemini">
+      <label>Gemini API key</label>
+      <input id="gKey" type="password" placeholder="AIza...">
+      <p class="hint">Get a free key at <a href="#" data-url="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a> → "Create API key".</p>
+      <label>Model (optional)</label>
+      <input id="gModel" placeholder="Auto (best Flash model)">
+    </div>
+
+    <div id="set-claude" style="display:none">
+      <label>Claude API key</label>
+      <input id="cKey" type="password" placeholder="sk-ant-...">
+      <p class="hint">Get a key at <a href="#" data-url="https://console.anthropic.com/settings/keys">console.anthropic.com</a> (paid).</p>
+      <label>Model</label>
+      <input id="cModel" placeholder="claude-sonnet-5-5">
+    </div>
+
+    <div id="set-manual" style="display:none">
+      <p class="hint">The app builds the full prompt for you. Paste it into the ChatGPT, Gemini or Claude app, then paste the reply back here. No key needed.</p>
+    </div>
+
+    <button class="btn" id="saveSet">Save settings</button>
+    <button class="btn ghost" id="testKey">Test key</button>
+    <div class="err" id="setErr"></div>
+  </div>
+  <div class="card">
+    <div class="list-title">Backup</div>
+    <div class="btns" style="margin-top:0">
+      <button class="btn small ghost" id="exportAll">⬇ Back up all scripts (.txt)</button>
+    </div>
+    <p class="hint">Kahani Studio v1.3.0</p>
+  </div>
+</section>
+
+<!-- ============ MANUAL MODE ============ -->
+<section class="page" id="p-manual">
+  <div class="card">
+    <div class="list-title">Step 1: Copy the prompt</div>
+    <p class="hint">Paste it into the ChatGPT / Gemini / Claude app.</p>
+    <pre class="prompt" id="manPrompt"></pre>
+    <button class="btn" id="manCopy">📋 Copy prompt</button>
+  </div>
+  <div class="card">
+    <div class="list-title">Step 2: Paste the reply here</div>
+    <textarea id="manReply" style="min-height:140px" placeholder="Paste the AI's full reply here"></textarea>
+    <div class="btns">
+      <button class="btn small ghost" id="manPaste">Paste from clipboard</button>
+      <button class="btn small" id="manDone">✓ Show script</button>
+      <button class="btn small ghost" id="manCancel">Cancel</button>
+    </div>
+    <div class="err" id="manErr"></div>
+  </div>
+</section>
+</main>
+
+<nav>
+  <button class="on" data-p="new"><span class="ic">✦</span>New</button>
+  <button data-p="topics"><span class="ic">🌍</span>Topics</button>
+  <button data-p="script"><span class="ic">📜</span>Script<span class="dot"></span></button>
+  <button data-p="hooks"><span class="ic">⚡</span>Hooks</button>
+  <button data-p="saved"><span class="ic">★</span>Saved</button>
+  <button data-p="set"><span class="ic">⚙</span>Settings</button>
+</nav>
+
+<div class="prompter" id="prompter">
+  <div class="txt" id="pTxt"><div class="guide"></div><div class="inner" id="pInner"></div></div>
+  <div class="bar">
+    <button class="btn small" id="pPlay">▶ Start</button>
+    <span>Speed</span><input type="range" id="pSpeed" min="10" max="120" value="40">
+    <span>Size</span><input type="range" id="pSize" min="20" max="48" value="30">
+    <button class="btn small ghost" id="pClose">✕ Close</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="topics.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ toast("Storage full: delete some saved scripts"); } }
+};
+const HAS_BRIDGE = typeof window.Android !== "undefined";
+
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.style.display="block"; clearTimeout(toast._t); toast._t=setTimeout(()=>t.style.display="none",2500); }
+function showErr(el,msg){ el.textContent=msg; el.style.display=msg?"block":"none"; }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function copyText(t){ if(HAS_BRIDGE) Android.copy(t); else navigator.clipboard.writeText(t).then(()=>toast("Copied")); }
+
+/* ---------- background job indicator ---------- */
+let jobs=0;
+function busy(on,msg){
+  jobs=Math.max(0,jobs+(on?1:-1));
+  if(on&&msg) $("#busyMsg").textContent=msg;
+  $("#busy").classList.toggle("on",jobs>0);
+  $("#genBtn").disabled=jobs>0; $("#hookBtn").disabled=jobs>0;
+}
+
+/* ---------- chips ---------- */
+function chipGroup(id, onChange){
+  const box=$("#"+id);
+  box.addEventListener("click",e=>{
+    const b=e.target.closest(".chip"); if(!b) return;
+    box.querySelectorAll(".chip").forEach(x=>x.classList.remove("on"));
+    b.classList.add("on"); onChange && onChange(b.dataset.v);
+  });
+  return {
+    get:()=>box.querySelector(".chip.on").dataset.v,
+    set:v=>box.querySelectorAll(".chip").forEach(x=>x.classList.toggle("on",x.dataset.v===v))
+  };
+}
+const ui = { lang:chipGroup("lang",saveDraft), tone:chipGroup("tone",saveDraft), steps:chipGroup("steps",saveDraft), prov:chipGroup("prov", showProvider) };
+
+/* ---------- navigation ---------- */
+let current="new";
+function go(p){
+  current=p;
+  $$(".page").forEach(x=>x.classList.toggle("on",x.id==="p-"+p));
+  const navP = p==="manual" ? "new" : p;
+  $$("nav button").forEach(b=>b.classList.toggle("on",b.dataset.p===navP));
+  if(p==="script") $("nav button[data-p=script]").classList.remove("new-dot");
+  if(p==="saved") renderSaved();
+  if(p==="topics") renderTopics();
+  if(p!=="script"&&typeof stopListen==="function"&&speaking) stopListen();
+  window.scrollTo(0,0);
+}
+$$("nav button").forEach(b=>b.onclick=()=>{
+  // while a copy-paste job is open, "New" brings you back to it
+  if(b.dataset.p==="new"&&manualOpts){ go("manual"); return; }
+  go(b.dataset.p);
+});
+window.goBack = function(){
+  if($("#prompter").classList.contains("on")){ $("#pClose").click(); return true; }
+  if(current==="manual"){ go("new"); return true; }
+  if(current!=="new"){ go(manualOpts?"manual":"new"); return true; }
+  return false;
+};
+$$("a[data-url]").forEach(a=>a.onclick=e=>{ e.preventDefault(); HAS_BRIDGE?Android.openUrl(a.dataset.url):window.open(a.dataset.url); });
+
+/* ---------- form draft (kept across tabs and restarts) ---------- */
+let linkedTopic=null;
+function readOpts(){
+  return { topicId:linkedTopic, topic:$("#topic").value.trim(), story:$("#story").value.trim(), audience:$("#audience").value.trim(),
+    len:lenMin, lang:ui.lang.get(), tone:ui.tone.get(), steps:ui.steps.get() };
+}
+function saveDraft(){ store.set("draft",readOpts()); }
+["#topic","#story","#audience"].forEach(s=>$(s).addEventListener("input",saveDraft));
+$("#hookTopic").addEventListener("input",()=>store.set("hookTopic",$("#hookTopic").value));
+
+/* ---------- settings ---------- */
+function showProvider(v){ ["gemini","claude","manual"].forEach(p=>$("#set-"+p).style.display=p===v?"block":"none"); $("#testKey").style.display=v==="manual"?"none":"flex"; }
+function loadSettings(){
+  const s=store.get("settings",{prov:"gemini",gKey:"",gModel:"",cKey:"",cModel:""});
+  ui.prov.set(s.prov); showProvider(s.prov);
+  $("#gKey").value=s.gKey||""; $("#gModel").value=s.gModel||""; $("#cKey").value=s.cKey||""; $("#cModel").value=s.cModel||"";
+}
+function readSettings(){ return {prov:ui.prov.get(), gKey:$("#gKey").value.trim(), gModel:$("#gModel").value.trim(), cKey:$("#cKey").value.trim(), cModel:$("#cModel").value.trim()}; }
+$("#saveSet").onclick=()=>{ store.set("settings",readSettings()); store.set("gAutoModel",""); toast("Settings saved"); showErr($("#setErr"),""); };
+$("#testKey").onclick=async()=>{
+  const s=readSettings(); store.set("settings",s); store.set("gAutoModel",""); showErr($("#setErr"),"");
+  busy(true,"Testing key…");
+  try{
+    const r = await callAI("Reply with exactly: OK", "Say OK", 20, false);
+    toast("Key works ✓ ("+r.trim().slice(0,20)+")");
+  }catch(e){ showErr($("#setErr"),e.message); }
+  finally{ busy(false); }
+};
+
+/* ---------- HTTP (bridge on phone, fetch in browser) ---------- */
+const pending={}; let reqId=0;
+window.__httpDone=(id,status,body)=>{ const p=pending[id]; if(p){ delete pending[id]; p({status,body}); } };
+function http(method,url,headers,body){
+  if(HAS_BRIDGE){
+    return new Promise(res=>{ const id="r"+(++reqId); pending[id]=res; Android.http(id,method,url,JSON.stringify(headers||{}),body||""); });
+  }
+  return fetch(url,{method,headers,body}).then(async r=>({status:r.status,body:await r.text()})).catch(e=>({status:0,body:JSON.stringify({error:{message:"Network error: "+e.message}})}));
+}
+function apiErr(status,body){
+  let m=""; try{ const j=JSON.parse(body); m=(j.error&&(j.error.message||j.error.type))||""; }catch(e){ m=String(body).slice(0,300); }
+  if(status===400&&/API key not valid|API_KEY_INVALID/i.test(m)) return "Your Gemini key is invalid. Paste it again in Settings.";
+  if(status===401) return "Key is wrong or expired (401). Check Settings.";
+  if(status===429) return "Rate limit reached (429). Try again in a minute, or use another model/key.\n"+m;
+  if(status===404) return "Model not found (404). Check the model name in Settings.\n"+m;
+  if(status===0) return m||"No internet connection.";
+  return "Error "+status+": "+m;
+}
+async function geminiModel(s){
+  if(s.gModel) return s.gModel;
+  const cached=store.get("gAutoModel",""); if(cached) return cached;
+  const r=await http("GET","https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key="+encodeURIComponent(s.gKey));
+  if(r.status!==200) throw new Error(apiErr(r.status,r.body));
+  const ms=(JSON.parse(r.body).models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")).map(m=>m.name.replace("models/",""));
+  const flash=ms.filter(n=>/flash/.test(n)&&!/lite|image|tts|live|audio|thinking|exp|preview/.test(n));
+  const pick=(flash.sort((a,b)=>verNum(b)-verNum(a))[0])||ms.find(n=>/flash/.test(n))||ms[0];
+  if(!pick) throw new Error("No usable model found for this key.");
+  store.set("gAutoModel",pick); return pick;
+}
+function verNum(n){ const m=n.match(/(\d+(?:\.\d+)?)/); return m?parseFloat(m[1]):0; }
+
+async function callAI(system,user,maxTokens,wantJson){
+  const s=store.get("settings",{prov:"gemini"});
+  if(s.prov==="gemini"){
+    if(!s.gKey) throw new Error("Add your Gemini API key in Settings (it's free), or choose 'No key' mode.");
+    const model=await geminiModel(s);
+    const body={ systemInstruction:{parts:[{text:system}]}, contents:[{role:"user",parts:[{text:user}]}],
+      generationConfig:{ temperature:0.9, maxOutputTokens:maxTokens } };
+    if(wantJson) body.generationConfig.responseMimeType="application/json";
+    const r=await http("POST","https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent?key="+encodeURIComponent(s.gKey),{"Content-Type":"application/json"},JSON.stringify(body));
+    if(r.status===404&&!s.gModel){ store.set("gAutoModel",""); }
+    if(r.status!==200) throw new Error(apiErr(r.status,r.body));
+    const j=JSON.parse(r.body); const c=j.candidates&&j.candidates[0];
+    const text=c&&c.content&&(c.content.parts||[]).map(p=>p.text||"").join("");
+    if(c&&c.finishReason==="MAX_TOKENS"&&wantJson&&!parseJSON(text||"")) throw new Error("The script was too long for one reply and got cut off. Try a shorter length.");
+    if(!text) throw new Error("The AI returned an empty reply"+(c&&c.finishReason?" ("+c.finishReason+")":"")+". Please try again.");
+    return text;
+  }
+  if(s.prov==="claude"){
+    if(!s.cKey) throw new Error("Add your Claude API key in Settings.");
+    const body={ model:s.cModel||"claude-sonnet-5-5", max_tokens:maxTokens, system, messages:[{role:"user",content:user}] };
+    const r=await http("POST","https://api.anthropic.com/v1/messages",{"Content-Type":"application/json","x-api-key":s.cKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},JSON.stringify(body));
+    if(r.status!==200) throw new Error(apiErr(r.status,r.body));
+    const j=JSON.parse(r.body); return (j.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");
+  }
+  throw new Error("MANUAL");
+}
+
+/* ---------- prompts ---------- */
+/* length: minutes (0.5–30). Old saved values like "short"/"6" are converted. */
+function toMin(v){ if(v==="short") return 1; const n=parseFloat(v); return isFinite(n)&&n>0?Math.min(30,Math.max(0.5,n)):6; }
+function lenInfo(v){
+  const m=toMin(v), w=Math.round(m*140);
+  return { m, w, words:Math.round(w*0.9)+"–"+Math.round(w*1.1),
+    label: m<1?"a 30-second Short": m===1?"a 1-minute Short": m+" minutes",
+    steps: m<=1?"2": m<=3?"3": m<=8?"3 to 5": m<=15?"5 to 7":"6 to 9", short:m<=1 };
+}
+function lenLabel(m){ return m<1?"30 sec":m+" min"; }
+const LANG = {
+  hindi:`Write the voiceover in everyday spoken Hindi using DEVANAGARI script — BUT keep every word that Indians normally say in English in ENGLISH (Roman letters). Do NOT write those words in Devanagari, and do NOT replace them with heavy/shuddh Hindi words.
+Examples of words that must stay in English letters: gym, result, practice, habit, skill, focus, success, failure, goal, mindset, business, YouTube, phone, social media, video, level, chapter, step, system, pattern, data, percent, exam, marks, job, salary, boss, startup, career, brain, energy, routine, problem, solution, idea, simple, actually, basically, consistent.
+Correct: "हर दिन थोड़ी practice करो, result खुद दिखेगा।"   Wrong: "हर दिन थोड़ा अभ्यास करो, परिणाम खुद दिखेगा।"   Wrong: "हर दिन थोड़ी प्रैक्टिस करो, रिज़ल्ट खुद दिखेगा।"
+Visual notes in simple English.`,
+  hinglish:"Write all voiceover lines in Hinglish using Roman script (the way people type on WhatsApp). Visual notes in simple English.",
+  english:"Write all voiceover lines in simple spoken English. Visual notes in English."
+};
+const TONE = { calm:"calm, confident, slow pace, dramatic pauses (show with … or a new line)", intense:"high energy, fast, short punchy sentences", dark:"mysterious, slow, suspenseful", friendly:"friendly and light, like talking to a close friend" };
+
+const SYSTEM = `You are a top video-essay scriptwriter for faceless YouTube channels: only a voiceover plays, while the screen shows fast-changing visuals (movie-like/stock clips, AI images, big bold serif text cards). Your storytelling style:
+
+STRUCTURE (always in this order):
+1. HOOK (0–15 sec): a contrarian or surprising line that breaks a common belief, or a vivid scene. NEVER start with greetings, the channel name or an intro. The first line must stop the scroll.
+2. PROMISE: in 1–2 lines, what the viewer will get by the end.
+3. STORY: one specific moment that feels real — age, place, numbers, feelings — tied to the topic. If the creator gave their own story, tell THAT story in first person, dramatically, without inventing new facts. If no story was given, do NOT invent a fake personal story for the creator; instead use a true story of a well-known person / historical event, or a clearly hypothetical scene ("Imagine a boy who…").
+4. FRAMEWORK: break the topic into named steps/chapters, each with a short memorable name.
+5. Inside each step: explain → an example from a DIFFERENT world (sports/chess/cricket, studies, gym, business, YouTube, history, science) → a "and this isn't just about X, you see it everywhere" connection → an open loop that builds curiosity for the next step.
+6. SUMMARY: tie all steps together in one line and call back to the opening hook/story.
+7. CTA: only one, linked to the content. Short.
+
+WRITING RULES:
+- Short sentences, easy to speak. Every line has one job: make the viewer need the next line.
+- Use exact numbers and specifics, but only true / widely accepted facts. If unsure, don't give a number.
+- Something new every 20–30 seconds: a fact, an example, a tone change, or a question.
+- With every voiceover line give a "visual" note: what to show — a B-roll/stock clip description, an AI image idea, or a big text card (which words). Keep visuals short and easy to shoot or generate. Never name copyrighted movies; describe the scene instead.
+
+OUTPUT: valid JSON only, no extra text or markdown.`;
+
+function scriptPrompt(o){
+  const L=lenInfo(o.len);
+  const steps=o.steps==="auto"?L.steps:o.steps;
+  return `Video idea / topic: ${o.topic}
+${o.story?("Creator's own story/experience (use it in the STORY section): "+o.story):"The creator did not give a personal story."}
+Audience: ${o.audience||"general Indian YouTube viewers, age 18–35"}
+Length: ${L.label} — total voiceover about ${L.words} words.
+Framework steps: ${steps}
+Tone: ${TONE[o.tone]}
+Language: ${LANG[o.lang]}
+
+Return this JSON:
+{
+  "title_options": ["3 clickable, curiosity-driven YouTube titles under 60 characters, in the same language style as the script"],
+  "thumbnail_text": ["3 thumbnail texts, 2–4 words each"],
+  "big_idea": "the whole video in one line",
+  "sections": [
+    {"key":"hook","name":"Hook","lines":[{"vo":"voiceover line","visual":"visual note"}]},
+    {"key":"promise","name":"Promise","lines":[...]},
+    {"key":"story","name":"Story","lines":[...]},
+    {"key":"step1","name":"Chapter 1: <chapter name>","lines":[...]},
+    ... (one section per framework step, keys step1, step2, ...)
+    {"key":"summary","name":"Summary","lines":[...]},
+    {"key":"cta","name":"CTA","lines":[...]}
+  ]
+}
+Each line has 1–3 short sentences. ${L.short?"It's a Short, so keep Promise and Story very brief (1–2 lines) and move fast through the steps.":""}`;
+}
+
+function sectionPrompt(script,sec,extra){
+  const lang=(script.opts&&script.opts.lang)||"hindi";
+  return `Here is the JSON of a full video script:
+${JSON.stringify({topic:script.topic, big_idea:script.big_idea, sections:script.sections.map(s=>({key:s.key,name:s.name,lines:s.lines}))})}
+
+Rewrite ONLY the "${sec.name}" section (key: ${sec.key}) and make it better — same style, connected to the rest of the script.${extra?(" Special instruction: "+extra):""}
+Language: ${LANG[lang]}
+Return only this JSON: {"name":"section name","lines":[{"vo":"...","visual":"..."}]}`;
+}
+
+/* ---------- JSON parsing ---------- */
+function parseJSON(text){
+  let t=String(text).trim().replace(/^```(?:json)?\s*/i,"").replace(/```\s*$/,"").trim();
+  try{ return JSON.parse(t); }catch(e){}
+  const a=t.indexOf("{"), b=t.lastIndexOf("}");
+  if(a>=0&&b>a){ const sub=t.slice(a,b+1); try{ return JSON.parse(sub); }catch(e){ try{ return JSON.parse(sub.replace(/,\s*([}\]])/g,"$1")); }catch(e2){} } }
+  return null;
+}
+function newId(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function normLines(lines){ return lines.map(l=>typeof l==="string"?{vo:l,visual:""}:{vo:l.vo||l.text||"",visual:l.visual||""}).filter(l=>l.vo); }
+function normalizeScript(j,opts){
+  if(!j||!Array.isArray(j.sections)) return null;
+  j.sections=j.sections.filter(s=>s&&Array.isArray(s.lines)).map((s,i)=>({key:s.key||("s"+i),name:s.name||s.key||("Section "+(i+1)),lines:normLines(s.lines)}));
+  if(!j.sections.length) return null;
+  return Object.assign({title_options:[],thumbnail_text:[],big_idea:""},j,{id:newId(),created:Date.now(),topic:opts.topic,opts});
+}
+function plainToScript(text,opts){
+  const paras=String(text).split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
+  return {id:newId(),created:Date.now(),topic:opts.topic,opts,title_options:[],thumbnail_text:[],big_idea:"",
+    sections:[{key:"all",name:"Script",lines:paras.map(p=>({vo:p,visual:""}))}]};
+}
+
+/* ---------- generate ---------- */
+function maxTok(len){
+  const s=store.get("settings",{prov:"gemini"}), w=lenInfo(len).w;
+  return Math.min(s.prov==="claude"?32000:60000, 4000+w*12);
+}
+
+$("#genBtn").onclick=()=>generate(readOpts());
+async function generate(o){
+  const err=$("#genErr"); showErr(err,"");
+  if(jobs>0){ toast("Please wait, a script is already being written"); return; }
+  if(!o.topic){ showErr(err,"Write your video idea first."); return; }
+  saveDraft();
+  const s=store.get("settings",{prov:"gemini"});
+  if(s.prov==="manual"){ openManual(o); return; }
+  busy(true, lenInfo(o.len).m>=15?"Writing a long script (2–4 minutes)…":"Writing your story…");
+  try{
+    const text=await callAI(SYSTEM,scriptPrompt(o),maxTok(o.len),true);
+    const sc=normalizeScript(parseJSON(text),o)||plainToScript(text,o);
+    deliverScript(sc);
+  }catch(e){ showErr(err,e.message); if(current!=="new") toast("Script failed. See the New tab."); }
+  finally{ busy(false); }
+}
+
+/* A finished script is saved first, then shown. If the user moved to another tab, it waits in the Script tab. */
+function deliverScript(sc){
+  saveScript(sc); setCurrent(sc);
+  if(current==="new"||current==="manual"||current==="script"){ go("script"); }
+  else { $("nav button[data-p=script]").classList.add("new-dot"); toast("✓ Script ready: open the Script tab"); }
+}
+
+/* ---------- manual mode ---------- */
+let manualOpts=null;
+function openManual(o){
+  manualOpts=o; store.set("manual",{opts:o,reply:""});
+  $("#manPrompt").textContent=SYSTEM+"\n\n---\n\n"+scriptPrompt(o);
+  $("#manReply").value=""; showErr($("#manErr"),"");
+  go("manual");
+}
+$("#manReply").addEventListener("input",()=>{ if(manualOpts) store.set("manual",{opts:manualOpts,reply:$("#manReply").value}); });
+$("#manCopy").onclick=()=>copyText($("#manPrompt").textContent);
+$("#manPaste").onclick=()=>{
+  const set=t=>{ $("#manReply").value=t; store.set("manual",{opts:manualOpts,reply:t}); };
+  if(HAS_BRIDGE) set(Android.paste()); else navigator.clipboard.readText().then(set);
+};
+$("#manCancel").onclick=()=>{ manualOpts=null; store.set("manual",null); go("new"); };
+$("#manDone").onclick=()=>{
+  const t=$("#manReply").value.trim();
+  if(!t){ showErr($("#manErr"),"Paste the AI's reply first."); return; }
+  const sc=normalizeScript(parseJSON(t),manualOpts)||plainToScript(t,manualOpts);
+  manualOpts=null; store.set("manual",null);
+  deliverScript(sc);
+};
+
+/* ---------- script view ---------- */
+let cur=null;
+function setCurrent(sc){ cur=sc; store.set("currentId",sc?sc.id:null); renderScript(); }
+function words(t){ return String(t).split(/\s+/).filter(Boolean).length; }
+function wordCount(sc){ return sc.sections.reduce((n,s)=>n+s.lines.reduce((m,l)=>m+words(l.vo),0),0); }
+function secTime(sec){ const w=sec.lines.reduce((m,l)=>m+words(l.vo),0); const t=Math.round(w/2.3); return t<60?t+" sec":(Math.floor(t/60)+":"+String(t%60).padStart(2,"0")+" min"); }
+const LANG_LABEL={hindi:"Hindi",hinglish:"Hinglish",english:"English"};
+function renderScript(){
+  const has=!!cur;
+  $("#scriptEmpty").style.display=has?"none":"block"; $("#scriptWrap").style.display=has?"block":"none";
+  if(!has) return;
+  const sc=cur, w=wordCount(sc), mins=(w/140).toFixed(1);
+  let h=`<div class="card"><div class="meta"><span class="pill">${w} words</span><span class="pill">~${mins} min voiceover</span>${sc.opts&&sc.opts.lang?`<span class="pill">${esc(LANG_LABEL[sc.opts.lang]||sc.opts.lang)}</span>`:""}</div>
+  <div class="serif" style="font-size:19px;font-style:italic;margin-bottom:6px">${esc(sc.topic)}</div>
+  ${sc.opts&&sc.opts.topicId&&topicById(sc.opts.topicId)?`<div class="hint" style="margin-bottom:4px">🌍 From topic: <a href="#" data-goto-topic="${sc.opts.topicId}">${esc(topicById(sc.opts.topicId).t)}</a></div>
+  <div class="btns" style="margin:4px 0 6px"><button class="btn small${statuses()[sc.opts.topicId]==="done"?"":" ghost"}" data-mark-topic="${sc.opts.topicId}">${statuses()[sc.opts.topicId]==="done"?"✓ Topic done":"✓ Mark topic done"}</button></div>`:""}
+  ${sc.opts&&sc.opts.len!=null?`<div class="hint">⏱ Target length: ${lenLabel(toMin(sc.opts.len))}</div>`:""}
+  ${sc.big_idea?`<div class="hint">💡 ${esc(sc.big_idea)}</div>`:""}`;
+  if(sc.title_options&&sc.title_options.length){ h+=`<div class="list-title" style="margin-top:12px">Title options</div>`+sc.title_options.map(t=>`<div class="opt"><span class="serif">${esc(t)}</span></div>`).join(""); }
+  if(sc.thumbnail_text&&sc.thumbnail_text.length){ h+=`<div class="list-title" style="margin-top:10px">Thumbnail text</div><div class="chips">`+sc.thumbnail_text.map(t=>`<span class="chip" style="font-weight:800">${esc(t)}</span>`).join("")+`</div>`; }
+  h+=`</div>`;
+  sc.sections.forEach((s,si)=>{
+    h+=`<div class="section"><h3><span class="t serif">${esc(s.name)}</span><span class="tm">${secTime(s)}</span><button data-act="regen" data-si="${si}">↻</button></h3>`;
+    s.lines.forEach((l,li)=>{ h+=`<div class="ln"><div class="vo serif" contenteditable="true" data-si="${si}" data-li="${li}" data-f="vo">${esc(l.vo)}</div>${l.visual?`<div class="vis" contenteditable="true" data-si="${si}" data-li="${li}" data-f="visual">${esc(l.visual)}</div>`:""}</div>`; });
+    h+=`</div>`;
+  });
+  $("#scriptOut").innerHTML=h;
+  $("#scriptOut").classList.toggle("hidevis",!$("#showVis").checked);
+}
+let editTimer=null;
+$("#scriptOut").addEventListener("input",e=>{
+  const d=e.target.dataset; if(d.si==null||!cur) return;
+  cur.sections[+d.si].lines[+d.li][d.f]=e.target.innerText.trim();
+  clearTimeout(editTimer); const sc=cur; editTimer=setTimeout(()=>saveScript(sc),400);
+});
+$("#scriptOut").addEventListener("click",async e=>{
+  const b=e.target.closest("button[data-act=regen]"); if(!b||!cur) return;
+  const si=+b.dataset.si, sc=cur, sec=sc.sections[si];
+  const extra=prompt("Rewrite '"+sec.name+"'.\nAny special instruction? (optional)\ne.g. more dramatic, make it shorter, use a cricket example","");
+  if(extra===null) return;
+  const s=store.get("settings",{prov:"gemini"});
+  if(s.prov==="manual"){ copyText(SYSTEM+"\n\n---\n\n"+sectionPrompt(sc,sec,extra)); toast("Prompt copied. Paste the AI's reply into the lines yourself."); return; }
+  busy(true,"Rewriting '"+sec.name+"'…");
+  try{
+    const text=await callAI(SYSTEM,sectionPrompt(sc,sec,extra),4000,true);
+    const j=parseJSON(text);
+    if(!j||!Array.isArray(j.lines)) throw new Error("Couldn't read the AI's reply. Please try again.");
+    sc.sections[si]={key:sec.key,name:j.name||sec.name,lines:normLines(j.lines)};
+    saveScript(sc);
+    if(cur&&cur.id===sc.id) renderScript();
+    toast("'"+(j.name||sec.name)+"' rewritten");
+  }catch(err){ alert(err.message); }
+  finally{ busy(false); }
+});
+$("#scriptOut").addEventListener("click",e=>{ const m=e.target.closest("[data-mark-topic]"); if(!m) return; const r=setStatus(m.dataset.markTopic,"done"); renderScript(); toast(r==="done"?"✓ Topic marked done":"Topic set back to to-do"); });
+$("#scriptOut").addEventListener("click",e=>{ const a=e.target.closest("[data-goto-topic]"); if(!a) return; e.preventDefault(); openTopic=a.dataset.gotoTopic; topicCat="all"; go("topics"); const el=document.querySelector(`.topic[data-id="${openTopic}"]`); if(el) el.scrollIntoView({block:"center"}); });
+$("#showVis").onchange=()=>$("#scriptOut").classList.toggle("hidevis",!$("#showVis").checked);
+
+function voText(sc){ return sc.sections.map(s=>s.lines.map(l=>l.vo).join("\n")).join("\n\n"); }
+function fullText(sc){
+  let t=sc.topic+"\n"+"=".repeat(Math.min(40,sc.topic.length))+"\n";
+  if(sc.title_options&&sc.title_options.length) t+="\nTITLES:\n"+sc.title_options.map(x=>"- "+x).join("\n")+"\n";
+  if(sc.thumbnail_text&&sc.thumbnail_text.length) t+="\nTHUMBNAIL TEXT: "+sc.thumbnail_text.join(" | ")+"\n";
+  sc.sections.forEach(s=>{ t+="\n## "+s.name.toUpperCase()+"\n"; s.lines.forEach(l=>{ t+=l.vo+"\n"; if(l.visual) t+="   [VISUAL: "+l.visual+"]\n"; }); });
+  return t;
+}
+function imgPrompts(sc){
+  let n=0; const out=[];
+  sc.sections.forEach(s=>s.lines.forEach(l=>{ if(l.visual) out.push((++n)+". "+l.visual+" — cinematic, moody lighting, high detail, 16:9, no text"); }));
+  return out.join("\n");
+}
+$("#copyVO").onclick=()=>copyText(voText(cur));
+$("#copyAll").onclick=()=>copyText(fullText(cur));
+$("#copyImg").onclick=()=>{ const t=imgPrompts(cur); t?copyText(t):toast("This script has no visual notes"); };
+$("#shareBtn").onclick=()=>{ const t=fullText(cur); HAS_BRIDGE?Android.share(t):(navigator.share?navigator.share({text:t}):copyText(t)); };
+function fileName(sc){ return (sc.topic.replace(/[^\wऀ-ॿ]+/g,"_").slice(0,40)||"script")+".txt"; }
+$("#saveTxt").onclick=()=>downloadText(fileName(cur),fullText(cur));
+function downloadText(name,text){
+  if(HAS_BRIDGE){ Android.saveFile(name,text); return; }
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type:"text/plain"})); a.download=name; a.click();
+}
+
+/* ---------- saved ---------- */
+function allSaved(){ return store.get("scripts",[]); }
+function saveScript(sc){
+  const list=allSaved(); const i=list.findIndex(x=>x.id===sc.id);
+  if(i>=0) list[i]=sc; else list.unshift(sc);
+  store.set("scripts",list.slice(0,200));
+}
+function renderSaved(){
+  const list=allSaved();
+  if(!list.length){ $("#savedOut").innerHTML=`<div class="empty">No scripts yet.<br>Every script you generate is saved here automatically.</div>`; return; }
+  $("#savedOut").innerHTML=list.map(s=>`<div class="card saved-item${cur&&cur.id===s.id?" cur":""}"><div class="info"><b class="serif">${esc(s.topic)}</b><span>${new Date(s.created).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})} · ${wordCount(s)} words${s.opts&&s.opts.topicId&&topicById(s.opts.topicId)?" · 🌍 "+esc(topicById(s.opts.topicId).c):""}</span></div><button class="btn small" data-open="${s.id}">Open</button><button class="btn small ghost" data-del="${s.id}">✕</button></div>`).join("");
+}
+$("#savedOut").addEventListener("click",e=>{
+  const o=e.target.closest("[data-open]"), d=e.target.closest("[data-del]");
+  if(o){ const sc=allSaved().find(x=>x.id===o.dataset.open); if(sc){ setCurrent(sc); go("script"); } }
+  if(d&&confirm("Delete this script?")){
+    store.set("scripts",allSaved().filter(x=>x.id!==d.dataset.del));
+    if(cur&&cur.id===d.dataset.del) setCurrent(null);
+    renderSaved();
+  }
+});
+$("#exportAll").onclick=()=>{ const l=allSaved(); if(!l.length){toast("No saved scripts");return;} downloadText("KahaniStudio_backup.txt",l.map(fullText).join("\n\n"+"#".repeat(40)+"\n\n")); };
+
+/* ---------- hooks ---------- */
+function renderHooks(){
+  const hd=store.get("hooks",null);
+  if(!hd){ $("#hookOut").innerHTML=""; return; }
+  if(hd.raw){ $("#hookOut").innerHTML=`<div class="card" style="white-space:pre-wrap">${esc(hd.raw)}</div>`; return; }
+  $("#hookOut").innerHTML=`<div class="list-title">Hooks for: ${esc(hd.topic)}</div>`+hd.hooks.map((h,i)=>`<div class="hook"><small>${esc(h.type||"Hook")}</small><p class="serif">${esc(h.text)}</p><div class="btns" style="margin-top:6px"><button class="btn small ghost" data-hc="${i}">📋 Copy</button><button class="btn small ghost" data-hu="${i}">✦ Script from this hook</button></div></div>`).join("");
+}
+$("#hookBtn").onclick=async()=>{
+  const topic=$("#hookTopic").value.trim()||$("#topic").value.trim(); const err=$("#hookErr"); showErr(err,"");
+  if(!topic){ showErr(err,"Write a topic."); return; }
+  const lang=ui.lang.get();
+  const p=`Topic: ${topic}
+Language: ${LANG[lang]}
+Write 10 different video HOOKS for this topic (1–2 sentences each, speakable in under 10 seconds). Each hook must be a different type: contrarian (breaks a common belief), shocking fact, question, result first, vivid scene, number/stat, "everyone is doing this wrong", personal confession, future pacing, mystery.
+JSON only: {"hooks":[{"type":"hook type (2–3 words, English)","text":"the hook"}]}`;
+  const s=store.get("settings",{prov:"gemini"});
+  if(s.prov==="manual"){ copyText(p+"\n\n(Just give a list; JSON not required.)"); toast("Prompt copied: paste it into ChatGPT/Gemini"); return; }
+  busy(true,"Writing hooks…");
+  try{
+    const text=await callAI("You are an expert at viral YouTube video-essay hooks. Never use copyrighted names. Only true or widely accepted facts. Output valid JSON only.",p,3000,true);
+    const j=parseJSON(text);
+    store.set("hooks", j&&Array.isArray(j.hooks) ? {topic,hooks:j.hooks} : {topic,raw:text});
+    renderHooks();
+    if(current!=="hooks") toast("✓ Hooks ready: open the Hooks tab");
+  }catch(e){ showErr(err,e.message); }
+  finally{ busy(false); }
+};
+$("#hookOut").addEventListener("click",e=>{
+  const hd=store.get("hooks",null); if(!hd||!hd.hooks) return;
+  const c=e.target.closest("[data-hc]"), u=e.target.closest("[data-hu]");
+  if(c) copyText(hd.hooks[+c.dataset.hc].text);
+  if(u){ $("#topic").value=hd.topic+"\n(Open with this hook: \""+hd.hooks[+u.dataset.hu].text+"\")"; saveDraft(); go("new"); toast("Hook added to your topic. Now tap Generate script"); }
+});
+
+/* ---------- 100 problem topics ---------- */
+const TOPIC_CATS = (window.TOPIC_DATA||{cats:[]}).cats;
+const BASE_TOPICS = (window.TOPIC_DATA||{topics:[]}).topics;
+const ANGLES = [
+ "Why does it really happen?",
+ "The hidden cost nobody talks about",
+ "Who is really responsible?",
+ "How another country solved it",
+ "What you can do starting today",
+ "What happens by 2035 if nothing changes",
+ "The surprising history behind it"
+];
+
+function allTopics(){ return BASE_TOPICS.concat(store.get("customTopics",[]).map(x=>Object.assign({mine:true,c:"My topics"},x))); }
+function scriptsForTopic(id){ return allSaved().filter(s=>s.opts&&s.opts.topicId===id); }
+let topicCat="all", topicFilt="all", openTopic=null, topicShow=50;
+let _tmap=null;
+function topicById(id){ if(!_tmap){ _tmap={}; allTopics().forEach(t=>_tmap[t.id]=t); } return _tmap[id]; }
+function statuses(){ return store.get("topicStatus",{}); }
+function setStatus(id,st){ const m=statuses(); if(m[id]===st) delete m[id]; else m[id]=st; store.set("topicStatus",m); return m[id]; }
+function renderTopicCats(){
+  const cats=["all"].concat(TOPIC_CATS); if(store.get("customTopics",[]).length) cats.push("My topics");
+  const st=statuses(), tot={}, dn={};
+  allTopics().forEach(t=>{ tot[t.c]=(tot[t.c]||0)+1; if(st[t.id]==="done") dn[t.c]=(dn[t.c]||0)+1; });
+  $("#topicCats").innerHTML=cats.map(c=>`<button class="chip${c===topicCat?" on":""}" data-c="${esc(c)}">${c==="all"?"All categories":esc(c)+` <span style="opacity:.7">${dn[c]||0}/${tot[c]||0}</span>`}</button>`).join("");
+}
+function renderTopics(){
+  renderTopicCats();
+  const favs=store.get("favTopics",[]), q=$("#topicSearch").value.trim().toLowerCase();
+  const list=allTopics();
+  const counts={}; allSaved().forEach(s=>{ const id=s.opts&&s.opts.topicId; if(id) counts[id]=(counts[id]||0)+1; });
+  const st=statuses();
+  const done=list.filter(t=>st[t.id]==="done").length, skip=list.filter(t=>st[t.id]==="skip").length;
+  $("#topicProg").textContent=`✓ ${done} done · ✗ ${skip} skipped · ${list.length-done-skip} to do`;
+  $("#topicBar").style.width=(list.length?done*100/list.length:0)+"%";
+  const shown=list.filter(t=>(topicCat==="all"||t.c===topicCat)
+    &&(!q||(t.t+" "+t.d+" "+t.c).toLowerCase().includes(q))
+    &&(topicFilt==="all"||(topicFilt==="done"&&st[t.id]==="done")||(topicFilt==="skip"&&st[t.id]==="skip")||(topicFilt==="todo"&&!st[t.id])
+       ||(topicFilt==="script"&&counts[t.id])||(topicFilt==="fav"&&favs.includes(t.id))||(topicFilt==="mine"&&t.mine)));
+  $("#moreTopics").style.display="none";
+  if(!shown.length){ $("#topicList").innerHTML=`<div class="empty">No topics match.</div>`; return; }
+  const page=shown.slice(0,topicShow);
+  if(shown.length>page.length){ $("#moreTopics").style.display="flex"; $("#moreTopics").textContent=`Show more (${shown.length-page.length} left)`; }
+  $("#topicList").innerHTML=`<div class="hint" style="margin:0 2px 6px">${shown.length} topic${shown.length>1?"s":""}</div>`+page.map(t=>{
+    const n=counts[t.id]||0, s1=st[t.id];
+    return `<div class="topic${openTopic===t.id?" open":""}${s1?" st-"+s1:""}" data-id="${t.id}">
+      <div class="top"><div class="x" data-act="toggle"><b class="serif">${esc(t.t)}</b>${t.d?`<div class="d">${esc(t.d)}</div>`:""}
+        <div class="tags"><span class="tag${t.mine?" mine":""}">${esc(t.c)}</span>${s1==="done"?`<span class="tag ok">✓ Done</span>`:""}${s1==="skip"?`<span class="tag no">✗ Skipped</span>`:""}${n?`<span class="tag done">📜 ${n} script${n>1?"s":""}</span>`:""}</div></div>
+        <button class="star${favs.includes(t.id)?" on":""}" data-act="fav">${favs.includes(t.id)?"★":"☆"}</button>
+        <button class="stat ok${s1==="done"?" on":""}" data-act="ok" title="Done">✓</button>
+        <button class="stat no${s1==="skip"?" on":""}" data-act="no" title="Skip">✗</button></div>
+      <div class="more">
+        <div class="list-title">Video length</div>
+        ${lenHTML()}
+        <div class="list-title" style="margin-top:10px">Pick an angle (optional)</div>
+        <div class="angles">${ANGLES.map((a,i)=>`<button class="chip" data-angle="${i}">${esc(a)}</button>`).join("")}</div>
+        <div class="btns">
+          <button class="btn small" data-act="gen">⚡ Generate now</button>
+          <button class="btn small ghost" data-act="use">✎ Use in New</button>
+          ${n?`<button class="btn small ghost" data-act="open">📜 Open latest script</button>`:""}
+          <button class="btn small ghost" data-act="hooks">⚡ Hooks</button>
+          ${t.mine?`<button class="btn small ghost" data-act="del">🗑 Delete</button>`:""}
+        </div>
+      </div></div>`;
+  }).join("");
+}
+function topicText(t,el){
+  const a=el&&el.querySelector(".angles .chip.on");
+  return t.t+(t.d?" — "+t.d:"")+(a?"\nAngle: "+ANGLES[+a.dataset.angle]:"");
+}
+function linkTopic(t,text){
+  linkedTopic=t?t.id:null;
+  if(text!=null) $("#topic").value=text;
+  saveDraft(); renderLinked();
+}
+function renderLinked(){
+  const t=linkedTopic&&topicById(linkedTopic);
+  $("#linked").classList.toggle("on",!!t);
+  if(t) $("#linkedTxt").textContent="🌍 Linked to topic: "+t.t;
+}
+$("#unlink").onclick=()=>{ linkedTopic=null; saveDraft(); renderLinked(); };
+$("#pickTopicBtn").onclick=()=>go("topics");
+$("#topicSearch").addEventListener("input",()=>{ topicShow=50; renderTopics(); });
+$("#topicCats").addEventListener("click",e=>{ const b=e.target.closest("[data-c]"); if(!b) return; topicCat=b.dataset.c; topicShow=50; renderTopics(); });
+$("#topicFilter").addEventListener("click",e=>{ const b=e.target.closest(".chip"); if(!b) return; $$("#topicFilter .chip").forEach(x=>x.classList.toggle("on",x===b)); topicFilt=b.dataset.v; topicShow=50; renderTopics(); });
+$("#moreTopics").onclick=()=>{ topicShow+=50; renderTopics(); };
+$("#topicList").addEventListener("click",e=>{
+  const card=e.target.closest(".topic"); if(!card) return;
+  const t=topicById(card.dataset.id); if(!t) return;
+  const ang=e.target.closest("[data-angle]");
+  if(ang){ const was=ang.classList.contains("on"); card.querySelectorAll(".angles .chip").forEach(x=>x.classList.remove("on")); if(!was) ang.classList.add("on"); return; }
+  const act=(e.target.closest("[data-act]")||{}).dataset; if(!act) return;
+  if(act.act==="toggle"){ openTopic=openTopic===t.id?null:t.id; renderTopics(); }
+  else if(act.act==="ok"||act.act==="no"){ const r=setStatus(t.id,act.act==="ok"?"done":"skip"); renderTopics(); toast(r==="done"?"✓ Marked done":r==="skip"?"✗ Skipped":"Status cleared"); }
+  else if(act.act==="fav"){ let f=store.get("favTopics",[]); f=f.includes(t.id)?f.filter(x=>x!==t.id):f.concat(t.id); store.set("favTopics",f); renderTopics(); }
+  else if(act.act==="use"){ linkTopic(t,topicText(t,card)); go("new"); toast("Topic added. Set length/language, then Generate"); }
+  else if(act.act==="gen"){ linkTopic(t,topicText(t,card)); go("new"); generate(readOpts()); }
+  else if(act.act==="open"){ const l=scriptsForTopic(t.id).sort((a,b)=>b.created-a.created)[0]; if(l){ setCurrent(l); go("script"); } }
+  else if(act.act==="hooks"){ $("#hookTopic").value=t.t+(t.d?" — "+t.d:""); store.set("hookTopic",$("#hookTopic").value); go("hooks"); }
+  else if(act.act==="del"&&confirm("Delete this topic? Its scripts stay in Saved.")){ store.set("customTopics",store.get("customTopics",[]).filter(x=>x.id!==t.id)); _tmap=null; renderTopics(); }
+});
+$("#randTopic").onclick=()=>{
+  const st=statuses();
+  let pool=allTopics().filter(t=>!st[t.id]); if(!pool.length) pool=allTopics();
+  const t=pool[Math.floor(Math.random()*pool.length)];
+  topicCat="all"; topicFilt="all"; $$("#topicFilter .chip").forEach(x=>x.classList.toggle("on",x.dataset.v==="all")); $("#topicSearch").value="";
+  openTopic=t.id;
+  // show the random topic first so it is on the first page
+  topicCat=t.c; topicShow=50; renderTopics();
+  const el=document.querySelector(`.topic[data-id="${t.id}"]`); if(el) el.scrollIntoView({behavior:"smooth",block:"center"});
+};
+$("#addTopic").onclick=()=>{
+  const t=$("#newTopicT").value.trim(); if(!t){ toast("Write a topic first"); return; }
+  const l=store.get("customTopics",[]); const id="c"+newId(); l.unshift({id,t,d:$("#newTopicD").value.trim()}); store.set("customTopics",l); _tmap=null;
+  $("#newTopicT").value=""; $("#newTopicD").value=""; topicCat="all"; openTopic=id; renderTopics(); toast("Topic added");
+};
+
+/* ---------- length widget (same value in New tab and topic cards) ---------- */
+const LEN_PRESETS=[0.5,1,2,3,5,7,10,15,20,30];
+let lenMin=6;
+function lenHTML(){
+  return `<div class="lenbox"><button class="stp" data-lenstep="-1">−</button>
+    <div class="v"><b class="lenVal">${lenMin<1?"30":lenMin}</b> <span class="lenUnit">${lenMin<1?"sec":"min"}</span><div class="hint lenWords">≈ ${lenInfo(lenMin).w} words</div></div>
+    <button class="stp" data-lenstep="1">+</button></div>
+    <div class="chips lenchips">${LEN_PRESETS.map(m=>`<button class="chip${m===lenMin?" on":""}" data-lenset="${m}">${lenLabel(m)}</button>`).join("")}</div>`;
+}
+function setLen(m){
+  lenMin=toMin(m); saveDraft();
+  $$(".lenVal").forEach(e=>e.textContent=lenMin<1?"30":lenMin);
+  $$(".lenUnit").forEach(e=>e.textContent=lenMin<1?"sec":"min");
+  $$(".lenWords").forEach(e=>e.textContent="≈ "+lenInfo(lenMin).w+" words");
+  $$("[data-lenset]").forEach(b=>b.classList.toggle("on",+b.dataset.lenset===lenMin));
+}
+document.addEventListener("click",e=>{
+  const a=e.target.closest("[data-lenset]"), b=e.target.closest("[data-lenstep]");
+  if(a){ setLen(+a.dataset.lenset); }
+  if(b){ const d=+b.dataset.lenstep; let m=lenMin;
+    m = d>0 ? (m<1?1:m+1) : (m<=1?0.5:m-1); setLen(m); }
+});
+$(".lenslot").innerHTML=lenHTML();
+
+/* ---------- listen (text-to-speech) ---------- */
+let speaking=false;
+function stopListen(){ speaking=false; $("#listenBtn").textContent="🔊 Listen"; if(HAS_BRIDGE) Android.stopSpeak(); else if(window.speechSynthesis) speechSynthesis.cancel(); }
+$("#listenBtn").onclick=()=>{
+  if(!cur) return;
+  if(speaking){ stopListen(); return; }
+  const lang=(cur.opts&&cur.opts.lang)==="english"?"en":"hi";
+  const text=voText(cur);
+  let ok=false;
+  if(HAS_BRIDGE) ok=Android.speak(text,lang);
+  else if(window.speechSynthesis){ const u=new SpeechSynthesisUtterance(text); u.lang=lang==="en"?"en-IN":"hi-IN"; u.onend=()=>stopListen(); speechSynthesis.speak(u); ok=true; }
+  if(!ok){ toast("No text-to-speech voice found. Install Google Speech Services from Play Store."); return; }
+  speaking=true; $("#listenBtn").textContent="⏹ Stop";
+  if(HAS_BRIDGE){ clearInterval(window._spk); window._spk=setInterval(()=>{ if(!Android.isSpeaking()){ clearInterval(window._spk); stopListen(); } },1500); }
+};
+
+/* ---------- teleprompter ---------- */
+let pRun=false, pPos=0, pLast=0;
+function pTick(ts){
+  if(!pRun) return;
+  if(pLast) pPos+= (+$("#pSpeed").value)*(ts-pLast)/1000;
+  pLast=ts;
+  const inner=$("#pInner"), max=inner.scrollHeight-window.innerHeight*0.5;
+  if(pPos>=max){ pPos=max; pRun=false; $("#pPlay").textContent="▶ Start"; }
+  inner.style.transform=`translateY(${-pPos}px)`;
+  if(pRun) requestAnimationFrame(pTick);
+}
+$("#prompterBtn").onclick=()=>{
+  if(!cur) return; stopListen();
+  $("#pInner").textContent=voText(cur); $("#pInner").style.fontSize=$("#pSize").value+"px";
+  pPos=0; pRun=false; pLast=0; $("#pInner").style.transform="translateY(0)"; $("#pPlay").textContent="▶ Start";
+  $("#prompter").classList.add("on");
+};
+$("#pPlay").onclick=()=>{ pRun=!pRun; $("#pPlay").textContent=pRun?"⏸ Pause":"▶ Start"; pLast=0; if(pRun) requestAnimationFrame(pTick); };
+$("#pSize").oninput=()=>$("#pInner").style.fontSize=$("#pSize").value+"px";
+$("#pClose").onclick=()=>{ pRun=false; $("#prompter").classList.remove("on"); };
+let pTouchY=null;
+$("#pTxt").addEventListener("touchstart",e=>{ pTouchY=e.touches[0].clientY; },{passive:true});
+$("#pTxt").addEventListener("touchmove",e=>{ const y=e.touches[0].clientY; pPos=Math.max(0,pPos+(pTouchY-y)); pTouchY=y; $("#pInner").style.transform=`translateY(${-pPos}px)`; },{passive:true});
+$("#pTxt").addEventListener("wheel",e=>{ pPos=Math.max(0,pPos+e.deltaY); $("#pInner").style.transform=`translateY(${-pPos}px)`; },{passive:true});
+
+/* ---------- init ---------- */
+loadSettings();
+const dr=store.get("draft",null);
+if(dr){ linkedTopic=dr.topicId||null; $("#topic").value=dr.topic||""; $("#story").value=dr.story||""; $("#audience").value=dr.audience||"";  lenMin=toMin(dr.len||6); ui.lang.set(dr.lang||"hindi"); ui.tone.set(dr.tone||"calm"); ui.steps.set(dr.steps||"auto"); }
+$("#hookTopic").value=store.get("hookTopic","");
+setLen(lenMin);
+renderLinked();
+renderHooks();
+const cid=store.get("currentId",null);
+cur=cid?(allSaved().find(x=>x.id===cid)||null):null; renderScript();
+const man=store.get("manual",null);
+if(man&&man.opts){ manualOpts=man.opts; $("#manPrompt").textContent=SYSTEM+"\n\n---\n\n"+scriptPrompt(man.opts); $("#manReply").value=man.reply||""; }
+window.onSharedText=t=>{ if(t){ $("#topic").value=t; saveDraft(); go("new"); toast("Shared text added as your topic"); } };
+if(HAS_BRIDGE){ const t=Android.takeSharedText(); if(t) window.onSharedText(t); }
+if(!store.get("settings",null)) setTimeout(()=>toast("First, pick an AI in Settings (Gemini key is free)"),800);
+</script>
+</body>
+</html>
