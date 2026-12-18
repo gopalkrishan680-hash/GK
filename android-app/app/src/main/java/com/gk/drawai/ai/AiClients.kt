@@ -314,8 +314,11 @@ class TextAi(private val s: AppSettings) {
             Rules:
             - Translate the MEANING the text has in its narration line (given), never word by word.
               Use the line and the story context to pick the right sense of every word.
-            - It is a headline on screen: keep it short (about as many words as the original, at most 5 words),
-              natural and correct, the way a careful native writer would put it. Correct grammar and gender.
+            - It is a headline on screen: keep it short (at most 6 words), natural and correct, the way a careful
+              native writer would put it. Correct grammar and gender.
+            - It must be COMPLETE and read on its own: keep the joining words (ka / ki / ke / se, of / in / for),
+              never a fragment, never pieces split by commas. If the text alone is cut off, complete it from its
+              narration line. Bad: "Rahul, 17". Good: "17 Saal Ka Rahul" / "17-Year-Old Rahul" / "17 साल का राहुल".
             - Keep numbers as digits and keep currency and units with them, written the usual way in $target
               (for example "5 lakh" in English stays "5 lakh"; in Hindi "5 लाख"; "₹500" stays "₹500"; "100%" stays "100%").
             - Keep names of people, places, brands and acronyms (AQI, WHO, PM 2.5) as names — transliterate, do not translate them.

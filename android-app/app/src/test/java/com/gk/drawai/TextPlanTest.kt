@@ -81,3 +81,12 @@ class TextPlanTest {
         assertEquals(0, TextPlan.match(p)[3])
     }
 }
+
+class TextCompleteTest {
+    @org.junit.Test
+    fun autoTextsAreWholePhrases() {
+        assertEquals("17 Saal Ka Rahul", TextPicker.candidate("Ye kahani hai 17 saal ka Rahul ki jo Delhi mein rehta hai.", emptyMap())?.text)
+        assertEquals("Price Of Oil", TextPicker.candidate("The price of oil went up again last year in India.", emptyMap())?.text)
+        assertEquals("Delhi Ki Zehreeli Hawa Aur", TextPicker.shorten("Delhi Ki Zehreeli Hawa Aur Bachchon Ka", 27))
+    }
+}

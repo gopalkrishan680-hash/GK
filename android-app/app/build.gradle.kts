@@ -12,8 +12,8 @@ android {
         applicationId = "com.gk.drawai"
         minSdk = 26
         targetSdk = 35
-        versionCode = 26
-        versionName = "26"
+        versionCode = 27
+        versionName = "27"
     }
 
     signingConfigs {

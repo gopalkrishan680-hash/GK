@@ -176,6 +176,12 @@ data class Project(
     /** 0 = only important bits, 1 = normal, 2 = lots. */
     val textAmount: Int = 1,
     val textAnim: TextAnim = TextAnim.AUTO,
+    /** Balance mode: visuals and texts share the board space ([textShare] % goes to the texts). */
+    val textBalance: Boolean = true,
+    /** Share of the space for on-screen text, in percent (the rest is for the visuals). 40 = 60:40. */
+    val textShare: Int = 40,
+    /** Script the text plan was made for (to warn when the script changed after it). */
+    val textPlanFor: String = "",
     /** Captions highlight the word being spoken. */
     val karaoke: Boolean = true,
     /** Language of the on-screen texts (SAME = as the script, no translation). */
@@ -265,6 +271,7 @@ data class Project(
         .put("boardTransition", boardTransition.name).put("cameraMoves", cameraMoves).put("cutout", cutout)
         .put("fillMix", fillMix).put("fillStyle", fillStyle).put("fillFamilies", org.json.JSONArray(fillFamilies.toList()))
         .put("autoText", autoText).put("textAmount", textAmount).put("textAnim", textAnim.name).put("karaoke", karaoke)
+        .put("textBalance", textBalance).put("textShare", textShare).put("textPlanFor", textPlanFor)
         .put("outro", outro).put("outroText", outroText).put("outroLogo", outroLogo).put("logoRound", logoRound).put("gridLayout", gridLayout.name)
         .put("music", music.name).put("musicFile", musicFile ?: JSONObject.NULL).put("musicName", musicName)
         .put("musicVolume", musicVolume.toDouble()).put("duck", duck).put("sfx", sfx).put("sfxVolume", sfxVolume.toDouble())
@@ -341,6 +348,9 @@ data class Project(
                 enhance = o.optBoolean("enhance", true),
                 textLang = runCatching { TextLang.valueOf(o.optString("textLang")) }.getOrDefault(TextLang.SAME),
                 textTr = o.optJSONObject("textTr")?.let { j -> j.keys().asSequence().associateWith { j.optString(it) } } ?: emptyMap(),
+                textBalance = o.optBoolean("textBalance", true),
+                textShare = o.optInt("textShare", 40).coerceIn(10, 60),
+                textPlanFor = o.optString("textPlanFor", ""),
                 textPlan = o.optJSONArray("textPlan")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(TextPlanItem::fromJson) } } ?: emptyList(),
                 yt = o.optJSONObject("yt")?.let { YtKit.fromJson(it) } ?: YtKit(),
             )

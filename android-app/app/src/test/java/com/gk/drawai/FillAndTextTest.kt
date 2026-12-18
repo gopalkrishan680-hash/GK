@@ -130,7 +130,7 @@ class FillAndTextTest {
         val p = Project(script = "a", layoutSeed = 3, scenes = listOf("Here are 5 tips.", "We start early in the morning today.", "Then we eat breakfast together slowly.")
             .mapIndexed { i, t -> Scene(text = t, startMs = i * 3000L, endMs = (i + 1) * 3000L) })
         val plan = TextPicker.plan(p)
-        assertEquals("5 tips", plan[0])
+        assertEquals("5 Tips", plan[0])
         val off = TextPicker.plan(p.copy(autoText = false))
         assertTrue(off.all { it == null })
         val manual = TextPicker.plan(p.copy(scenes = p.scenes.mapIndexed { i, s -> if (i == 0) s.copy(onText = "") else s }))

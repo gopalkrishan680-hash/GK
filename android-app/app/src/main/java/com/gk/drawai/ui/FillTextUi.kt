@@ -53,6 +53,7 @@ import com.gk.drawai.model.Scene
 import com.gk.drawai.model.TextAnim
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /** A little doodle used for the fill preview when the project has no images yet. */
@@ -186,18 +187,24 @@ fun FillSection(vm: MainViewModel) {
 }
 
 /**
- * On-screen texts by ChatGPT / Gemini / Claude: copy the plan request, paste it into a chat, paste the answer
- * back. Every text comes in English, Hindi and Hinglish, so the language chips switch them at once.
+ * Script tab: everything about WHAT the on-screen texts say — on/off, the text plan by ChatGPT / Gemini /
+ * Claude (copy the request, paste the answer) and the language. Every plan text comes in English, Hindi and
+ * Hinglish, so the language chips switch them at once. How texts look is in the Style tab ([TextSection]).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TextPlanCard(vm: MainViewModel, ctx: android.content.Context) {
     val p = vm.project ?: return
     var reply by remember { mutableStateOf("") }
-    SectionCard("🔤 On-screen text plan (free, with ChatGPT / Gemini / Claude)") {
+    SectionCard("🔤 On-screen texts") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Show texts on screen", Modifier.weight(1f))
+            Switch(p.autoText, { v -> vm.update(true) { it.copy(autoText = v) } })
+        }
+        if (!p.autoText) return@SectionCard
         Text(
-            "The chat picks the key moments of your script and writes each on-screen text in English, Hindi and " +
-                "Hinglish. Then switch the language any time — no AI key needed.",
+            "Free text plan: the chat picks the key moments of your script and writes each text in English, Hindi " +
+                "and Hinglish — complete phrases, no AI key needed.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
         )
         Spacer(Modifier.height(6.dp))
@@ -221,69 +228,85 @@ fun TextPlanCard(vm: MainViewModel, ctx: android.content.Context) {
             }) { Text("📥 Paste & apply") }
         }
         if (vm.textPlanInfo.isNotBlank()) Text(vm.textPlanInfo, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-        if (p.textPlan.isNotEmpty()) {
-            Text("Text language", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
-            TextLangChips(vm)
-            val lang = TextPicker.shownLang(p)
-            p.textPlan.take(4).forEach { t -> Text("• ${t.text(lang)}", style = MaterialTheme.typography.bodySmall) }
-            if (p.textPlan.size > 4) Text("… and ${p.textPlan.size - 4} more", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
-            TextButton(onClick = { vm.clearTextPlan() }) { Text("🗑 Remove plan (use automatic texts)") }
-        }
-    }
-}
+        if (p.textPlan.isNotEmpty() && p.textPlanFor.isNotBlank() && p.textPlanFor.trim() != p.script.trim()) Text(
+            "⚠ The script changed after this plan was made — copy the plan again so the texts match.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error
+        )
+        if (p.textPlan.isEmpty()) Text(
+            "No plan yet: the app picks numbers and key words from the script by itself.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+        )
 
-/** Hindi / English / Hinglish (and "Same as script") for the on-screen texts. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun TextLangChips(vm: MainViewModel) {
-    val p = vm.project ?: return
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        listOf(com.gk.drawai.model.TextLang.HINDI, com.gk.drawai.model.TextLang.ENGLISH, com.gk.drawai.model.TextLang.HINGLISH, com.gk.drawai.model.TextLang.SAME).forEach { l ->
-            FilterChip(p.textLang == l, { vm.setTextLang(l) }, label = { Text(l.label) })
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun TextSection(vm: MainViewModel) {
-    val p = vm.project ?: return
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    TextPlanCard(vm, ctx)
-    Spacer(Modifier.height(10.dp))
-    SectionCard("On-screen text") {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (p.textPlan.isNotEmpty()) "Show on-screen texts (from your text plan)" else "Auto text from the script (numbers, key words, short lines)",
-                Modifier.weight(1f)
-            )
-            Switch(p.autoText, { v -> vm.update(true) { it.copy(autoText = v) } })
-        }
-        if (p.autoText && p.textPlan.isEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(0 to "Only important", 1 to "Normal", 2 to "Lots").forEach { (v, l) ->
-                    FilterChip(p.textAmount == v, { vm.update(true) { it.copy(textAmount = v) } }, label = { Text(l) })
-                }
+        Text("Text language", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf(com.gk.drawai.model.TextLang.HINDI, com.gk.drawai.model.TextLang.ENGLISH, com.gk.drawai.model.TextLang.HINGLISH, com.gk.drawai.model.TextLang.SAME).forEach { l ->
+                FilterChip(p.textLang == l, { vm.setTextLang(l) }, label = { Text(l.label) })
             }
         }
-        Text("Text language", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
-        TextLangChips(vm)
         if (p.textPlan.isNotEmpty()) {
+            val lang = TextPicker.shownLang(p)
+            val placed = remember(p) { if (p.scenes.isEmpty()) -1 else TextPlan.placed(p) }
             Text(
-                "Texts come from your text plan, already written in every language — switching is instant.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+                "${p.textPlan.size} texts" + (if (placed >= 0) ", $placed placed on scenes" else ", placed when you create the scenes") +
+                    " — shown in ${lang.label}:",
+                style = MaterialTheme.typography.bodySmall
             )
-        } else if (p.textLang != com.gk.drawai.model.TextLang.SAME) {
+            p.textPlan.take(5).forEach { t -> Text("• ${t.text(lang)}", style = MaterialTheme.typography.bodySmall) }
+            if (p.textPlan.size > 5) Text("… and ${p.textPlan.size - 5} more (edit them in the Scenes tab)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+            TextButton(onClick = { vm.clearTextPlan() }) { Text("🗑 Remove plan (use automatic texts)") }
+        } else if (p.textLang != com.gk.drawai.model.TextLang.SAME && p.scenes.isNotEmpty()) {
             val pending = remember(p) { TextPicker.untranslated(p).size }
             Text(
-                "Script is in ${TextPicker.scriptLang(p).label}. Texts are translated by AI using their full line for " +
-                    "the right meaning; you can correct any of them in the Scenes tab. They still appear exactly when " +
-                    "their words are spoken." + if (pending > 0) "\n⚠ $pending not translated yet." else "",
+                "Without a plan, the automatic texts are translated with your AI key (Settings)." +
+                    if (pending > 0) "\n⚠ $pending not translated yet." else "",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
             )
             Row {
                 if (pending > 0) TextButton(onClick = { vm.translateTexts(all = false) }) { Text("🌐 Translate now") }
                 TextButton(onClick = { vm.translateTexts(all = true) }) { Text("🔄 Translate all again") }
+            }
+        }
+    }
+}
+
+/** Style tab: how the on-screen texts look — space for text vs visuals, amount, animation, karaoke. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TextSection(vm: MainViewModel) {
+    val p = vm.project ?: return
+    SectionCard("On-screen text style") {
+        Text(
+            "What the texts say and their language: 📝 Script tab." + if (!p.autoText) " (Texts are off there now.)" else "",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Visual : Text balance", fontWeight = FontWeight.Bold)
+                Text(
+                    if (p.textBalance) "Visuals ${100 - p.textShare}% : Text ${p.textShare}% of the space"
+                    else "Off: small texts next to big visuals",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Switch(p.textBalance, { v -> vm.update(true) { it.copy(textBalance = v) } })
+        }
+        if (p.textBalance) {
+            androidx.compose.material3.Slider(
+                value = p.textShare.toFloat(), onValueChange = { v -> vm.update { it.copy(textShare = (v / 5).roundToInt() * 5) } },
+                valueRange = 10f..60f, steps = 9, modifier = Modifier.fillMaxWidth()
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(80 to 20, 70 to 30, 60 to 40, 50 to 50).forEach { (v, t) ->
+                    FilterChip(p.textShare == t, { vm.update(true) { it.copy(textShare = t) } }, label = { Text("$v:$t" + if (t == 40) " (default)" else "") })
+                }
+            }
+        }
+        if (p.autoText && p.textPlan.isEmpty()) {
+            Text("How many automatic texts", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(0 to "Only important", 1 to "Normal", 2 to "Lots").forEach { (v, l) ->
+                    FilterChip(p.textAmount == v, { vm.update(true) { it.copy(textAmount = v) } }, label = { Text(l) })
+                }
             }
         }
         Text("Text animation", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))

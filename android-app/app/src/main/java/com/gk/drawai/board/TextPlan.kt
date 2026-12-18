@@ -44,7 +44,10 @@ Return ONLY a JSON object (no explanation, no markdown fences) in exactly this s
 
 RULES
 - "say": 2 to 6 words copied EXACTLY, letter for letter, from the script (same script and spelling, Devanagari stays Devanagari, Roman stays Roman) — the words being spoken when the text appears. Keep the order of the script.
-- "en", "hi", "hinglish": the SAME short on-screen text in three languages, 1 to 4 words, at most 28 characters. Not a full sentence — a punchy keyword or phrase that sums up the moment.
+- "en", "hi", "hinglish": the SAME on-screen text in three languages, 2 to 6 words, at most 36 characters. It is a short headline, not a full sentence — but it must be COMPLETE and read naturally on its own, with all the joining words (ka / ki / ke / se / mein, of / in / for). Never a fragment, never a list of pieces split by commas, never a word cut off.
+  Bad: "Rahul, 17" · "Delhi Ki" · "Pollution, Increase" · "Price 500"
+  Good: en "17-Year-Old Rahul", hi "17 साल का राहुल", hinglish "17 Saal Ka Rahul" · en "Delhi's Toxic Air", hi "दिल्ली की ज़हरीली हवा", hinglish "Delhi Ki Zehreeli Hawa"
+- The three versions must say the same thing; each must be correct and natural in its own language (grammar, gender).
 - "en" = English. "hi" = Hindi in Devanagari (common English words like AI, GDP, Internet may stay in English letters). "hinglish" = Hindi written in Roman/English letters as Indians type it, with simple common spellings (e.g. "Sabse Bada Sawaal").
 - Use Title Case for "en" and "hinglish". Keep numbers as digits (₹500, 1947, 40%). No quotes, no full stop, no emojis, no hashtags.
 
@@ -82,7 +85,7 @@ ${scriptText(p)}"""
         return out
     }
 
-    private fun clean(t: String) = t.trim().trim('"', '“', '”', '\'').trimEnd('.', '।').trim().take(40)
+    private fun clean(t: String) = t.trim().trim('"', '“', '”', '\'').trimEnd('.', '।').trim().let { TextPicker.shorten(it) }
 
     // ------------------------------------------------------------------ which scene each text belongs to
 

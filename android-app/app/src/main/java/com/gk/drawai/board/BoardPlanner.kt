@@ -138,7 +138,9 @@ object BoardPlanner {
 
     private fun singlePlan(p: Project, texts: Array<String?>): List<BoardSpec> {
         val rnd = Random(p.layoutSeed)
-        val spots = listOf(NRect(0.1f, 0.05f, 0.8f, 0.16f), NRect(0.04f, 0.05f, 0.56f, 0.16f), NRect(0.4f, 0.05f, 0.56f, 0.16f))
+        // balance mode: a bigger text sticker for a bigger text share (0.16 high at the classic size)
+        val sh = textShare(p)?.let { (0.08f + it * 0.32f).coerceIn(0.1f, 0.28f) } ?: 0.16f
+        val spots = listOf(NRect(0.1f, 0.05f, 0.8f, sh), NRect(0.04f, 0.05f, 0.56f, sh), NRect(0.4f, 0.05f, 0.56f, sh))
         return p.scenes.indices.map { i ->
             val t = when (p.boardTransition) {
                 BoardTransition.AUTO -> if (i == 0) BoardTransition.CUT else listOf(BoardTransition.SLIDE, BoardTransition.FADE, BoardTransition.ZOOM)[rnd.nextInt(3)]
@@ -212,19 +214,24 @@ object BoardPlanner {
 
         // Sizes (as squares in pixel space): one "hero" sometimes, the rest varied
         val textCount = range.count { texts.getOrNull(it) != null }
+        val share = textShare(p)
         val coverage = when (n) { 1 -> 0.62f; 2 -> 0.60f; 3 -> 0.58f; else -> 0.55f } * (0.9f + rnd.nextFloat() * 0.2f) *
-            (1f - 0.15f * textCount / (n + textCount).toFloat())
+            (if (share != null) 1f else 1f - 0.15f * textCount / (n + textCount).toFloat())
         val regionAreaPx = regionW * aspect * regionH // in units of H^2
         val weights = FloatArray(n) { 0.75f + rnd.nextFloat() * 0.5f }
         if (n >= 3 && rnd.nextFloat() < 0.5f) weights[rnd.nextInt(n)] *= 1.7f
         val wsum = weights.sum()
+        // balance mode: a visual with a text gives the text its share of the space (60:40 → the visual keeps 60 %)
+        if (share != null) range.forEachIndexed { k, si -> if (texts.getOrNull(si) != null) weights[k] *= 1f - share }
 
         var rects: List<NRect>? = null
         var shrink = 1f
         while (rects == null) {
-            val sizes = weights.map { w ->
+            val sizes = weights.mapIndexed { k, w ->
                 val side = sqrt(regionAreaPx * coverage * w / wsum) * shrink   // in units of H
-                val maxSide = min(regionH * 0.95f, regionW * aspect * 0.95f)
+                var maxSide = min(regionH * 0.95f, regionW * aspect * 0.95f)
+                // balance mode: a visual with a text also gives up its share when it is as big as the board
+                if (share != null && texts.getOrNull(range.first + k) != null) maxSide *= sqrt(1f - share)
                 min(side, maxSide)
             }
             rects = place(sizes, aspect, left, top, right, bottom, rnd)
@@ -261,7 +268,11 @@ object BoardPlanner {
         val taken = ArrayList<NRect>(ordered)
         return items.map { item ->
             val t = texts.getOrNull(item.scene) ?: return@map item
-            val box = placeText(t, item.rect, taken, aspect, left, top, right, bottom, rnd) ?: return@map item
+            val area = share?.let { s -> item.rect.w * item.rect.h * s / (1f - s) }
+            // balance mode: when the big text box finds no room, it still gets the classic size, never dropped
+            val box = placeText(t, item.rect, taken, aspect, left, top, right, bottom, rnd, area)
+                ?: (if (area != null) placeText(t, item.rect, taken, aspect, left, top, right, bottom, rnd) else null)
+                ?: return@map item
             taken.add(box)
             item.copy(text = textItem(p, item.scene, t, box, rnd, sticker = false))
         }.let { fillRegion(it, left, top, right, bottom) }
@@ -363,6 +374,26 @@ object BoardPlanner {
         )
     }
 
+    /** Balance mode: the texts' share of the space (0.1..0.6), or null for the classic sizes. */
+    fun textShare(p: Project): Float? = if (p.textBalance) p.textShare.coerceIn(10, 60) / 100f else null
+
+    /**
+     * Text box (board space) that covers about [area] of the board: one line when it fits, else two.
+     * Letters never get huge on a short text, nor tiny on a long one.
+     */
+    fun textSizeFor(text: String, area: Float, aspect: Float, maxW: Float): Pair<Float, Float> {
+        val chars = text.length.coerceAtLeast(3)
+        fun box(lines: Int): Pair<Float, Float> {
+            val perLine = kotlin.math.ceil(chars / lines.toFloat())
+            val c = perLine * 0.5f / aspect            // width per unit of line height
+            val line = sqrt(area / (c * 1.1f * lines)).coerceIn(0.07f, 0.24f)
+            return (c * line + 0.03f) to line * 1.1f * lines
+        }
+        val one = box(1)
+        val (w, h) = if (one.first <= maxW * 0.85f && chars <= 22) one else box(2)
+        return if (w > maxW) maxW to h * maxW / w else w to h
+    }
+
     /** Size of a text box (board space) for [text]: one line if it fits, else two. */
     fun textSize(text: String, aspect: Float, rnd: Random): Pair<Float, Float> {
         var h = 0.11f + rnd.nextFloat() * 0.04f
@@ -373,23 +404,27 @@ object BoardPlanner {
 
     private fun placeText(
         text: String, near: NRect, taken: List<NRect>, aspect: Float,
-        left: Float, top: Float, right: Float, bottom: Float, rnd: Random,
+        left: Float, top: Float, right: Float, bottom: Float, rnd: Random, area: Float? = null,
     ): NRect? {
-        var (w, h) = textSize(text, aspect, rnd)
+        var (w, h) = if (area != null) textSizeFor(text, area, aspect, (right - left) * 0.9f) else textSize(text, aspect, rnd)
         // text never outgrows its picture
-        val cap = near.h * 0.42f
+        val cap = near.h * (if (area != null) 0.9f else 0.42f)
         if (h > cap) { w *= cap / h; h = cap }
-        repeat(2) {
-            var best: NRect? = null
-            var bestScore = -99f
-            if (w <= right - left && h <= bottom - top) repeat(300) {
-                val c = NRect(left + rnd.nextFloat() * (right - left - w), top + rnd.nextFloat() * (bottom - top - h), w, h)
-                if (taken.any { it.overlaps(c, 0.012f) }) return@repeat
-                val score = -dist(c, near, aspect) + rnd.nextFloat() * 0.12f
-                if (score > bestScore) { bestScore = score; best = c }
+        repeat(if (area != null) 6 else 3) {
+            // the box as it is, or narrower and taller (the text goes on two lines) when there is no room for it
+            for ((bw, bh) in listOf(w to h, w * 0.55f to h * 1.8f)) {
+                var best: NRect? = null
+                var bestScore = -99f
+                if (bw <= right - left && bh <= bottom - top) repeat(300) {
+                    val c = NRect(left + rnd.nextFloat() * (right - left - bw), top + rnd.nextFloat() * (bottom - top - bh), bw, bh)
+                    if (taken.any { it.overlaps(c, 0.012f) }) return@repeat
+                    val score = -dist(c, near, aspect) + rnd.nextFloat() * 0.12f
+                    if (score > bestScore) { bestScore = score; best = c }
+                }
+                if (best != null) return best
             }
-            if (best != null) return best
-            w *= 0.78f; h *= 0.78f
+            val k = if (area != null) 0.9f else 0.78f
+            w *= k; h *= k
         }
         return null
     }

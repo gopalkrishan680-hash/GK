@@ -405,7 +405,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (project == null) return false
         return try {
             val items = com.gk.drawai.board.TextPlan.parse(reply)
-            update(true) { it.copy(textPlan = items, autoText = true) }
+            update(true) { it.copy(textPlan = items, autoText = true, textPlanFor = it.script) }
             val p = project!!
             textPlanInfo = if (p.scenes.isEmpty())
                 "✔ ${items.size} texts saved in English, Hindi and Hinglish. They go onto the scenes when you tap 'Create scenes'."

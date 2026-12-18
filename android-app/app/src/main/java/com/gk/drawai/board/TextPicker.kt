@@ -43,6 +43,48 @@ object TextPicker {
 
     class Pick(val text: String, val strong: Boolean)
 
+    /** Shortens [t] to at most [max] letters at a word boundary (never cuts a word in half). */
+    fun shorten(t: String, max: Int = MAX): String {
+        val s = t.trim()
+        if (s.length <= max) return s
+        val cut = s.substring(0, max + 1).lastIndexOf(' ')
+        return (if (cut >= max / 2) s.substring(0, cut) else s.substring(0, max)).trimEnd(',', '-', ':', ' ')
+    }
+
+    /** Longest on-screen text (letters). */
+    const val MAX = 48
+
+    /** Small words that join a phrase: "17 saal KA Rahul", "price OF oil", "दिल्ली की हवा". */
+    private val JOIN = setOf(
+        "ka", "ki", "ke", "se", "mein", "me", "ko", "aur", "of", "in", "and", "to", "for", "the", "a",
+        "का", "की", "के", "से", "में", "को", "और",
+    )
+
+    /** Joining words a phrase is extended over: "17 saal KA Rahul", "price OF oil", "दिल्ली की हवा". */
+    private val LINK = setOf("ka", "ki", "ke", "of", "का", "की", "के")
+
+    /**
+     * Makes a picked phrase whole: when the next words of the line are a joining word and a word
+     * ("17 Saal" + "ka Rahul"), they are added, so the text never reads like a cut-off fragment.
+     */
+    private fun complete(phrase: String, line: String): String {
+        val lw = WORD.findAll(line).map { it.value }.toList()
+        val pw = WORD.findAll(phrase).map { it.value }.toList()
+        if (pw.isEmpty() || lw.isEmpty()) return phrase
+        val at = (0..lw.size - pw.size).firstOrNull { i -> pw.indices.all { k -> lw[i + k].equals(pw[k], true) } } ?: return phrase
+        var end = at + pw.size
+        var out = phrase
+        while (end + 1 < lw.size && lw[end].lowercase() in LINK && lw[end + 1].lowercase() !in STOP && lw[end + 1].lowercase() !in JOIN) {
+            val more = "$out ${lw[end]} ${lw[end + 1]}"
+            if (more.length > 28 || WORD.findAll(more).count() > 5) break
+            out = more
+            end += 2
+        }
+        // a phrase must not end on a joining word ("Delhi Ki")
+        val words = out.split(' ')
+        return if (words.size > 1 && words.last().lowercase() in JOIN) words.dropLast(1).joinToString(" ") else out
+    }
+
     private fun clean(t: String) = t.trim().trimEnd('.', '।', ',', '!', '?', ':', ';').trim()
 
     private fun titleCase(t: String) =
@@ -52,14 +94,14 @@ object TextPicker {
         val t = text.trim()
         if (t.isEmpty()) return null
         QUOTED.find(t)?.let { return Pick(clean(it.groupValues[1]), true) }
-        AMOUNT.find(t)?.let { return Pick(clean(it.value), true) }
+        AMOUNT.find(t)?.let { return Pick(complete(clean(it.value), t), true) }
         NUMBER.find(t)?.let { m ->
             val v = clean(m.value)
             // skip lone tiny numbers like "1" unless they carry a unit/word
             if (v.length >= 2 || v.contains(' ')) {
                 val words = v.split(' ')
                 val last = words.last().lowercase()
-                return Pick(if (words.size > 1 && last in STOP) words.dropLast(1).joinToString(" ") else v, true)
+                return Pick(titleCase(complete(if (words.size > 1 && last in STOP) words.dropLast(1).joinToString(" ") else v, t)), true)
             }
         }
         CAPS.find(t)?.let { return Pick(clean(it.value), true) }
@@ -72,7 +114,7 @@ object TextPicker {
         val next = words.getOrNull(best.first + 1)
         val phrase = if (next != null && next.lowercase() !in STOP && next.length >= 3 && best.second.length + next.length <= 20)
             "${best.second} $next" else best.second
-        return Pick(titleCase(phrase), false)
+        return Pick(titleCase(complete(phrase, t)), false)
     }
 
     /** Text for every scene (null = no text), deterministic for the project's layout seed. */
@@ -104,7 +146,7 @@ object TextPicker {
                 }
             }
             sinceLast = if (out != null) 0 else sinceLast + 1
-            if (planned != null && manual == null && out != null) out else out?.take(40)
+            if (planned != null && manual == null && out != null) out else out?.let { shorten(it) }
         }
     }
 
@@ -125,7 +167,7 @@ object TextPicker {
         return BooleanArray(p.scenes.size) { i ->
             val t = texts[i] ?: return@BooleanArray false
             if (p.scenes[i].onText != null || planItem(p, i) != null) true
-            else candidate(p.scenes[i].text, counts)?.let { it.strong && it.text.take(40) == t } ?: false
+            else candidate(p.scenes[i].text, counts)?.let { it.strong && shorten(it.text) == t } ?: false
         }
     }
 
@@ -172,9 +214,9 @@ object TextPicker {
     /** What is shown for the text of [scene] whose spoken words are [source]. Typed texts are shown as typed. */
     fun display(p: Project, scene: Int, source: String): String {
         if (p.scenes.getOrNull(scene)?.onText != null) return source
-        planItem(p, scene)?.let { return it.text(shownLang(p)).ifBlank { source }.take(40) }
+        planItem(p, scene)?.let { return it.text(shownLang(p)).ifBlank { source }.let { shorten(it) } }
         if (!needsTranslation(p, source)) return source
-        return p.textTr[key(p.textLang, source)]?.takeIf { it.isNotBlank() }?.take(40) ?: source
+        return p.textTr[key(p.textLang, source)]?.takeIf { it.isNotBlank() }?.let { shorten(it) } ?: source
     }
 
     /** Auto texts that still have no translation: scene index → source words. */
