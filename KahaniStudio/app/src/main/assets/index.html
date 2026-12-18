@@ -168,7 +168,10 @@ a{color:var(--cyan)}
       <button class="chip" data-v="friendly">Friendly</button>
     </div>
 
-    <label>Framework steps</label>
+    <label>Story style</label>
+    <div class="chips" id="style"><button class="chip on" data-v="auto">🎲 Surprise me (new style every time)</button></div>
+
+    <label>Main sections</label>
     <div class="chips" id="steps">
       <button class="chip" data-v="3">3</button>
       <button class="chip on" data-v="auto">Let AI decide</button>
@@ -176,20 +179,18 @@ a{color:var(--cyan)}
     </div>
 
     <button class="btn" id="genBtn">✦ Generate script</button>
-    <button class="btn ghost" id="pickTopicBtn" style="margin-top:8px">🌍 Need an idea? Pick from 100 problem topics</button>
+    <button class="btn ghost" id="pickTopicBtn" style="margin-top:8px">🌍 Need an idea? Pick from 1000 problem topics</button>
     <div class="err" id="genErr"></div>
   </div>
 
   <div class="card">
-    <div class="list-title">The storytelling formula</div>
+    <div class="list-title">How every script stays different</div>
     <div class="formula">
-      <span class="n">1</span><span><b>Hook (0–15 sec)</b>: a surprising or contrarian line. No "Hello friends".</span>
-      <span class="n">2</span><span><b>Promise</b>: what the viewer gets by the end.</span>
-      <span class="n">3</span><span><b>Story</b>: one real, specific moment (age, place, numbers) tied to the topic.</span>
-      <span class="n">4</span><span><b>Framework</b>: 3–5 named steps / chapters.</span>
-      <span class="n">5</span><span><b>Examples</b>: each step shown in a different world: sports, study, gym, business, history.</span>
-      <span class="n">6</span><span><b>Summary</b>: everything in one line, calling back to the opening story.</span>
-      <span class="n">7</span><span><b>CTA</b>: just one, linked to the content.</span>
+      <span class="n">1</span><span><b>New story shape</b> each time: mystery, countdown, myth vs truth, one person's journey, ending first, follow the thread, time travel, debate, what-if, question ladder, iceberg or chapters.</span>
+      <span class="n">2</span><span><b>New hook type</b>: cold open, shocking number, contradiction, confession, exact time and place, pause-and-guess…</span>
+      <span class="n">3</span><span><b>Fresh examples</b>: 70+ worlds (railways, deep sea, dabbawalas, forensics, ragas, ISRO…) rotated so recent ones aren't reused. No more cricket, gym and Elon Musk every time.</span>
+      <span class="n">4</span><span><b>Curiosity devices</b>: a question planted early and answered late, a mid-video twist, a teased number, cliffhangers that change form.</span>
+      <span class="n">5</span><span><b>Memory</b>: the app remembers the examples used in your last scripts and tells the AI not to repeat them.</span>
     </div>
   </div>
 </section>
@@ -301,7 +302,7 @@ a{color:var(--cyan)}
     <div class="btns" style="margin-top:0">
       <button class="btn small ghost" id="exportAll">⬇ Back up all scripts (.txt)</button>
     </div>
-    <p class="hint">Kahani Studio v1.3.0</p>
+    <p class="hint">Kahani Studio v1.4.0</p>
   </div>
 </section>
 
@@ -384,7 +385,7 @@ function chipGroup(id, onChange){
     set:v=>box.querySelectorAll(".chip").forEach(x=>x.classList.toggle("on",x.dataset.v===v))
   };
 }
-const ui = { lang:chipGroup("lang",saveDraft), tone:chipGroup("tone",saveDraft), steps:chipGroup("steps",saveDraft), prov:chipGroup("prov", showProvider) };
+const ui = { lang:chipGroup("lang",saveDraft), tone:chipGroup("tone",saveDraft), steps:chipGroup("steps",saveDraft), style:chipGroup("style",saveDraft), prov:chipGroup("prov", showProvider) };
 
 /* ---------- navigation ---------- */
 let current="new";
@@ -416,7 +417,7 @@ $$("a[data-url]").forEach(a=>a.onclick=e=>{ e.preventDefault(); HAS_BRIDGE?Andro
 let linkedTopic=null;
 function readOpts(){
   return { topicId:linkedTopic, topic:$("#topic").value.trim(), story:$("#story").value.trim(), audience:$("#audience").value.trim(),
-    len:lenMin, lang:ui.lang.get(), tone:ui.tone.get(), steps:ui.steps.get() };
+    len:lenMin, lang:ui.lang.get(), tone:ui.tone.get(), steps:ui.steps.get(), style:ui.style.get() };
 }
 function saveDraft(){ store.set("draft",readOpts()); }
 ["#topic","#story","#audience"].forEach(s=>$(s).addEventListener("input",saveDraft));
@@ -478,7 +479,7 @@ async function callAI(system,user,maxTokens,wantJson){
     if(!s.gKey) throw new Error("Add your Gemini API key in Settings (it's free), or choose 'No key' mode.");
     const model=await geminiModel(s);
     const body={ systemInstruction:{parts:[{text:system}]}, contents:[{role:"user",parts:[{text:user}]}],
-      generationConfig:{ temperature:0.9, maxOutputTokens:maxTokens } };
+      generationConfig:{ temperature:1.0, maxOutputTokens:maxTokens } };
     if(wantJson) body.generationConfig.responseMimeType="application/json";
     const r=await http("POST","https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent?key="+encodeURIComponent(s.gKey),{"Content-Type":"application/json"},JSON.stringify(body));
     if(r.status===404&&!s.gModel){ store.set("gAutoModel",""); }
@@ -511,7 +512,7 @@ function lenInfo(v){
 function lenLabel(m){ return m<1?"30 sec":m+" min"; }
 const LANG = {
   hindi:`Write the voiceover in everyday spoken Hindi using DEVANAGARI script — BUT keep every word that Indians normally say in English in ENGLISH (Roman letters). Do NOT write those words in Devanagari, and do NOT replace them with heavy/shuddh Hindi words.
-Examples of words that must stay in English letters: gym, result, practice, habit, skill, focus, success, failure, goal, mindset, business, YouTube, phone, social media, video, level, chapter, step, system, pattern, data, percent, exam, marks, job, salary, boss, startup, career, brain, energy, routine, problem, solution, idea, simple, actually, basically, consistent.
+Examples of words that must stay in English letters (this list is ONLY about spelling — it says nothing about which topics or examples to use): gym, result, practice, habit, skill, focus, success, failure, goal, mindset, business, YouTube, phone, social media, video, level, chapter, step, system, pattern, data, percent, exam, marks, job, salary, boss, startup, career, brain, energy, routine, problem, solution, idea, simple, actually, basically, consistent.
 Correct: "हर दिन थोड़ी practice करो, result खुद दिखेगा।"   Wrong: "हर दिन थोड़ा अभ्यास करो, परिणाम खुद दिखेगा।"   Wrong: "हर दिन थोड़ी प्रैक्टिस करो, रिज़ल्ट खुद दिखेगा।"
 Visual notes in simple English.`,
   hinglish:"Write all voiceover lines in Hinglish using Roman script (the way people type on WhatsApp). Visual notes in simple English.",
@@ -519,60 +520,195 @@ Visual notes in simple English.`,
 };
 const TONE = { calm:"calm, confident, slow pace, dramatic pauses (show with … or a new line)", intense:"high energy, fast, short punchy sentences", dark:"mysterious, slow, suspenseful", friendly:"friendly and light, like talking to a close friend" };
 
-const SYSTEM = `You are a top video-essay scriptwriter for faceless YouTube channels: only a voiceover plays, while the screen shows fast-changing visuals (movie-like/stock clips, AI images, big bold serif text cards). Your storytelling style:
+/* ---------- variety engine ----------
+   Every script gets its own story shape, hook type, example worlds and curiosity devices,
+   picked at random and rotated so recent scripts don't repeat them. */
+const STRUCTURES = [
+ {id:"chapters", name:"Named chapters", emoji:"📚",
+  flow:n=>`HOOK → PROMISE (what the viewer gets by the end) → a real/specific STORY moment → ${n} CHAPTERS, each with a short memorable name → SUMMARY in one line that calls back to the opening → CTA.`},
+ {id:"mystery", name:"Mystery / investigation", emoji:"🕵️",
+  flow:n=>`Open with a strange fact or puzzle that seems impossible ("How can X be true when Y?") → set it up like a case file → ${n} CLUES, one per section; each clue removes a common explanation ("everyone blames A… but the data says no") → the REVEAL: the real cause, which should surprise → what it means for the viewer → one-line CTA. Never reveal the answer before the reveal section.`},
+ {id:"countdown", name:"Countdown", emoji:"🔢",
+  flow:n=>`HOOK → a teaser: "number 1 is the one nobody expects" → COUNT DOWN from ${n} to 1; every item is a mini-story with its own surprise, and each one is bigger than the last → #1 is the strongest, most surprising point → a closing line that ties the list into one idea → CTA.`},
+ {id:"myths", name:"Myth vs truth", emoji:"💥",
+  flow:n=>`HOOK that states the most believed myth as if it were true, then breaks it → ${n} MYTHS, one per section: what people believe → why it feels true → the evidence that breaks it → the uncomfortable truth that sits under all the myths → CTA.`},
+ {id:"journey", name:"One person's journey", emoji:"🚶",
+  flow:n=>`Follow ONE person (a true story of a real person, or a clearly hypothetical character introduced as "imagine…") through the problem, as a film: OPENING SCENE mid-action → ${n} MOMENTS in their timeline (morning to night, or year by year); each moment shows one part of the problem through what happens to them, with no lecture → TURNING POINT → what their story teaches all of us → CTA. Lessons come out of the scenes, not from a list.`},
+ {id:"reverse", name:"Ending first", emoji:"⏪",
+  flow:n=>`Open with the END result or the disaster itself (the bill, the crash, the empty tank, the verdict) → "but how did it come to this?" → REWIND through ${n} stages, each one a step back closer to the root cause → the root cause, which should surprise → how it could have gone differently → CTA.`},
+ {id:"thread", name:"Follow the thread", emoji:"🧵",
+  flow:n=>`Pick ONE ordinary object, rupee, drop of water, packet or decision and FOLLOW its journey → ${n} STOPS on that journey; at each stop something hidden is revealed and someone gains or loses → where the journey ends, and who is really paying → what the viewer can do differently → CTA.`},
+ {id:"timetravel", name:"Time travel", emoji:"⏳",
+  flow:n=>`Open in a vivid moment in the past (a year, a place, a sensory detail) OR in the future (e.g. 2045) → jump through ${n} ERAS / years, each showing how one decision changed things → come back to TODAY: where we stand and the choice in front of us → CTA.`},
+ {id:"twosides", name:"Two sides / debate", emoji:"⚖️",
+  flow:n=>`HOOK with a hard question that splits people → the strongest honest case for SIDE A → the strongest honest case for SIDE B → 1–2 TWIST sections, each with a fact that changes the debate → a VERDICT or a third way most people miss → CTA. Be fair to both sides.`},
+ {id:"whatif", name:"What-if experiment", emoji:"🧪",
+  flow:n=>`Set up a thought experiment: "What if <something> disappeared / every Indian did <something> for one day / this kept going for 20 more years?" → play it out in ${n} STAGES (hour 1, day 1, month 1, year 10… or step by step), each stage more surprising → snap back to reality: what the experiment teaches us → CTA.`},
+ {id:"questions", name:"Question ladder", emoji:"❓",
+  flow:n=>`HOOK with a simple question → ${n} RUNGS; each section answers the previous question and that answer raises a NEW, bigger question that leads to the next section → the final question, which turns back on the viewer → CTA.`},
+ {id:"iceberg", name:"Iceberg layers", emoji:"🧊",
+  flow:n=>`HOOK: "everyone knows the surface of this, almost nobody knows the bottom" → ${n} LAYERS, from what everyone knows down to the most hidden and surprising; each layer is deeper, darker or more surprising than the last → what is at the very bottom, and why it matters to the viewer → CTA.`}
+];
+$("#style").insertAdjacentHTML("beforeend",STRUCTURES.map(s=>`<button class="chip" data-v="${s.id}">${s.emoji} ${s.name}</button>`).join(""));
 
-STRUCTURE (always in this order):
-1. HOOK (0–15 sec): a contrarian or surprising line that breaks a common belief, or a vivid scene. NEVER start with greetings, the channel name or an intro. The first line must stop the scroll.
-2. PROMISE: in 1–2 lines, what the viewer will get by the end.
-3. STORY: one specific moment that feels real — age, place, numbers, feelings — tied to the topic. If the creator gave their own story, tell THAT story in first person, dramatically, without inventing new facts. If no story was given, do NOT invent a fake personal story for the creator; instead use a true story of a well-known person / historical event, or a clearly hypothetical scene ("Imagine a boy who…").
-4. FRAMEWORK: break the topic into named steps/chapters, each with a short memorable name.
-5. Inside each step: explain → an example from a DIFFERENT world (sports/chess/cricket, studies, gym, business, YouTube, history, science) → a "and this isn't just about X, you see it everywhere" connection → an open loop that builds curiosity for the next step.
-6. SUMMARY: tie all steps together in one line and call back to the opening hook/story.
-7. CTA: only one, linked to the content. Short.
+const HOOKS = [
+ "a cold open: drop the viewer into the middle of a scene, as if a film already started",
+ "one shocking, true number said plainly, then a short line that makes it personal",
+ "a question the viewer thinks they can answer, and can't",
+ "a contrarian line that breaks a belief almost everyone holds",
+ "a confession or a mistake (\"for years I believed…\", or a well-known person's mistake)",
+ "a prediction about the viewer (\"in the next 10 years, this will happen to you\")",
+ "a close-up of one ordinary object that hides a big story",
+ "an exact time and place (\"3:47 am, a hospital in Lucknow…\") as the first words",
+ "a contradiction that seems impossible (\"India grows more food than it needs. So why…\")",
+ "a challenge: \"pause and guess\" the answer before it is revealed later",
+ "a quote or sentence from an ordinary person (a driver, a vendor, a nurse) that stings",
+ "the ending first: the result or the loss, before the viewer knows how it happened"
+];
 
-WRITING RULES:
-- Short sentences, easy to speak. Every line has one job: make the viewer need the next line.
-- Use exact numbers and specifics, but only true / widely accepted facts. If unsure, don't give a number.
-- Something new every 20–30 seconds: a fact, an example, a tone change, or a question.
+const WORLDS = [
+ "Indian Railways and train journeys","a street-food vendor's day","kabaddi or kho-kho","chess","mountaineering and Everest expeditions",
+ "the deep ocean and marine animals","ants, bees or termite colonies","space missions and ISRO","astronomy and the night sky",
+ "ancient Indian kingdoms (Chola, Maurya, Vijayanagara)","the Harappan cities","ancient Rome or Egypt","famous wars and military strategy",
+ "sea voyages and explorers","famous detective cases and forensics","aviation, pilots and air crash investigations","surgery and emergency rooms",
+ "famous psychology experiments","economics and prices in a sabzi mandi","Indian classical music and ragas","architecture and old forts",
+ "farming and seasons","cyclones, monsoon and weather forecasting","Mumbai's dabbawalas","banking frauds and scams",
+ "chemistry in the kitchen","evolution and animal survival","video games and game design","painting and art history",
+ "a small kirana shop owner","an auto-rickshaw or truck driver's life","the army and soldiers' training","firefighters and disaster rescue",
+ "Panchatantra or Jataka tales","the Mahabharata or Ramayana (only well-known episodes)","forests, trees and how they talk through roots",
+ "deserts and how life survives there","physics of everyday things","mathematics puzzles and probability","languages and how words change",
+ "fashion and the clothing industry","Indian weddings","a single-screen cinema hall","airports and air traffic control","the old Indian post office",
+ "bird migration","a potter, weaver or blacksmith's craft","Formula 1 and car racing","football","Olympic athletes (not cricket)","wrestling and akharas",
+ "the stock market","cyber crime and hackers","Japan's work culture","the human immune system","the human brain and memory","sleep science",
+ "a famous inventor's failures","pandemics in history","the gold and diamond trade","famous shipwrecks","a busy government hospital",
+ "a courtroom trial","a village panchayat","the tea gardens of Assam","the fishing boats of Kerala","salt making in Gujarat","a Himalayan village",
+ "big tech companies and their algorithms","the advertising industry","restaurants and cloud kitchens","the dairy business","electricity and the power grid"
+];
+
+const DEVICES = [
+ "Plant ONE clear question in the first 20 seconds and answer it only in the last minute.",
+ "Put a twist in the middle that flips what the viewer believed in the first half.",
+ "Add one \"pause and guess\" moment, and reveal the answer two lines later.",
+ "Tease a number early (\"remember this number…\") and reveal what it means much later.",
+ "Introduce a person or object early without explaining it; reveal who/what it is later.",
+ "End each section with a different kind of cliffhanger (a question, a half-told fact, a \"but\", a sound or a silence). Never the same line twice.",
+ "Use one running comparison or image that comes back three times and means something new each time.",
+ "Let the viewer think they have figured it out, then show they were only half right."
+];
+
+const ENDINGS = [
+ "call back to the very first line, now with a new meaning",
+ "end on a question the viewer will keep thinking about",
+ "end on a quiet, emotional one-liner",
+ "give the viewer one small thing to do today",
+ "end with a final small twist or fact that reframes the whole video"
+];
+
+/* examples the AI reaches for again and again — banned unless the creator asks for them */
+const OVERUSED = "cricket, Virat Kohli, MS Dhoni, Sachin Tendulkar, gym/body-building, exams/board results/marks, Elon Musk, Steve Jobs, Bill Gates, Ambani, Ratan Tata, APJ Abdul Kalam, Thomas Edison's 1000 failures, the Chinese bamboo tree, the frog in boiling water, the 10,000-hour rule, Kodak and Nokia, Michael Jordan, Einstein quotes, Warren Buffett, Mark Zuckerberg";
+
+const BANNED_LINES = `"Kya aapne kabhi socha hai…", "Socho…" as the first word, "Doston", "Namaste doston", "Aaj hum baat karenge…", "Chaliye shuru karte hain", "Toh dosto", "Did you know…" as the first words, "In today's video", "But wait, there's more", "And this is where it gets interesting", "And this isn't just about X, you see it everywhere"`;
+
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+/* pick n items, preferring ones not used recently; remembers what it picked */
+function pickFresh(pool,n,key,keep,idOf){
+  idOf=idOf||(x=>x);
+  const recent=store.get(key,[]);
+  const fresh=shuffle(pool.filter(x=>!recent.includes(idOf(x)))), old=shuffle(pool.filter(x=>recent.includes(idOf(x))));
+  const out=fresh.concat(old).slice(0,n);
+  store.set(key,out.map(idOf).concat(recent.filter(r=>!out.some(x=>idOf(x)===r))).slice(0,keep));
+  return out;
+}
+function makePlan(o){
+  const L=lenInfo(o.len);
+  const n=o.steps==="auto"?L.steps:o.steps;
+  const nNum=parseInt(String(n).split(" ").pop(),10)||3;
+  const struct=o.style&&o.style!=="auto"?STRUCTURES.find(s=>s.id===o.style)||STRUCTURES[0]:pickFresh(STRUCTURES,1,"vRecentStruct",Math.min(6,STRUCTURES.length-2),s=>s.id)[0];
+  return {
+    structure:struct.id, steps:String(n),
+    hook:pickFresh(HOOKS,1,"vRecentHook",6)[0],
+    worlds:pickFresh(WORLDS,Math.min(10,nNum+3),"vRecentWorld",40),
+    devices:pickFresh(DEVICES,L.short?1:2,"vRecentDevice",4),
+    ending:pickFresh(ENDINGS,1,"vRecentEnding",2)[0],
+    avoid:store.get("vRecentExamples",[]).slice(0,40),
+    seed:Math.random().toString(36).slice(2,8)
+  };
+}
+function structOf(plan){ return STRUCTURES.find(s=>s.id===(plan&&plan.structure))||STRUCTURES[0]; }
+/* after a script is made, remember its examples so the next scripts don't repeat them */
+function rememberExamples(list){
+  if(!Array.isArray(list)||!list.length) return;
+  const clean=list.map(x=>String(x).trim()).filter(Boolean).slice(0,15);
+  store.set("vRecentExamples",clean.concat(store.get("vRecentExamples",[]).filter(x=>!clean.includes(x))).slice(0,60));
+}
+
+const SYSTEM = `You are a top video-essay scriptwriter for faceless YouTube channels: only a voiceover plays, while the screen shows fast-changing visuals (movie-like/stock clips, AI images, big bold serif text cards).
+
+Your scripts are famous because NO TWO OF THEM FEEL THE SAME. Each request gives you a STORY SHAPE, a HOOK TYPE, EXAMPLE WORLDS and CURIOSITY DEVICES chosen just for that video. Follow them exactly; they exist so this script does not look like the last one.
+
+ALWAYS TRUE, whatever the shape:
+- The first line must stop the scroll. NEVER start with greetings, the channel name or an intro.
+- Curiosity drives everything: every line has one job — make the viewer need the next line. Open loops are opened early and closed late.
+- Concrete beats abstract: real places, ages, times, prices, sounds, objects. Show scenes, don't lecture.
+- If the creator gave their own story, tell THAT story in first person, dramatically, without inventing new facts, and place it where it fits the shape best. If no story was given, never invent a fake personal story for the creator; use a true story of a real person or event, or a clearly hypothetical scene ("Imagine a girl who…").
+- Examples must be fresh and unexpected. Take them only from the EXAMPLE WORLDS given, each world at most once. Prefer little-known but true stories over famous ones.
+- Do not repeat a pattern inside the script: each section must be built differently (one opens with a scene, one with a number, one with a question to the viewer, one with a quote, one with a comparison…). Vary sentence rhythm and section length too.
+- Never use these overused examples unless the creator asks for them: ${OVERUSED}.
+- Never use these tired lines or anything close to them: ${BANNED_LINES}.
+- Use exact numbers only for true / widely accepted facts. If unsure, don't give a number.
+- Something new every 20–30 seconds: a fact, a scene, a twist, a tone change or a question.
+- Only one CTA, at the end, short and linked to the content.
 - With every voiceover line give a "visual" note: what to show — a B-roll/stock clip description, an AI image idea, or a big text card (which words). Keep visuals short and easy to shoot or generate. Never name copyrighted movies; describe the scene instead.
 
 OUTPUT: valid JSON only, no extra text or markdown.`;
 
+function planText(plan,short){
+  const st=structOf(plan), n=parseInt(String(plan.steps).split(" ").pop(),10)||3;
+  return `STORY SHAPE for this video: ${st.name.toUpperCase()}
+${st.flow(plan.steps)}
+${short?"It's a Short: keep it very tight, merge set-up sections into 1–2 lines and move fast.":""}
+HOOK TYPE: ${plan.hook}. (If the topic already gives an opening hook, use that hook instead.)
+EXAMPLE WORLDS (take examples only from these, each at most once; you don't have to use all): ${plan.worlds.join("; ")}.
+CURIOSITY DEVICES to use: ${plan.devices.map((d,i)=>(i+1)+") "+d).join(" ")}
+ENDING: ${plan.ending}, then the CTA.
+${plan.avoid&&plan.avoid.length?"Recent scripts on this channel already used these examples, so do NOT use them again: "+plan.avoid.join("; ")+".":""}
+Variation code: ${plan.seed} (this script must not resemble any other).`;
+}
+
 function scriptPrompt(o){
   const L=lenInfo(o.len);
-  const steps=o.steps==="auto"?L.steps:o.steps;
+  const plan=o.plan||makePlan(o);
   return `Video idea / topic: ${o.topic}
-${o.story?("Creator's own story/experience (use it in the STORY section): "+o.story):"The creator did not give a personal story."}
+${o.story?("Creator's own story/experience (use it where it fits the story shape best): "+o.story):"The creator did not give a personal story."}
 Audience: ${o.audience||"general Indian YouTube viewers, age 18–35"}
 Length: ${L.label} — total voiceover about ${L.words} words.
-Framework steps: ${steps}
 Tone: ${TONE[o.tone]}
 Language: ${LANG[o.lang]}
 
+${planText(plan,L.short)}
+
 Return this JSON:
 {
-  "title_options": ["3 clickable, curiosity-driven YouTube titles under 60 characters, in the same language style as the script"],
+  "title_options": ["3 clickable, curiosity-driven YouTube titles under 60 characters, in the same language style as the script, each built differently"],
   "thumbnail_text": ["3 thumbnail texts, 2–4 words each"],
   "big_idea": "the whole video in one line",
   "sections": [
-    {"key":"hook","name":"Hook","lines":[{"vo":"voiceover line","visual":"visual note"}]},
-    {"key":"promise","name":"Promise","lines":[...]},
-    {"key":"story","name":"Story","lines":[...]},
-    {"key":"step1","name":"Chapter 1: <chapter name>","lines":[...]},
-    ... (one section per framework step, keys step1, step2, ...)
-    {"key":"summary","name":"Summary","lines":[...]},
-    {"key":"cta","name":"CTA","lines":[...]}
-  ]
+    {"key":"s1","name":"short, specific section name that fits the story shape (e.g. 'Clue 2: The missing water', 'Stop 3: The godown', '1990: The first crack') — not generic labels","lines":[{"vo":"voiceover line","visual":"visual note"}]},
+    ... one object per section, in the order of the story shape
+  ],
+  "examples_used": ["very short name of every real person, event, case or example used, e.g. 'Dabbawalas of Mumbai', 'Apollo 13'"]
 }
-Each line has 1–3 short sentences. ${L.short?"It's a Short, so keep Promise and Story very brief (1–2 lines) and move fast through the steps.":""}`;
+Each line has 1–3 short sentences.`;
 }
 
 function sectionPrompt(script,sec,extra){
   const lang=(script.opts&&script.opts.lang)||"hindi";
+  const plan=script.opts&&script.opts.plan;
   return `Here is the JSON of a full video script:
 ${JSON.stringify({topic:script.topic, big_idea:script.big_idea, sections:script.sections.map(s=>({key:s.key,name:s.name,lines:s.lines}))})}
+${plan?("Its story shape is "+structOf(plan).name+". Example worlds for this script: "+plan.worlds.join("; ")+"."):""}
 
-Rewrite ONLY the "${sec.name}" section (key: ${sec.key}) and make it better — same style, connected to the rest of the script.${extra?(" Special instruction: "+extra):""}
+Rewrite ONLY the "${sec.name}" section (key: ${sec.key}) and make it better and more curious — connected to the rest of the script, but don't copy the pattern of the other sections, and don't reuse an example already used elsewhere in the script.${extra?(" Special instruction from the creator (this wins over every other rule): "+extra):""}
 Language: ${LANG[lang]}
 Return only this JSON: {"name":"section name","lines":[{"vo":"...","visual":"..."}]}`;
 }
@@ -613,7 +749,8 @@ async function generate(o){
   saveDraft();
   const s=store.get("settings",{prov:"gemini"});
   if(s.prov==="manual"){ openManual(o); return; }
-  busy(true, lenInfo(o.len).m>=15?"Writing a long script (2–4 minutes)…":"Writing your story…");
+  o.plan=makePlan(o);
+  busy(true, lenInfo(o.len).m>=15?"Writing a long script (2–4 minutes)…":"Writing your story ("+structOf(o.plan).name.toLowerCase()+")…");
   try{
     const text=await callAI(SYSTEM,scriptPrompt(o),maxTok(o.len),true);
     const sc=normalizeScript(parseJSON(text),o)||plainToScript(text,o);
@@ -624,6 +761,7 @@ async function generate(o){
 
 /* A finished script is saved first, then shown. If the user moved to another tab, it waits in the Script tab. */
 function deliverScript(sc){
+  rememberExamples(sc.examples_used);
   saveScript(sc); setCurrent(sc);
   if(current==="new"||current==="manual"||current==="script"){ go("script"); }
   else { $("nav button[data-p=script]").classList.add("new-dot"); toast("✓ Script ready: open the Script tab"); }
@@ -632,6 +770,7 @@ function deliverScript(sc){
 /* ---------- manual mode ---------- */
 let manualOpts=null;
 function openManual(o){
+  o.plan=makePlan(o);
   manualOpts=o; store.set("manual",{opts:o,reply:""});
   $("#manPrompt").textContent=SYSTEM+"\n\n---\n\n"+scriptPrompt(o);
   $("#manReply").value=""; showErr($("#manErr"),"");
@@ -664,7 +803,7 @@ function renderScript(){
   $("#scriptEmpty").style.display=has?"none":"block"; $("#scriptWrap").style.display=has?"block":"none";
   if(!has) return;
   const sc=cur, w=wordCount(sc), mins=(w/140).toFixed(1);
-  let h=`<div class="card"><div class="meta"><span class="pill">${w} words</span><span class="pill">~${mins} min voiceover</span>${sc.opts&&sc.opts.lang?`<span class="pill">${esc(LANG_LABEL[sc.opts.lang]||sc.opts.lang)}</span>`:""}</div>
+  let h=`<div class="card"><div class="meta"><span class="pill">${w} words</span><span class="pill">~${mins} min voiceover</span>${sc.opts&&sc.opts.lang?`<span class="pill">${esc(LANG_LABEL[sc.opts.lang]||sc.opts.lang)}</span>`:""}${sc.opts&&sc.opts.plan?`<span class="pill">${structOf(sc.opts.plan).emoji} ${esc(structOf(sc.opts.plan).name)}</span>`:""}</div>
   <div class="serif" style="font-size:19px;font-style:italic;margin-bottom:6px">${esc(sc.topic)}</div>
   ${sc.opts&&sc.opts.topicId&&topicById(sc.opts.topicId)?`<div class="hint" style="margin-bottom:4px">🌍 From topic: <a href="#" data-goto-topic="${sc.opts.topicId}">${esc(topicById(sc.opts.topicId).t)}</a></div>
   <div class="btns" style="margin:4px 0 6px"><button class="btn small${statuses()[sc.opts.topicId]==="done"?"":" ghost"}" data-mark-topic="${sc.opts.topicId}">${statuses()[sc.opts.topicId]==="done"?"✓ Topic done":"✓ Mark topic done"}</button></div>`:""}
@@ -690,7 +829,7 @@ $("#scriptOut").addEventListener("input",e=>{
 $("#scriptOut").addEventListener("click",async e=>{
   const b=e.target.closest("button[data-act=regen]"); if(!b||!cur) return;
   const si=+b.dataset.si, sc=cur, sec=sc.sections[si];
-  const extra=prompt("Rewrite '"+sec.name+"'.\nAny special instruction? (optional)\ne.g. more dramatic, make it shorter, use a cricket example","");
+  const extra=prompt("Rewrite '"+sec.name+"'.\nAny special instruction? (optional)\ne.g. more dramatic, make it shorter, use a railway example","");
   if(extra===null) return;
   const s=store.get("settings",{prov:"gemini"});
   if(s.prov==="manual"){ copyText(SYSTEM+"\n\n---\n\n"+sectionPrompt(sc,sec,extra)); toast("Prompt copied. Paste the AI's reply into the lines yourself."); return; }
@@ -976,7 +1115,7 @@ $("#pTxt").addEventListener("wheel",e=>{ pPos=Math.max(0,pPos+e.deltaY); $("#pIn
 /* ---------- init ---------- */
 loadSettings();
 const dr=store.get("draft",null);
-if(dr){ linkedTopic=dr.topicId||null; $("#topic").value=dr.topic||""; $("#story").value=dr.story||""; $("#audience").value=dr.audience||"";  lenMin=toMin(dr.len||6); ui.lang.set(dr.lang||"hindi"); ui.tone.set(dr.tone||"calm"); ui.steps.set(dr.steps||"auto"); }
+if(dr){ linkedTopic=dr.topicId||null; $("#topic").value=dr.topic||""; $("#story").value=dr.story||""; $("#audience").value=dr.audience||"";  lenMin=toMin(dr.len||6); ui.lang.set(dr.lang||"hindi"); ui.tone.set(dr.tone||"calm"); ui.steps.set(dr.steps||"auto"); ui.style.set(STRUCTURES.some(s=>s.id===dr.style)?dr.style:"auto"); }
 $("#hookTopic").value=store.get("hookTopic","");
 setLen(lenMin);
 renderLinked();
