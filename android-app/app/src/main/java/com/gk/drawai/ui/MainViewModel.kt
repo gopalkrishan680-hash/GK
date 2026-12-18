@@ -388,6 +388,51 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         p.copy(textTr = if (value.isBlank()) p.textTr - k else p.textTr + (k to value))
     }
 
+    // ---------------- Text plan (ChatGPT / Gemini / Claude) ----------------
+
+    /** What happened with the last pasted text plan (shown under the box). */
+    var textPlanInfo by mutableStateOf("")
+
+    fun copyTextPlanRequest() {
+        val p = project ?: return
+        if (p.script.isBlank() && p.scenes.isEmpty()) { message = "Paste your script first"; return }
+        copyToClipboard("Text plan request", com.gk.drawai.board.TextPlan.request(p))
+        message = "Text plan copied — paste it into ChatGPT, Gemini or Claude"
+    }
+
+    /** The chat's answer pasted back. @return true when it worked. */
+    fun applyTextPlan(reply: String): Boolean {
+        if (project == null) return false
+        return try {
+            val items = com.gk.drawai.board.TextPlan.parse(reply)
+            update(true) { it.copy(textPlan = items, autoText = true) }
+            val p = project!!
+            textPlanInfo = if (p.scenes.isEmpty())
+                "✔ ${items.size} texts saved in English, Hindi and Hinglish. They go onto the scenes when you tap 'Create scenes'."
+            else {
+                val placed = com.gk.drawai.board.TextPlan.placed(p)
+                "✔ ${items.size} texts saved, $placed placed on scenes" +
+                    (if (placed < items.size) " (${items.size - placed} not found in the script words)" else "") +
+                    ". Pick the language below."
+            }
+            true
+        } catch (e: Exception) {
+            textPlanInfo = "⚠ " + (e.message ?: "Could not read the answer")
+            false
+        }
+    }
+
+    fun clearTextPlan() {
+        update(true) { it.copy(textPlan = emptyList()) }
+        textPlanInfo = "Text plan removed — back to automatic texts"
+    }
+
+    /** Your own correction of one text-plan text in the language now shown. */
+    fun setPlanText(index: Int, value: String) = update { p ->
+        val lang = com.gk.drawai.board.TextPicker.shownLang(p)
+        p.copy(textPlan = p.textPlan.mapIndexed { i, it -> if (i == index) it.with(lang, value) else it })
+    }
+
     /** Translates the on-screen texts with AI ([all] = again, also the ones already done). */
     fun translateTexts(all: Boolean) {
         val p = project ?: return

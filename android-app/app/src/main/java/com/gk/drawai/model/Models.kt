@@ -182,6 +182,8 @@ data class Project(
     val textLang: TextLang = TextLang.SAME,
     /** Translations of on-screen texts: key "LANG|source text" → text shown. Made by AI, editable. */
     val textTr: Map<String, String> = emptyMap(),
+    /** Text plan from ChatGPT / Gemini / Claude: where texts go and each text in English, Hindi and Hinglish. */
+    val textPlan: List<TextPlanItem> = emptyList(),
     /** Background music: a built-in mood, your own file (CUSTOM) or none. */
     val music: MusicMood = MusicMood.CURIOUS,
     /** Your own music file in the project folder (for CUSTOM). */
@@ -269,6 +271,7 @@ data class Project(
         .put("whooshVolume", whooshVolume.toDouble()).put("boardTheme", boardTheme.name).put("vignette", vignette)
         .put("emphasis", emphasis).put("hook", hook).put("hookText", hookText).put("enhance", enhance)
         .put("textLang", textLang.name).put("textTr", JSONObject().apply { textTr.forEach { (k, v) -> put(k, v) } })
+        .put("textPlan", JSONArray().apply { textPlan.forEach { put(it.toJson()) } })
         .put("yt", yt.toJson())
 
     companion object {
@@ -338,6 +341,7 @@ data class Project(
                 enhance = o.optBoolean("enhance", true),
                 textLang = runCatching { TextLang.valueOf(o.optString("textLang")) }.getOrDefault(TextLang.SAME),
                 textTr = o.optJSONObject("textTr")?.let { j -> j.keys().asSequence().associateWith { j.optString(it) } } ?: emptyMap(),
+                textPlan = o.optJSONArray("textPlan")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(TextPlanItem::fromJson) } } ?: emptyList(),
                 yt = o.optJSONObject("yt")?.let { YtKit.fromJson(it) } ?: YtKit(),
             )
         }
@@ -394,6 +398,36 @@ enum class TextLang(val label: String, val prompt: String) {
     ENGLISH("English", "English"),
     HINDI("Hindi", "Hindi in Devanagari script"),
     HINGLISH("Hinglish", "Hinglish (Hindi written in Roman/English letters)"),
+}
+
+/**
+ * One on-screen text of the text plan: [say] = the exact words of the script where it appears (it is timed to
+ * them), and the text itself in each language.
+ */
+data class TextPlanItem(
+    val say: String,
+    val en: String,
+    val hi: String,
+    val hinglish: String,
+) {
+    /** The text in [lang] (falls back to another language when that one is empty). */
+    fun text(lang: TextLang): String = when (lang) {
+        TextLang.HINDI -> hi.ifBlank { hinglish.ifBlank { en } }
+        TextLang.HINGLISH -> hinglish.ifBlank { en.ifBlank { hi } }
+        else -> en.ifBlank { hinglish.ifBlank { hi } }
+    }
+
+    fun with(lang: TextLang, v: String) = when (lang) {
+        TextLang.HINDI -> copy(hi = v)
+        TextLang.HINGLISH -> copy(hinglish = v)
+        else -> copy(en = v)
+    }
+
+    fun toJson(): JSONObject = JSONObject().put("say", say).put("en", en).put("hi", hi).put("hinglish", hinglish)
+
+    companion object {
+        fun fromJson(o: JSONObject) = TextPlanItem(o.optString("say"), o.optString("en"), o.optString("hi"), o.optString("hinglish"))
+    }
 }
 
 /** How on-screen text appears. */

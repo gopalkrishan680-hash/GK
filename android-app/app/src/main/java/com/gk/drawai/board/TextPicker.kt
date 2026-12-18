@@ -82,12 +82,15 @@ object TextPicker {
         val rnd = Random(p.layoutSeed * 13 + 101)
         val chance = when (p.textAmount) { 0 -> 0f; 2 -> 0.75f; else -> 0.35f }
         var sinceLast = 9
+        val planned = if (p.textPlan.isNotEmpty()) TextPlan.match(p) else null
         return Array(p.scenes.size) { i ->
             val s = p.scenes[i]
             val manual = s.onText
             val out: String? = when {
                 manual != null -> manual.trim().ifEmpty { null }
                 !p.autoText -> null
+                // with a text plan only its texts are shown; the source is the spoken words (for the timing)
+                planned != null -> planned[i].takeIf { it >= 0 }?.let { p.textPlan[it].say.trim().ifEmpty { null } }
                 else -> {
                     val c = candidate(s.text, counts)
                     val r = rnd.nextFloat()
@@ -101,9 +104,18 @@ object TextPicker {
                 }
             }
             sinceLast = if (out != null) 0 else sinceLast + 1
-            out?.take(40)
+            if (planned != null && manual == null && out != null) out else out?.take(40)
         }
     }
+
+    /** The text-plan entry shown on [scene], or null (no plan, typed text, or no text there). */
+    fun planItem(p: Project, scene: Int): com.gk.drawai.model.TextPlanItem? {
+        if (p.textPlan.isEmpty() || !p.autoText || p.scenes.getOrNull(scene)?.onText != null) return null
+        return TextPlan.match(p).getOrNull(scene)?.takeIf { it >= 0 }?.let { p.textPlan.getOrNull(it) }
+    }
+
+    /** The language texts are shown in: the chosen one, or the script's own for "Same as script". */
+    fun shownLang(p: Project): TextLang = if (p.textLang == TextLang.SAME) scriptLang(p) else p.textLang
 
     /** Scenes whose on-screen text is a key point (number, amount, quote, CAPS, short line, or typed by you). */
     fun strong(p: Project): BooleanArray {
@@ -112,7 +124,7 @@ object TextPicker {
         val texts = plan(p)
         return BooleanArray(p.scenes.size) { i ->
             val t = texts[i] ?: return@BooleanArray false
-            if (p.scenes[i].onText != null) true
+            if (p.scenes[i].onText != null || planItem(p, i) != null) true
             else candidate(p.scenes[i].text, counts)?.let { it.strong && it.text.take(40) == t } ?: false
         }
     }
@@ -160,6 +172,7 @@ object TextPicker {
     /** What is shown for the text of [scene] whose spoken words are [source]. Typed texts are shown as typed. */
     fun display(p: Project, scene: Int, source: String): String {
         if (p.scenes.getOrNull(scene)?.onText != null) return source
+        planItem(p, scene)?.let { return it.text(shownLang(p)).ifBlank { source }.take(40) }
         if (!needsTranslation(p, source)) return source
         return p.textTr[key(p.textLang, source)]?.takeIf { it.isNotBlank() }?.take(40) ?: source
     }
@@ -168,7 +181,7 @@ object TextPicker {
     fun untranslated(p: Project, all: Boolean = false): List<Pair<Int, String>> {
         val src = plan(p)
         return src.withIndex().mapNotNull { (i, t) ->
-            if (t == null || p.scenes[i].onText != null || !needsTranslation(p, t)) null
+            if (t == null || p.scenes[i].onText != null || planItem(p, i) != null || !needsTranslation(p, t)) null
             else if (!all && p.textTr.containsKey(key(p.textLang, t))) null
             else i to t
         }

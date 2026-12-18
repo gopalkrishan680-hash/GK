@@ -90,7 +90,7 @@ private fun Select(label: String, value: String, options: List<Pair<String, Stri
 }
 
 /** Opens the ChatGPT / Gemini / Claude app (or the website when the app is not installed). */
-private fun openChat(ctx: Context, which: String) {
+internal fun openChat(ctx: Context, which: String) {
     val (pkg, url) = when (which) {
         "gemini" -> "com.google.android.apps.bard" to "https://gemini.google.com/app"
         "claude" -> "com.anthropic.claude" to "https://claude.ai/new"
@@ -106,7 +106,7 @@ private fun openChat(ctx: Context, which: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChatButtons(ctx: Context, which: List<String> = listOf("chatgpt", "gemini", "claude")) {
+internal fun ChatButtons(ctx: Context, which: List<String> = listOf("chatgpt", "gemini", "claude")) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         which.forEach { w ->
             OutlinedButton(onClick = { openChat(ctx, w) }) { Text(when (w) { "gemini" -> "Gemini"; "claude" -> "Claude"; else -> "ChatGPT" }) }

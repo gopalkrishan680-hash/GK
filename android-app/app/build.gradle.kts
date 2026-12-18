@@ -12,15 +12,29 @@ android {
         applicationId = "com.gk.drawai"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 26
+        versionName = "26"
+    }
+
+    signingConfigs {
+        // One fixed key for every build (from any computer or GitHub), so a new APK installs over the old one
+        // and keeps your projects.
+        create("fixed") {
+            storeFile = rootProject.file("keystore/gk-debug.keystore")
+            storePassword = "android"
+            keyAlias = "gkdebug"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("fixed")
+        }
         release {
             isMinifyEnabled = false
             // Debug key se sign, taaki release APK bhi seedha install ho jaye.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("fixed")
         }
     }
     compileOptions {

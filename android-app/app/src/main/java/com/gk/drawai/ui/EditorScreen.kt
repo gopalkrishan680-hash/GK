@@ -187,6 +187,7 @@ fun EditorScreen(vm: MainViewModel) {
                     TextButton(onClick = { pickScript.launch("text/*") }) { Text("📄 Load script from .txt file") }
                 }
             }
+            if (p.script.isNotBlank()) item { TextPlanCard(vm, ctx) }
             nextButton(vm, "Next: Voice")
             }
             1 -> {

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gk.drawai.board.TextPicker
+import com.gk.drawai.board.TextPlan
 import com.gk.drawai.draw.Cutout
 import com.gk.drawai.draw.FillFamily
 import com.gk.drawai.draw.FillStyle
@@ -183,16 +185,81 @@ fun FillSection(vm: MainViewModel) {
     }
 }
 
+/**
+ * On-screen texts by ChatGPT / Gemini / Claude: copy the plan request, paste it into a chat, paste the answer
+ * back. Every text comes in English, Hindi and Hinglish, so the language chips switch them at once.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TextPlanCard(vm: MainViewModel, ctx: android.content.Context) {
+    val p = vm.project ?: return
+    var reply by remember { mutableStateOf("") }
+    SectionCard("🔤 On-screen text plan (free, with ChatGPT / Gemini / Claude)") {
+        Text(
+            "The chat picks the key moments of your script and writes each on-screen text in English, Hindi and " +
+                "Hinglish. Then switch the language any time — no AI key needed.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+        )
+        Spacer(Modifier.height(6.dp))
+        Text("1. Copy the plan", fontWeight = FontWeight.Bold)
+        Button(onClick = { vm.copyTextPlanRequest() }) { Text("📋 Copy text plan") }
+        Spacer(Modifier.height(6.dp))
+        Text("2. Paste it into a chat:", fontWeight = FontWeight.Bold)
+        ChatButtons(ctx, listOf("claude", "chatgpt", "gemini"))
+        Spacer(Modifier.height(6.dp))
+        Text("3. Copy the whole reply and paste it here:", fontWeight = FontWeight.Bold)
+        OutlinedTextField(
+            reply, { reply = it }, minLines = 3, maxLines = 8, modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("{\"texts\": [ {\"say\": …, \"en\": …, \"hi\": …, \"hinglish\": …} ] }") }
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Button(onClick = { if (vm.applyTextPlan(reply)) reply = "" }, enabled = reply.isNotBlank()) { Text("Apply") }
+            TextButton(onClick = {
+                val t = vm.clipboardText()
+                if (t.isBlank()) vm.message = "Could not read the clipboard: long-press in the box and Paste"
+                else if (vm.applyTextPlan(t)) reply = "" else reply = t
+            }) { Text("📥 Paste & apply") }
+        }
+        if (vm.textPlanInfo.isNotBlank()) Text(vm.textPlanInfo, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+        if (p.textPlan.isNotEmpty()) {
+            Text("Text language", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+            TextLangChips(vm)
+            val lang = TextPicker.shownLang(p)
+            p.textPlan.take(4).forEach { t -> Text("• ${t.text(lang)}", style = MaterialTheme.typography.bodySmall) }
+            if (p.textPlan.size > 4) Text("… and ${p.textPlan.size - 4} more", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+            TextButton(onClick = { vm.clearTextPlan() }) { Text("🗑 Remove plan (use automatic texts)") }
+        }
+    }
+}
+
+/** Hindi / English / Hinglish (and "Same as script") for the on-screen texts. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TextLangChips(vm: MainViewModel) {
+    val p = vm.project ?: return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf(com.gk.drawai.model.TextLang.HINDI, com.gk.drawai.model.TextLang.ENGLISH, com.gk.drawai.model.TextLang.HINGLISH, com.gk.drawai.model.TextLang.SAME).forEach { l ->
+            FilterChip(p.textLang == l, { vm.setTextLang(l) }, label = { Text(l.label) })
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TextSection(vm: MainViewModel) {
     val p = vm.project ?: return
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    TextPlanCard(vm, ctx)
+    Spacer(Modifier.height(10.dp))
     SectionCard("On-screen text") {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Auto text from the script (numbers, key words, short lines)", Modifier.weight(1f))
+            Text(
+                if (p.textPlan.isNotEmpty()) "Show on-screen texts (from your text plan)" else "Auto text from the script (numbers, key words, short lines)",
+                Modifier.weight(1f)
+            )
             Switch(p.autoText, { v -> vm.update(true) { it.copy(autoText = v) } })
         }
-        if (p.autoText) {
+        if (p.autoText && p.textPlan.isEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(0 to "Only important", 1 to "Normal", 2 to "Lots").forEach { (v, l) ->
                     FilterChip(p.textAmount == v, { vm.update(true) { it.copy(textAmount = v) } }, label = { Text(l) })
@@ -200,12 +267,13 @@ fun TextSection(vm: MainViewModel) {
             }
         }
         Text("Text language", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            com.gk.drawai.model.TextLang.entries.forEach { l ->
-                FilterChip(p.textLang == l, { vm.setTextLang(l) }, label = { Text(l.label) })
-            }
-        }
-        if (p.textLang != com.gk.drawai.model.TextLang.SAME) {
+        TextLangChips(vm)
+        if (p.textPlan.isNotEmpty()) {
+            Text(
+                "Texts come from your text plan, already written in every language — switching is instant.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+            )
+        } else if (p.textLang != com.gk.drawai.model.TextLang.SAME) {
             val pending = remember(p) { TextPicker.untranslated(p).size }
             Text(
                 "Script is in ${TextPicker.scriptLang(p).label}. Texts are translated by AI using their full line for " +
@@ -247,8 +315,11 @@ fun TextSection(vm: MainViewModel) {
 fun SceneTextFill(vm: MainViewModel, s: Scene, autoText: String?, fillId: Int) {
     var open by remember { mutableStateOf(false) }
     val p = vm.project
+    val sceneIdx = p?.scenes?.indexOfFirst { it.id == s.id } ?: -1
+    val planIdx = if (p != null && p.autoText && sceneIdx >= 0 && p.textPlan.isNotEmpty()) TextPlan.match(p).getOrElse(sceneIdx) { -1 } else -1
     val shownAuto = autoText?.let { a ->
-        if (p != null && TextPicker.needsTranslation(p, a)) p.textTr[TextPicker.key(p.textLang, a)]?.takeIf { it.isNotBlank() } ?: a else a
+        if (p != null && planIdx >= 0) p.textPlan[planIdx].text(TextPicker.shownLang(p))
+        else if (p != null && TextPicker.needsTranslation(p, a)) p.textTr[TextPicker.key(p.textLang, a)]?.takeIf { it.isNotBlank() } ?: a else a
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -259,7 +330,16 @@ fun SceneTextFill(vm: MainViewModel, s: Scene, autoText: String?, fillId: Int) {
         TextButton(onClick = { open = !open }) { Text(if (open) "Done" else "Text & fill") }
     }
     if (!open) return
-    if (p != null && s.onText == null && autoText != null && TextPicker.needsTranslation(p, autoText)) {
+    if (p != null && s.onText == null && planIdx >= 0) {
+        val item = p.textPlan[planIdx]
+        val lang = TextPicker.shownLang(p)
+        OutlinedTextField(
+            item.text(lang), { v -> vm.setPlanText(planIdx, v) },
+            label = { Text("${lang.label} text on screen (text plan)") },
+            supportingText = { Text("EN: ${item.en} · HI: ${item.hi} · Hinglish: ${item.hinglish}\nAppears on: “${item.say}”") },
+            singleLine = true, modifier = Modifier.fillMaxWidth()
+        )
+    } else if (p != null && s.onText == null && autoText != null && TextPicker.needsTranslation(p, autoText)) {
         val k = TextPicker.key(p.textLang, autoText)
         OutlinedTextField(
             p.textTr[k] ?: "", { v -> vm.setTranslation(autoText, v) },
