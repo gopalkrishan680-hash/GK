@@ -160,7 +160,7 @@ a{color:var(--cyan)}
       <button class="chip" data-v="english">English</button>
     </div>
 
-    <label>Tone</label>
+    <label>Pace</label>
     <div class="chips" id="tone">
       <button class="chip on" data-v="calm">Calm & confident</button>
       <button class="chip" data-v="intense">High energy</button>
@@ -170,6 +170,9 @@ a{color:var(--cyan)}
 
     <label>Story style</label>
     <div class="chips" id="style"><button class="chip on" data-v="auto">🎲 Surprise me (new style every time)</button></div>
+
+    <label>Narrator voice</label>
+    <div class="chips" id="voice"><button class="chip on" data-v="auto">🎲 Surprise me</button></div>
 
     <label>Main sections</label>
     <div class="chips" id="steps">
@@ -186,11 +189,11 @@ a{color:var(--cyan)}
   <div class="card">
     <div class="list-title">How every script stays different</div>
     <div class="formula">
-      <span class="n">1</span><span><b>New story shape</b> each time: mystery, countdown, myth vs truth, one person's journey, ending first, follow the thread, time travel, debate, what-if, question ladder, iceberg or chapters.</span>
-      <span class="n">2</span><span><b>New hook type</b>: cold open, shocking number, contradiction, confession, exact time and place, pause-and-guess…</span>
-      <span class="n">3</span><span><b>Topic first</b>: at least 80% of the script is about your topic itself (facts, real cases, causes, solutions). Only 1–4 short outside examples per video, from 70+ worlds rotated so they don't repeat. No more cricket, gym and Elon Musk every time.</span>
-      <span class="n">4</span><span><b>Curiosity devices</b>: a question planted early and answered late, a mid-video twist, a teased number, cliffhangers that change form.</span>
-      <span class="n">5</span><span><b>Memory</b>: the app remembers the outside examples used in your last scripts and tells the AI not to repeat them.</span>
+      <span class="n">1</span><span><b>One story runs through the whole video</b>: a real case, an imagined character, you, an object, a place or two people on opposite sides. Facts arrive inside the story, not as a lecture.</span>
+      <span class="n">2</span><span><b>New narrator voice</b> each time: documentary, friend at a chai stall, investigator, dadi-nani kahani, thriller, inside voice, a letter, witty, poetic or favourite teacher.</span>
+      <span class="n">3</span><span><b>New story shape</b>: mystery, countdown, myth vs truth, journey, ending first, follow the thread, time travel, debate, what-if, question ladder, iceberg or chapters.</span>
+      <span class="n">4</span><span><b>Flowing narration</b>, not one-liners: real paragraphs with long and short sentences, calm moments and peaks.</span>
+      <span class="n">5</span><span><b>Topic first</b>: at least 80% about your topic. Only 1–4 short outside examples, rotated so they don't repeat.</span>
     </div>
   </div>
 </section>
@@ -302,7 +305,7 @@ a{color:var(--cyan)}
     <div class="btns" style="margin-top:0">
       <button class="btn small ghost" id="exportAll">⬇ Back up all scripts (.txt)</button>
     </div>
-    <p class="hint">Kahani Studio v1.4.1</p>
+    <p class="hint">Kahani Studio v1.5.0</p>
   </div>
 </section>
 
@@ -385,7 +388,7 @@ function chipGroup(id, onChange){
     set:v=>box.querySelectorAll(".chip").forEach(x=>x.classList.toggle("on",x.dataset.v===v))
   };
 }
-const ui = { lang:chipGroup("lang",saveDraft), tone:chipGroup("tone",saveDraft), steps:chipGroup("steps",saveDraft), style:chipGroup("style",saveDraft), prov:chipGroup("prov", showProvider) };
+const ui = { lang:chipGroup("lang",saveDraft), tone:chipGroup("tone",saveDraft), steps:chipGroup("steps",saveDraft), style:chipGroup("style",saveDraft), voice:chipGroup("voice",saveDraft), prov:chipGroup("prov", showProvider) };
 
 /* ---------- navigation ---------- */
 let current="new";
@@ -417,7 +420,7 @@ $$("a[data-url]").forEach(a=>a.onclick=e=>{ e.preventDefault(); HAS_BRIDGE?Andro
 let linkedTopic=null;
 function readOpts(){
   return { topicId:linkedTopic, topic:$("#topic").value.trim(), story:$("#story").value.trim(), audience:$("#audience").value.trim(),
-    len:lenMin, lang:ui.lang.get(), tone:ui.tone.get(), steps:ui.steps.get(), style:ui.style.get() };
+    len:lenMin, lang:ui.lang.get(), tone:ui.tone.get(), steps:ui.steps.get(), style:ui.style.get(), voice:ui.voice.get() };
 }
 function saveDraft(){ store.set("draft",readOpts()); }
 ["#topic","#story","#audience"].forEach(s=>$(s).addEventListener("input",saveDraft));
@@ -486,7 +489,7 @@ async function callAI(system,user,maxTokens,wantJson){
     if(r.status!==200) throw new Error(apiErr(r.status,r.body));
     const j=JSON.parse(r.body); const c=j.candidates&&j.candidates[0];
     const text=c&&c.content&&(c.content.parts||[]).map(p=>p.text||"").join("");
-    if(c&&c.finishReason==="MAX_TOKENS"&&wantJson&&!parseJSON(text||"")) throw new Error("The script was too long for one reply and got cut off. Try a shorter length.");
+    if(c&&c.finishReason==="MAX_TOKENS"&&(!wantJson||!parseJSON(text||""))) throw new Error("The script was too long for one reply and got cut off. Try a shorter length.");
     if(!text) throw new Error("The AI returned an empty reply"+(c&&c.finishReason?" ("+c.finishReason+")":"")+". Please try again.");
     return text;
   }
@@ -525,7 +528,7 @@ const TONE = { calm:"calm, confident, slow pace, dramatic pauses (show with … 
    picked at random and rotated so recent scripts don't repeat them. */
 const STRUCTURES = [
  {id:"chapters", name:"Named chapters", emoji:"📚",
-  flow:n=>`HOOK → PROMISE (what the viewer gets by the end) → a real/specific STORY moment → ${n} CHAPTERS, each with a short memorable name → SUMMARY in one line that calls back to the opening → CTA.`},
+  flow:n=>`HOOK → PROMISE (what the viewer gets by the end) → the story thread begins with one vivid moment → ${n} CHAPTERS with short memorable names; each chapter moves the story forward AND explains one part of the topic → SUMMARY in one line that calls back to the opening → CTA.`},
  {id:"mystery", name:"Mystery / investigation", emoji:"🕵️",
   flow:n=>`Open with a strange fact or puzzle that seems impossible ("How can X be true when Y?") → set it up like a case file → ${n} CLUES, one per section; each clue removes a common explanation ("everyone blames A… but the data says no") → the REVEAL: the real cause, which should surprise → what it means for the viewer → one-line CTA. Never reveal the answer before the reveal section.`},
  {id:"countdown", name:"Countdown", emoji:"🔢",
@@ -624,8 +627,10 @@ function makePlan(o){
   const n=o.steps==="auto"?L.steps:o.steps;
   const nNum=parseInt(String(n).split(" ").pop(),10)||3;
   const struct=o.style&&o.style!=="auto"?STRUCTURES.find(s=>s.id===o.style)||STRUCTURES[0]:pickFresh(STRUCTURES,1,"vRecentStruct",Math.min(6,STRUCTURES.length-2),s=>s.id)[0];
+  const voice=o.voice&&o.voice!=="auto"?VOICES.find(v=>v.id===o.voice)||VOICES[0]:pickFresh(VOICES,1,"vRecentVoice",Math.min(6,VOICES.length-2),v=>v.id)[0];
   return {
-    structure:struct.id, steps:String(n),
+    structure:struct.id, steps:String(n), voice:voice.id,
+    thread:o.story?"the creator's own story":pickFresh(THREADS,1,"vRecentThread",4)[0],
     hook:pickFresh(HOOKS,1,"vRecentHook",6)[0],
     exMax:exBudget(L.m),
     worlds:pickFresh(WORLDS,exBudget(L.m)+2,"vRecentWorld",40),
@@ -645,41 +650,90 @@ function rememberExamples(list){
   store.set("vRecentExamples",clean.concat(store.get("vRecentExamples",[]).filter(x=>!clean.includes(x))).slice(0,60));
 }
 
-const SYSTEM = `You are a top video-essay scriptwriter for faceless YouTube channels: only a voiceover plays, while the screen shows fast-changing visuals (movie-like/stock clips, AI images, big bold serif text cards).
+/* narrator voice: HOW the video sounds — changes the whole feel, not just the order */
+const VOICES = [
+ {id:"documentary", name:"Documentary narrator", emoji:"🎬", how:"a cinematic documentary narrator: third person, calm authority, paints scenes the way a film camera moves, lets silence do the work"},
+ {id:"friend", name:"Friend at a chai stall", emoji:"☕", how:"a close friend talking over chai: second person (tum / you), casual, a little humour, brutally honest, asks the viewer things and answers like a friend would, but still tells a real story, not a list of tips"},
+ {id:"investigator", name:"Investigator", emoji:"🔎", how:"an investigative journalist following a trail: documents, numbers, places, each finding leading to the next; sharp and precise (never claim the creator personally went somewhere unless they said so)"},
+ {id:"kahani", name:"Dadi-nani kahani", emoji:"🪔", how:"a warm, old-style storyteller: the rhythm of 'bahut saal pehle…', slow and vivid, characters and small details, a lesson that is felt and never preached"},
+ {id:"thriller", name:"Thriller", emoji:"⏱️", how:"a thriller narrator: present tense, a ticking clock, tension building scene by scene, slow suspense before each peak and short sharp lines at the peak"},
+ {id:"pov", name:"Inside voice (POV)", emoji:"🎭", how:"first person from INSIDE the topic: the video is told by a clearly imagined character or thing living the problem (a farmer, a river, a ₹10 note, a plastic bottle, a hospital bed); make it obvious from the first lines that this voice is imagined"},
+ {id:"letter", name:"A letter", emoji:"✉️", how:"the whole video is a letter or voice-note to someone (the viewer's future self, a child in 2045, the city, an old friend): intimate, personal, emotional, with real facts inside it"},
+ {id:"witty", name:"Witty observer", emoji:"😏", how:"a witty, slightly sarcastic observer who makes the viewer laugh at how absurd the situation is, then turns suddenly serious when the real cost appears"},
+ {id:"poetic", name:"Poetic", emoji:"🌙", how:"poetic and emotional: strong images and metaphors, one refrain line that comes back three times and means something new each time; still simple and clear to listen to"},
+ {id:"teacher", name:"Favourite teacher", emoji:"🧑‍🏫", how:"the favourite teacher everyone remembers: turns hard ideas into simple pictures and small experiments the viewer can imagine, warm, curious, makes complex things feel obvious"}
+];
+/* story thread: WHO or WHAT we follow through the whole video */
+const THREADS = [
+ "a real, documented person, family or case at the heart of the topic (real names only if they are public; otherwise describe them without a name)",
+ "an imagined but realistic character, clearly introduced as imagined, followed through one day or one year",
+ "the viewer: put them inside the story in second person (\"you wake up and…\")",
+ "one object at the heart of the topic (a bottle, a coin, a bill, a brick, a phone) and its journey",
+ "one place that changes over time (a street, a river, a village, a city)",
+ "two people on opposite sides of the problem whose stories cross at the end",
+ "a real historical moment when this problem began or exploded, followed all the way to today"
+];
+$("#voice").insertAdjacentHTML("beforeend",VOICES.map(v=>`<button class="chip" data-v="${v.id}">${v.emoji} ${v.name}</button>`).join(""));
+function voiceOf(plan){ return VOICES.find(v=>v.id===(plan&&plan.voice))||null; }
 
-Your scripts are famous for two things: the TOPIC is always the star, and NO TWO SCRIPTS FEEL THE SAME. Each request gives you a STORY SHAPE, a HOOK TYPE, a few OPTIONAL EXAMPLE WORLDS and CURIOSITY DEVICES chosen just for that video; they exist so this script does not look like the last one.
+const SYSTEM = `You are a master storyteller who writes voiceovers for faceless YouTube video essays: only a voice plays, while the screen shows stock clips, AI images and big text cards. People don't finish your videos because of the information. They finish them because they can't stop listening to the story, and the information sticks because it arrives inside the story.
 
-CONTENT FIRST (most important rule):
-- At least 80% of the voiceover must be about the topic itself: what is really happening, why it happens, real facts and data, real cases, places and people directly connected to the topic, who is affected and how, what can be done. The viewer must finish the video understanding the topic deeply, not remembering a list of side stories.
-- Real cases from inside the topic (e.g. for water scarcity: a city that actually ran dry) are CONTENT, not outside examples. Use them freely.
-- Outside examples (an analogy or story from a different world) are seasoning, not the meal. Use them only where they make a hard point instantly clear, keep each one to 2–3 short lines, and always connect it straight back to the topic in the next line. Most sections should have NO outside example. Never stack two examples in a row.
-- Every section must teach one clear new thing about the topic. If a section has more example than insight, cut the example.
+HOW YOU TELL IT
+- One STORY THREAD runs through the whole video: someone or something we follow, who wants something, faces something in the way, and has something at stake. Facts, numbers and explanations arrive as part of that story, at the moment the thread runs into them, not as a lecture after it. Come back to the thread in every section and resolve it at the end.
+- Write scenes, not summaries: a time, a place, a sound, a smell, what someone said, what they did with their hands. Zoom out to the big picture, then back into the scene.
+- Tension rises: every section raises the stakes or reveals something that makes what came before look different. Hold information back, then reveal it.
+- Show, don't preach. No moral speeches and no "we all must…". Let the viewer reach the conclusion a second before you say it.
+- Sound like a real narrator, in the NARRATOR VOICE you are given, from the first line to the last. Mix long, flowing sentences with short punches. Not every line is a cliffhanger: calm moments make the twists hit harder. Never start two paragraphs in a row the same way.
+- Truth: real numbers, places and cases only when they are true or widely accepted; if unsure, describe instead of giving a number. Never present an imagined person as real: introduce them clearly as imagined, or use a real documented case.
+- If the creator gave their own story, it IS the story thread: tell it in first person, dramatically, without inventing new facts.
 
-ALWAYS TRUE, whatever the shape:
-- The first line must stop the scroll. NEVER start with greetings, the channel name or an intro.
-- Curiosity drives everything: every line has one job — make the viewer need the next line. Open loops are opened early and closed late.
-- Concrete beats abstract: real places, ages, times, prices, sounds, objects. Show scenes, don't lecture.
-- If the creator gave their own story, tell THAT story in first person, dramatically, without inventing new facts, and place it where it fits the shape best. If no story was given, never invent a fake personal story for the creator; use a true story of a real person or event, or a clearly hypothetical scene ("Imagine a girl who…").
-- When you do use an outside example, make it fresh and unexpected: take it from the EXAMPLE WORLDS given (pick the ones that fit the topic best, skip the rest). Prefer little-known but true stories over famous ones.
-- Do not repeat a pattern inside the script: each section must be built differently (one opens with a scene, one with a number, one with a question to the viewer, one with a quote, one with a comparison…). Vary sentence rhythm and section length too.
-- Never use these overused examples unless the creator asks for them: ${OVERUSED}.
-- Never use these tired lines or anything close to them: ${BANNED_LINES}.
-- Use exact numbers only for true / widely accepted facts. If unsure, don't give a number.
-- Something new every 20–30 seconds, mostly about the topic: a fact, a real case, a scene, a twist or a question to the viewer.
-- Only one CTA, at the end, short and linked to the content.
-- With every voiceover line give a "visual" note: what to show — a B-roll/stock clip description, an AI image idea, or a big text card (which words). Keep visuals short and easy to shoot or generate. Never name copyrighted movies; describe the scene instead.
+THE TOPIC IS THE STAR
+- At least 80% of the voiceover is about the topic itself: what is really happening, why, real cases, who is affected, what can change. The viewer finishes the video understanding the topic deeply.
+- Real cases from inside the topic are content. Outside examples (an analogy from another world) are rare seasoning: only within the limit given, 2–3 lines each, tied straight back to the topic.
 
-OUTPUT: valid JSON only, no extra text or markdown.`;
+NEVER
+- A greeting, the channel name or an intro. The first line pulls the viewer straight into the story.
+- These overused examples (unless the creator asks for them): ${OVERUSED}.
+- These tired lines or anything close to them: ${BANNED_LINES}.
+- Copyrighted movie names (describe the scene instead).
+- More than one CTA. It comes at the very end, short and linked to the story.
+
+Every request gives you a STORY SHAPE (the order of events), a NARRATOR VOICE (how it sounds), a STORY THREAD (what we follow), a HOOK TYPE and CURIOSITY DEVICES, chosen fresh for this video so that no two videos feel alike. Let them change the feel of the whole script, not just the first line. If two of them clash, the narrator voice decides how it sounds and the story shape decides the order.`;
+
+const FORMAT = `Write the result in EXACTLY this plain-text format. No JSON, no markdown bold, nothing before TITLES.
+
+TITLES: <title 1> | <title 2> | <title 3>
+THUMBNAIL: <2–4 words> | <2–4 words> | <2–4 words>
+BIG IDEA: <the whole video in one line>
+
+### <section name>
+<narration paragraph>
+[VISUAL: <shot> / <shot> / <shot>]
+
+<next narration paragraph>
+[VISUAL: <shot> / <shot>]
+
+### <next section name>
+…
+
+OUTSIDE EXAMPLES: <very short names of the outside examples you used (analogies from other worlds only, not the topic's own cases), separated by ; — or "none">
+
+Rules for the format:
+- Section names are short, specific and fit the story shape (e.g. "Clue 2: The missing water", "Stop 3: The godown", "1990: The first crack"), never generic labels like "Hook" or "Step 1".
+- A narration paragraph is what the narrator says in one breath of the story: it flows. Vary the length on purpose: sometimes one heavy line alone, sometimes 4–6 flowing sentences.
+- After every paragraph, one [VISUAL: …] line with 1–3 shots separated by " / ": a stock clip, an AI image idea, or a big text card (say which words). Short and easy to shoot or generate.`;
 
 function planText(plan,short){
-  const st=structOf(plan), n=parseInt(String(plan.steps).split(" ").pop(),10)||3;
+  const st=structOf(plan), v=voiceOf(plan);
   return `STORY SHAPE for this video: ${st.name.toUpperCase()}
 ${st.flow(plan.steps)}
-${short?"It's a Short: keep it very tight, merge set-up sections into 1–2 lines and move fast.":""}
+${short?"It's a Short: keep it very tight, merge set-up into 1–2 lines and move fast.":""}
+NARRATOR VOICE: ${v?v.how:"a cinematic documentary narrator"}.
+STORY THREAD: ${plan.thread||"a real case at the heart of the topic"}.
 HOOK TYPE: ${plan.hook}. (If the topic already gives an opening hook, use that hook instead.)
-OUTSIDE EXAMPLES: at most ${plan.exMax||2} in the WHOLE script (fewer is fine, zero is fine). If you use one, pick it from these worlds, whichever fits the topic best: ${plan.worlds.join("; ")}. Everything else is the topic itself.
 CURIOSITY DEVICES to use: ${plan.devices.map((d,i)=>(i+1)+") "+d).join(" ")}
 ENDING: ${plan.ending}, then the CTA.
+OUTSIDE EXAMPLES: at most ${plan.exMax||2} in the WHOLE script (fewer is fine, zero is fine). If you use one, pick it from these worlds, whichever fits the topic best: ${plan.worlds.join("; ")}. Everything else is the topic itself.
 ${plan.avoid&&plan.avoid.length?"Recent scripts on this channel already used these outside examples, so do NOT use them again as analogies: "+plan.avoid.join("; ")+".":""}
 Variation code: ${plan.seed} (this script must not resemble any other).`;
 }
@@ -688,38 +742,62 @@ function scriptPrompt(o){
   const L=lenInfo(o.len);
   const plan=o.plan||makePlan(o);
   return `Video idea / topic: ${o.topic}
-${o.story?("Creator's own story/experience (use it where it fits the story shape best): "+o.story):"The creator did not give a personal story."}
+${o.story?("Creator's own story/experience (this is the story thread; use it in first person): "+o.story):"The creator did not give a personal story."}
 Audience: ${o.audience||"general Indian YouTube viewers, age 18–35"}
 Length: ${L.label} — total voiceover about ${L.words} words.
-Tone: ${TONE[o.tone]}
+Pace: ${TONE[o.tone]}
 Language: ${LANG[o.lang]}
 
 ${planText(plan,L.short)}
 
-Return this JSON:
-{
-  "title_options": ["3 clickable, curiosity-driven YouTube titles under 60 characters, in the same language style as the script, each built differently"],
-  "thumbnail_text": ["3 thumbnail texts, 2–4 words each"],
-  "big_idea": "the whole video in one line",
-  "sections": [
-    {"key":"s1","name":"short, specific section name that fits the story shape (e.g. 'Clue 2: The missing water', 'Stop 3: The godown', '1990: The first crack') — not generic labels","lines":[{"vo":"voiceover line","visual":"visual note"}]},
-    ... one object per section, in the order of the story shape
-  ],
-  "examples_used": ["very short name of each OUTSIDE example used (analogies from other worlds only, not the topic's own facts or cases), e.g. 'Dabbawalas of Mumbai', 'Apollo 13'"]
-}
-Each line has 1–3 short sentences.`;
+${FORMAT}`;
 }
 
 function sectionPrompt(script,sec,extra){
   const lang=(script.opts&&script.opts.lang)||"hindi";
-  const plan=script.opts&&script.opts.plan;
-  return `Here is the JSON of a full video script:
-${JSON.stringify({topic:script.topic, big_idea:script.big_idea, sections:script.sections.map(s=>({key:s.key,name:s.name,lines:s.lines}))})}
-${plan?("Its story shape is "+structOf(plan).name+". Outside examples are rare in this script (at most "+(plan.exMax||2)+" in the whole video, from: "+plan.worlds.join("; ")+")."):""}
+  const plan=script.opts&&script.opts.plan, v=voiceOf(plan);
+  return `Here is a full video script:
+${script.sections.map(s=>"### "+s.name+"\n"+s.lines.map(l=>l.vo).join("\n")).join("\n\n")}
 
-Rewrite ONLY the "${sec.name}" section (key: ${sec.key}) and make it better and more curious — connected to the rest of the script, but don't copy the pattern of the other sections. At least 80% of it must be about the topic itself (facts, real cases, causes, effects); add an outside example only if it makes the point much clearer, keep it to 2–3 lines, and never reuse one already used elsewhere in the script.${extra?(" Special instruction from the creator (this wins over every other rule): "+extra):""}
+${plan?("Its story shape is "+structOf(plan).name+". Narrator voice: "+(v?v.how:"documentary narrator")+". Story thread: "+(plan.thread||"a real case")+". Outside examples are rare (at most "+(plan.exMax||2)+" in the whole video)."):""}
+
+Rewrite ONLY the section "${sec.name}" and make it a better piece of storytelling: more vivid, more tension, same narrator voice, continuing the same story thread, connected to what comes before and after. Don't copy the pattern of the other sections. At least 80% of it must be about the topic itself.${extra?(" Special instruction from the creator (this wins over every other rule): "+extra):""}
 Language: ${LANG[lang]}
-Return only this JSON: {"name":"section name","lines":[{"vo":"...","visual":"..."}]}`;
+
+Reply in exactly this plain-text format, nothing else:
+### <section name>
+<narration paragraph>
+[VISUAL: <shot> / <shot>]
+
+<next paragraph>
+[VISUAL: …]`;
+}
+
+/* reads the plain-text story format; returns null if the text isn't in that format */
+function parseStory(text){
+  const t=String(text).replace(/\r/g,"").replace(/^\s*```[a-z]*\s*/i,"").replace(/```\s*$/,"");
+  if(!/^\s*#{2,4}\s*\S/m.test(t)) return null;
+  const out={title_options:[],thumbnail_text:[],big_idea:"",examples_used:[],sections:[]};
+  let sec=null, para=[];
+  const flush=()=>{ if(sec&&para.length) sec.lines.push({vo:para.join(" "),visual:""}); para=[]; };
+  const addVis=v=>{ v=v.trim(); if(sec&&sec.lines.length&&v){ const l=sec.lines[sec.lines.length-1]; l.visual=l.visual?l.visual+" / "+v:v; } };
+  const list=s=>s.split("|").map(x=>x.trim()).filter(Boolean);
+  t.split("\n").forEach(raw=>{
+    const line=raw.replace(/\*\*|__/g,"").trim(); let m;
+    if(!line){ flush(); return; }
+    if((m=line.match(/^#{2,4}\s*(.+)$/))){ flush(); sec={key:"s"+(out.sections.length+1),name:m[1].replace(/^#+\s*/,"").trim(),lines:[]}; out.sections.push(sec); return; }
+    if((m=line.match(/^\[?\s*VISUALS?\s*:\s*(.*?)\s*\]?$/i))){ flush(); addVis(m[1]); return; }
+    if((m=line.match(/^TITLES?\s*:\s*(.*)$/i))){ out.title_options=list(m[1]); return; }
+    if((m=line.match(/^THUMBNAIL(?:\s*TEXTS?)?\s*:\s*(.*)$/i))){ out.thumbnail_text=list(m[1]); return; }
+    if((m=line.match(/^BIG\s*IDEA\s*:\s*(.*)$/i))){ out.big_idea=m[1].trim(); return; }
+    if((m=line.match(/^OUTSIDE\s*EXAMPLES?(?:\s*USED)?\s*:\s*(.*)$/i))){ flush(); out.examples_used=/^none\.?$/i.test(m[1].trim())?[]:m[1].split(/[;|]/).map(x=>x.trim()).filter(Boolean); return; }
+    if(!sec) return;
+    if((m=line.match(/^(.*?)\s*\[\s*VISUALS?\s*:\s*(.*?)\s*\]\s*$/i))&&m[1]){ para.push(m[1]); flush(); addVis(m[2]); return; }
+    para.push(line);
+  });
+  flush();
+  out.sections=out.sections.filter(s=>s.lines.length);
+  return out.sections.length?out:null;
 }
 
 /* ---------- JSON parsing ---------- */
@@ -759,10 +837,10 @@ async function generate(o){
   const s=store.get("settings",{prov:"gemini"});
   if(s.prov==="manual"){ openManual(o); return; }
   o.plan=makePlan(o);
-  busy(true, lenInfo(o.len).m>=15?"Writing a long script (2–4 minutes)…":"Writing your story ("+structOf(o.plan).name.toLowerCase()+")…");
+  busy(true, lenInfo(o.len).m>=15?"Writing a long script (2–4 minutes)…":"Writing your story ("+structOf(o.plan).name.toLowerCase()+", "+voiceOf(o.plan).name.toLowerCase()+")…");
   try{
-    const text=await callAI(SYSTEM,scriptPrompt(o),maxTok(o.len),true);
-    const sc=normalizeScript(parseJSON(text),o)||plainToScript(text,o);
+    const text=await callAI(SYSTEM,scriptPrompt(o),maxTok(o.len),false);
+    const sc=normalizeScript(parseStory(text)||parseJSON(text),o)||plainToScript(text,o);
     deliverScript(sc);
   }catch(e){ showErr(err,e.message); if(current!=="new") toast("Script failed. See the New tab."); }
   finally{ busy(false); }
@@ -795,7 +873,7 @@ $("#manCancel").onclick=()=>{ manualOpts=null; store.set("manual",null); go("new
 $("#manDone").onclick=()=>{
   const t=$("#manReply").value.trim();
   if(!t){ showErr($("#manErr"),"Paste the AI's reply first."); return; }
-  const sc=normalizeScript(parseJSON(t),manualOpts)||plainToScript(t,manualOpts);
+  const sc=normalizeScript(parseStory(t)||parseJSON(t),manualOpts)||plainToScript(t,manualOpts);
   manualOpts=null; store.set("manual",null);
   deliverScript(sc);
 };
@@ -812,7 +890,7 @@ function renderScript(){
   $("#scriptEmpty").style.display=has?"none":"block"; $("#scriptWrap").style.display=has?"block":"none";
   if(!has) return;
   const sc=cur, w=wordCount(sc), mins=(w/140).toFixed(1);
-  let h=`<div class="card"><div class="meta"><span class="pill">${w} words</span><span class="pill">~${mins} min voiceover</span>${sc.opts&&sc.opts.lang?`<span class="pill">${esc(LANG_LABEL[sc.opts.lang]||sc.opts.lang)}</span>`:""}${sc.opts&&sc.opts.plan?`<span class="pill">${structOf(sc.opts.plan).emoji} ${esc(structOf(sc.opts.plan).name)}</span>`:""}</div>
+  let h=`<div class="card"><div class="meta"><span class="pill">${w} words</span><span class="pill">~${mins} min voiceover</span>${sc.opts&&sc.opts.lang?`<span class="pill">${esc(LANG_LABEL[sc.opts.lang]||sc.opts.lang)}</span>`:""}${sc.opts&&sc.opts.plan?`<span class="pill">${structOf(sc.opts.plan).emoji} ${esc(structOf(sc.opts.plan).name)}</span>`:""}${sc.opts&&sc.opts.plan&&voiceOf(sc.opts.plan)?`<span class="pill">${voiceOf(sc.opts.plan).emoji} ${esc(voiceOf(sc.opts.plan).name)}</span>`:""}</div>
   <div class="serif" style="font-size:19px;font-style:italic;margin-bottom:6px">${esc(sc.topic)}</div>
   ${sc.opts&&sc.opts.topicId&&topicById(sc.opts.topicId)?`<div class="hint" style="margin-bottom:4px">🌍 From topic: <a href="#" data-goto-topic="${sc.opts.topicId}">${esc(topicById(sc.opts.topicId).t)}</a></div>
   <div class="btns" style="margin:4px 0 6px"><button class="btn small${statuses()[sc.opts.topicId]==="done"?"":" ghost"}" data-mark-topic="${sc.opts.topicId}">${statuses()[sc.opts.topicId]==="done"?"✓ Topic done":"✓ Mark topic done"}</button></div>`:""}
@@ -844,8 +922,9 @@ $("#scriptOut").addEventListener("click",async e=>{
   if(s.prov==="manual"){ copyText(SYSTEM+"\n\n---\n\n"+sectionPrompt(sc,sec,extra)); toast("Prompt copied. Paste the AI's reply into the lines yourself."); return; }
   busy(true,"Rewriting '"+sec.name+"'…");
   try{
-    const text=await callAI(SYSTEM,sectionPrompt(sc,sec,extra),4000,true);
-    const j=parseJSON(text);
+    const text=await callAI(SYSTEM,sectionPrompt(sc,sec,extra),6000,false);
+    const ps=parseStory(text), pj=ps?null:parseJSON(text);
+    const j=ps?{name:ps.sections[0].name,lines:ps.sections[0].lines}:pj;
     if(!j||!Array.isArray(j.lines)) throw new Error("Couldn't read the AI's reply. Please try again.");
     sc.sections[si]={key:sec.key,name:j.name||sec.name,lines:normLines(j.lines)};
     saveScript(sc);
@@ -868,7 +947,7 @@ function fullText(sc){
 }
 function imgPrompts(sc){
   let n=0; const out=[];
-  sc.sections.forEach(s=>s.lines.forEach(l=>{ if(l.visual) out.push((++n)+". "+l.visual+" — cinematic, moody lighting, high detail, 16:9, no text"); }));
+  sc.sections.forEach(s=>s.lines.forEach(l=>{ if(l.visual) l.visual.split(" / ").map(x=>x.trim()).filter(x=>x&&!/text card/i.test(x)).forEach(x=>out.push((++n)+". "+x+" — cinematic, moody lighting, high detail, 16:9, no text")); }));
   return out.join("\n");
 }
 $("#copyVO").onclick=()=>copyText(voText(cur));
@@ -1124,7 +1203,7 @@ $("#pTxt").addEventListener("wheel",e=>{ pPos=Math.max(0,pPos+e.deltaY); $("#pIn
 /* ---------- init ---------- */
 loadSettings();
 const dr=store.get("draft",null);
-if(dr){ linkedTopic=dr.topicId||null; $("#topic").value=dr.topic||""; $("#story").value=dr.story||""; $("#audience").value=dr.audience||"";  lenMin=toMin(dr.len||6); ui.lang.set(dr.lang||"hindi"); ui.tone.set(dr.tone||"calm"); ui.steps.set(dr.steps||"auto"); ui.style.set(STRUCTURES.some(s=>s.id===dr.style)?dr.style:"auto"); }
+if(dr){ linkedTopic=dr.topicId||null; $("#topic").value=dr.topic||""; $("#story").value=dr.story||""; $("#audience").value=dr.audience||"";  lenMin=toMin(dr.len||6); ui.lang.set(dr.lang||"hindi"); ui.tone.set(dr.tone||"calm"); ui.steps.set(dr.steps||"auto"); ui.style.set(STRUCTURES.some(s=>s.id===dr.style)?dr.style:"auto"); ui.voice.set(VOICES.some(v=>v.id===dr.voice)?dr.voice:"auto"); }
 $("#hookTopic").value=store.get("hookTopic","");
 setLen(lenMin);
 renderLinked();
