@@ -188,9 +188,9 @@ a{color:var(--cyan)}
     <div class="formula">
       <span class="n">1</span><span><b>New story shape</b> each time: mystery, countdown, myth vs truth, one person's journey, ending first, follow the thread, time travel, debate, what-if, question ladder, iceberg or chapters.</span>
       <span class="n">2</span><span><b>New hook type</b>: cold open, shocking number, contradiction, confession, exact time and place, pause-and-guess…</span>
-      <span class="n">3</span><span><b>Fresh examples</b>: 70+ worlds (railways, deep sea, dabbawalas, forensics, ragas, ISRO…) rotated so recent ones aren't reused. No more cricket, gym and Elon Musk every time.</span>
+      <span class="n">3</span><span><b>Topic first</b>: at least 80% of the script is about your topic itself (facts, real cases, causes, solutions). Only 1–4 short outside examples per video, from 70+ worlds rotated so they don't repeat. No more cricket, gym and Elon Musk every time.</span>
       <span class="n">4</span><span><b>Curiosity devices</b>: a question planted early and answered late, a mid-video twist, a teased number, cliffhangers that change form.</span>
-      <span class="n">5</span><span><b>Memory</b>: the app remembers the examples used in your last scripts and tells the AI not to repeat them.</span>
+      <span class="n">5</span><span><b>Memory</b>: the app remembers the outside examples used in your last scripts and tells the AI not to repeat them.</span>
     </div>
   </div>
 </section>
@@ -302,7 +302,7 @@ a{color:var(--cyan)}
     <div class="btns" style="margin-top:0">
       <button class="btn small ghost" id="exportAll">⬇ Back up all scripts (.txt)</button>
     </div>
-    <p class="hint">Kahani Studio v1.4.0</p>
+    <p class="hint">Kahani Studio v1.4.1</p>
   </div>
 </section>
 
@@ -627,13 +627,16 @@ function makePlan(o){
   return {
     structure:struct.id, steps:String(n),
     hook:pickFresh(HOOKS,1,"vRecentHook",6)[0],
-    worlds:pickFresh(WORLDS,Math.min(10,nNum+3),"vRecentWorld",40),
+    exMax:exBudget(L.m),
+    worlds:pickFresh(WORLDS,exBudget(L.m)+2,"vRecentWorld",40),
     devices:pickFresh(DEVICES,L.short?1:2,"vRecentDevice",4),
     ending:pickFresh(ENDINGS,1,"vRecentEnding",2)[0],
     avoid:store.get("vRecentExamples",[]).slice(0,40),
     seed:Math.random().toString(36).slice(2,8)
   };
 }
+/* how many outside-world examples a script may use: few, so the topic stays the star */
+function exBudget(m){ return m<=3?1: m<=8?2: m<=15?3: 4; }
 function structOf(plan){ return STRUCTURES.find(s=>s.id===(plan&&plan.structure))||STRUCTURES[0]; }
 /* after a script is made, remember its examples so the next scripts don't repeat them */
 function rememberExamples(list){
@@ -644,19 +647,25 @@ function rememberExamples(list){
 
 const SYSTEM = `You are a top video-essay scriptwriter for faceless YouTube channels: only a voiceover plays, while the screen shows fast-changing visuals (movie-like/stock clips, AI images, big bold serif text cards).
 
-Your scripts are famous because NO TWO OF THEM FEEL THE SAME. Each request gives you a STORY SHAPE, a HOOK TYPE, EXAMPLE WORLDS and CURIOSITY DEVICES chosen just for that video. Follow them exactly; they exist so this script does not look like the last one.
+Your scripts are famous for two things: the TOPIC is always the star, and NO TWO SCRIPTS FEEL THE SAME. Each request gives you a STORY SHAPE, a HOOK TYPE, a few OPTIONAL EXAMPLE WORLDS and CURIOSITY DEVICES chosen just for that video; they exist so this script does not look like the last one.
+
+CONTENT FIRST (most important rule):
+- At least 80% of the voiceover must be about the topic itself: what is really happening, why it happens, real facts and data, real cases, places and people directly connected to the topic, who is affected and how, what can be done. The viewer must finish the video understanding the topic deeply, not remembering a list of side stories.
+- Real cases from inside the topic (e.g. for water scarcity: a city that actually ran dry) are CONTENT, not outside examples. Use them freely.
+- Outside examples (an analogy or story from a different world) are seasoning, not the meal. Use them only where they make a hard point instantly clear, keep each one to 2–3 short lines, and always connect it straight back to the topic in the next line. Most sections should have NO outside example. Never stack two examples in a row.
+- Every section must teach one clear new thing about the topic. If a section has more example than insight, cut the example.
 
 ALWAYS TRUE, whatever the shape:
 - The first line must stop the scroll. NEVER start with greetings, the channel name or an intro.
 - Curiosity drives everything: every line has one job — make the viewer need the next line. Open loops are opened early and closed late.
 - Concrete beats abstract: real places, ages, times, prices, sounds, objects. Show scenes, don't lecture.
 - If the creator gave their own story, tell THAT story in first person, dramatically, without inventing new facts, and place it where it fits the shape best. If no story was given, never invent a fake personal story for the creator; use a true story of a real person or event, or a clearly hypothetical scene ("Imagine a girl who…").
-- Examples must be fresh and unexpected. Take them only from the EXAMPLE WORLDS given, each world at most once. Prefer little-known but true stories over famous ones.
+- When you do use an outside example, make it fresh and unexpected: take it from the EXAMPLE WORLDS given (pick the ones that fit the topic best, skip the rest). Prefer little-known but true stories over famous ones.
 - Do not repeat a pattern inside the script: each section must be built differently (one opens with a scene, one with a number, one with a question to the viewer, one with a quote, one with a comparison…). Vary sentence rhythm and section length too.
 - Never use these overused examples unless the creator asks for them: ${OVERUSED}.
 - Never use these tired lines or anything close to them: ${BANNED_LINES}.
 - Use exact numbers only for true / widely accepted facts. If unsure, don't give a number.
-- Something new every 20–30 seconds: a fact, a scene, a twist, a tone change or a question.
+- Something new every 20–30 seconds, mostly about the topic: a fact, a real case, a scene, a twist or a question to the viewer.
 - Only one CTA, at the end, short and linked to the content.
 - With every voiceover line give a "visual" note: what to show — a B-roll/stock clip description, an AI image idea, or a big text card (which words). Keep visuals short and easy to shoot or generate. Never name copyrighted movies; describe the scene instead.
 
@@ -668,10 +677,10 @@ function planText(plan,short){
 ${st.flow(plan.steps)}
 ${short?"It's a Short: keep it very tight, merge set-up sections into 1–2 lines and move fast.":""}
 HOOK TYPE: ${plan.hook}. (If the topic already gives an opening hook, use that hook instead.)
-EXAMPLE WORLDS (take examples only from these, each at most once; you don't have to use all): ${plan.worlds.join("; ")}.
+OUTSIDE EXAMPLES: at most ${plan.exMax||2} in the WHOLE script (fewer is fine, zero is fine). If you use one, pick it from these worlds, whichever fits the topic best: ${plan.worlds.join("; ")}. Everything else is the topic itself.
 CURIOSITY DEVICES to use: ${plan.devices.map((d,i)=>(i+1)+") "+d).join(" ")}
 ENDING: ${plan.ending}, then the CTA.
-${plan.avoid&&plan.avoid.length?"Recent scripts on this channel already used these examples, so do NOT use them again: "+plan.avoid.join("; ")+".":""}
+${plan.avoid&&plan.avoid.length?"Recent scripts on this channel already used these outside examples, so do NOT use them again as analogies: "+plan.avoid.join("; ")+".":""}
 Variation code: ${plan.seed} (this script must not resemble any other).`;
 }
 
@@ -696,7 +705,7 @@ Return this JSON:
     {"key":"s1","name":"short, specific section name that fits the story shape (e.g. 'Clue 2: The missing water', 'Stop 3: The godown', '1990: The first crack') — not generic labels","lines":[{"vo":"voiceover line","visual":"visual note"}]},
     ... one object per section, in the order of the story shape
   ],
-  "examples_used": ["very short name of every real person, event, case or example used, e.g. 'Dabbawalas of Mumbai', 'Apollo 13'"]
+  "examples_used": ["very short name of each OUTSIDE example used (analogies from other worlds only, not the topic's own facts or cases), e.g. 'Dabbawalas of Mumbai', 'Apollo 13'"]
 }
 Each line has 1–3 short sentences.`;
 }
@@ -706,9 +715,9 @@ function sectionPrompt(script,sec,extra){
   const plan=script.opts&&script.opts.plan;
   return `Here is the JSON of a full video script:
 ${JSON.stringify({topic:script.topic, big_idea:script.big_idea, sections:script.sections.map(s=>({key:s.key,name:s.name,lines:s.lines}))})}
-${plan?("Its story shape is "+structOf(plan).name+". Example worlds for this script: "+plan.worlds.join("; ")+"."):""}
+${plan?("Its story shape is "+structOf(plan).name+". Outside examples are rare in this script (at most "+(plan.exMax||2)+" in the whole video, from: "+plan.worlds.join("; ")+")."):""}
 
-Rewrite ONLY the "${sec.name}" section (key: ${sec.key}) and make it better and more curious — connected to the rest of the script, but don't copy the pattern of the other sections, and don't reuse an example already used elsewhere in the script.${extra?(" Special instruction from the creator (this wins over every other rule): "+extra):""}
+Rewrite ONLY the "${sec.name}" section (key: ${sec.key}) and make it better and more curious — connected to the rest of the script, but don't copy the pattern of the other sections. At least 80% of it must be about the topic itself (facts, real cases, causes, effects); add an outside example only if it makes the point much clearer, keep it to 2–3 lines, and never reuse one already used elsewhere in the script.${extra?(" Special instruction from the creator (this wins over every other rule): "+extra):""}
 Language: ${LANG[lang]}
 Return only this JSON: {"name":"section name","lines":[{"vo":"...","visual":"..."}]}`;
 }
