@@ -80,3 +80,17 @@ class LogicTest {
         assertEquals(44100, Wav.resample(back, 44100).rate)
     }
 }
+
+class TtsModelTest {
+    @Test fun legacyDetection() {
+        assertTrue(com.gk.toonstudio.tts.GeminiTts.isLegacy("gemini-2.5-flash-preview-tts"))
+        assertTrue(com.gk.toonstudio.tts.GeminiTts.isLegacy("gemini-3.1-flash-tts-preview"))
+        assertTrue(!com.gk.toonstudio.tts.GeminiTts.isLegacy("gemini-3.8-flash-tts"))
+        assertTrue(!com.gk.toonstudio.tts.GeminiTts.isLegacy("gemini-4-flash-tts"))
+    }
+
+    @Test fun picksNewestFullModel() {
+        val m = listOf("gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview", "gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts")
+        assertEquals("gemini-3.8-flash-tts", com.gk.toonstudio.tts.GeminiTts.pickLatest(m))
+    }
+}

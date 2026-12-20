@@ -96,9 +96,19 @@ fun CharacterPreview(spec: CharacterSpec, modifier: Modifier, emotion: String = 
     }
 }
 
-fun copyText(ctx: Context, label: String, text: String) {
+/** Clipboard mein copy karta hai. Fail hone par false (tab Share use karein). */
+fun copyText(ctx: Context, label: String, text: String): Boolean = try {
     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     cm.setPrimaryClip(ClipData.newPlainText(label, text))
+    true
+} catch (e: Exception) {
+    false
+}
+
+/** Text ko seedha kisi app (Claude, Gemini, ChatGPT, WhatsApp...) mein bhejta hai. */
+fun shareText(ctx: Context, text: String) {
+    val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+    runCatching { ctx.startActivity(Intent.createChooser(i, "Send prompt to").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
 fun pasteText(ctx: Context): String {

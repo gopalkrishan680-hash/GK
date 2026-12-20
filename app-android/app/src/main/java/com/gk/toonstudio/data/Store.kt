@@ -13,7 +13,7 @@ import java.io.File
 
 data class AppSettings(
     val apiKey: String = "",
-    val ttsModel: String = "gemini-2.5-flash-preview-tts",
+    val ttsModel: String = com.gk.toonstudio.tts.GeminiTts.DEFAULT_MODEL,
     val gapSeconds: Float = 21f,
     val engine: String = "gemini",
     val vertical: Boolean = false,
@@ -49,7 +49,9 @@ class SettingsStore(ctx: Context) {
 
     fun load() = AppSettings(
         apiKey = p.getString("apiKey", "") ?: "",
-        ttsModel = p.getString("ttsModel", null) ?: AppSettings().ttsModel,
+        // purane (band ho chuke) 2.5 / 3.1 TTS models apne aap naye model par
+        ttsModel = (p.getString("ttsModel", null) ?: AppSettings().ttsModel)
+            .let { if (com.gk.toonstudio.tts.GeminiTts.isLegacy(it)) AppSettings().ttsModel else it },
         gapSeconds = p.getFloat("gapSeconds", 21f),
         engine = p.getString("engine", "gemini") ?: "gemini",
         vertical = p.getBoolean("vertical", false),

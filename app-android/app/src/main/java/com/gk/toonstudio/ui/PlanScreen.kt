@@ -52,34 +52,34 @@ fun PlanScreen(vm: MainViewModel, modifier: Modifier) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text("📋 Plan", fontSize = 24.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(16.dp, 14.dp, 16.dp, 2.dp))
 
-        SectionCard("AI ka jawab yahan paste karo") {
+        SectionCard("Paste the AI reply here") {
             OutlinedTextField(raw, { raw = it }, Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 220.dp),
-                label = { Text("Poora JSON jawab") }, textStyle = androidx.compose.ui.text.TextStyle(fontSize = 11.sp))
+                label = { Text("Full JSON reply") }, textStyle = androidx.compose.ui.text.TextStyle(fontSize = 11.sp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                OutlinedButton(onClick = { raw = pasteText(ctx) }) { Text("Clipboard se paste") }
-                Button(enabled = raw.isNotBlank(), onClick = { if (vm.importPlan(raw)) raw = "" }) { Text("Plan banao ✨") }
+                OutlinedButton(onClick = { raw = pasteText(ctx) }) { Text("Paste from clipboard") }
+                Button(enabled = raw.isNotBlank(), onClick = { if (vm.importPlan(raw)) raw = "" }) { Text("Create plan ✨") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { vm.loadDemo() }) { Text("Demo plan try karo") }
-                TextButton(onClick = { showProjects = true }) { Text("Purane projects") }
+                TextButton(onClick = { vm.loadDemo() }) { Text("Try demo plan") }
+                TextButton(onClick = { showProjects = true }) { Text("Old projects") }
             }
         }
 
         val p = vm.project
         if (p == null) {
-            Text("Abhi koi plan nahi. Script tab se prompt copy karo ya demo try karo.", Modifier.padding(16.dp), color = Color.Gray)
+            Text("No plan yet. Copy a prompt from the Script tab or try the demo.", Modifier.padding(16.dp), color = Color.Gray)
             return@Column
         }
         val plan = p.plan
         val chars = vm.charMap()
         SectionCard(plan.title.get(vm.settings.onScreenLang).ifBlank { p.topic }) {
             Text("${plan.scenes.size} scenes • ${plan.scenes.sumOf { it.lines.size }} lines • voice: ${plan.voiceLanguage}", fontSize = 13.sp, color = Color.Gray)
-            if (vm.pendingNewChars.isNotEmpty()) Text("🆕 Library mein jude: " + vm.pendingNewChars.joinToString { it.name }, color = Color(0xFF2B8A3E))
+            if (vm.pendingNewChars.isNotEmpty()) Text("🆕 Added to library: " + vm.pendingNewChars.joinToString { it.name }, color = Color(0xFF2B8A3E))
             vm.planIssues.take(8).forEach { Text("⚠️ $it", fontSize = 12.sp, color = Color(0xFFE8590C)) }
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { vm.tab = 3 }) { Text("Studio mein chalo →") }
-                OutlinedButton(onClick = { copyText(ctx, "plan", vm.planJson()); vm.toast = "Plan JSON copy hua" }) { Text("JSON copy") }
+                Button(onClick = { vm.tab = 3 }) { Text("Go to Studio →") }
+                OutlinedButton(onClick = { copyText(ctx, "plan", vm.planJson()); vm.toast = "Plan JSON copied" }) { Text("JSON copy") }
             }
         }
         plan.scenes.forEachIndexed { si, sc ->
@@ -114,12 +114,12 @@ fun PlanScreen(vm: MainViewModel, modifier: Modifier) {
         }, onClose = { editing = null })
     }
 
-    if (showProjects) AlertDialog(onDismissRequest = { showProjects = false }, confirmButton = { TextButton(onClick = { showProjects = false }) { Text("Band") } },
+    if (showProjects) AlertDialog(onDismissRequest = { showProjects = false }, confirmButton = { TextButton(onClick = { showProjects = false }) { Text("Close") } },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                 val fmt = SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault())
                 val list = vm.projects.list()
-                if (list.isEmpty()) Text("Koi project nahi")
+                if (list.isEmpty()) Text("No projects")
                 list.forEach { pr ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).clickable { vm.openProject(pr); showProjects = false }) {
@@ -147,7 +147,7 @@ private fun LineEditor(vm: MainViewModel, ln: Line, onSave: (Line) -> Unit, onCl
         dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(who, { who = it }, label = { Text("Kaun bolega (id): " + vm.characters.joinToString(", ") { it.id }) })
+                OutlinedTextField(who, { who = it }, label = { Text("Speaker (id): " + vm.characters.joinToString(", ") { it.id }) })
                 OutlinedTextField(say, { say = it }, label = { Text("Voice text (say)") })
                 OutlinedTextField(tone, { tone = it }, label = { Text("Tone") })
                 OutlinedTextField(emotion, { emotion = it }, label = { Text("Emotion: " + com.gk.toonstudio.render.Emotions.all.joinToString(", ")) })
@@ -155,7 +155,7 @@ private fun LineEditor(vm: MainViewModel, ln: Line, onSave: (Line) -> Unit, onCl
                 OutlinedTextField(en, { en = it }, label = { Text("Caption English") })
                 OutlinedTextField(hi, { hi = it }, label = { Text("Caption Hindi") })
                 OutlinedTextField(hg, { hg = it }, label = { Text("Caption Hinglish") })
-                Text("Voice text badla to sirf is line ki awaaz dobara banegi.", fontSize = 11.sp, color = Color.Gray)
+                Text("If you change the voice text, only this line's voice is regenerated.", fontSize = 11.sp, color = Color.Gray)
             }
         })
 }

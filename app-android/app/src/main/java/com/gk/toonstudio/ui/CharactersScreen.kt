@@ -59,10 +59,10 @@ fun CharactersScreen(vm: MainViewModel, modifier: Modifier) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(6.dp)) {
                 Text("🧠 Characters", fontSize = 24.sp, fontWeight = FontWeight.Black)
-                Text("Ye characters har video mein same rehte hain. Naam/awaaz badalne ke liye character par dabao.", fontSize = 13.sp, color = Color.Gray)
+                Text("These characters stay the same in every video. Tap a character to change its name or voice.", fontSize = 13.sp, color = Color.Gray)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                    Button(onClick = { creating = true }) { Text("+ Naya character") }
-                    OutlinedButton(onClick = { copyText(ctx, "characters", vm.lib.exportAll()); vm.toast = "Saare characters copy hue (backup)" }) { Text("Backup") }
+                    Button(onClick = { creating = true }) { Text("+ New character") }
+                    OutlinedButton(onClick = { copyText(ctx, "characters", vm.lib.exportAll()); vm.toast = "All characters copied (backup)" }) { Text("Backup") }
                     OutlinedButton(onClick = { importing = true }) { Text("Restore") }
                 }
             }
@@ -84,13 +84,13 @@ fun CharactersScreen(vm: MainViewModel, modifier: Modifier) {
         var txt by remember { mutableStateOf("") }
         AlertDialog(onDismissRequest = { importing = false }, confirmButton = {
             Button(onClick = {
-                runCatching { vm.lib.importAll(txt) }.onSuccess { vm.saveCharacter(vm.characters.first()); vm.toast = "$it characters aaye"; importing = false }
+                runCatching { vm.lib.importAll(txt) }.onSuccess { vm.saveCharacter(vm.characters.first()); vm.toast = "$it characters restored"; importing = false }
                     .onFailure { vm.toast = "Restore fail: ${it.message}" }
             }) { Text("Restore") }
         }, text = {
             Column {
-                OutlinedTextField(txt, { txt = it }, Modifier.heightIn(max = 300.dp), label = { Text("Backup JSON paste karo") })
-                TextButton(onClick = { txt = pasteText(ctx) }) { Text("Clipboard se paste") }
+                OutlinedTextField(txt, { txt = it }, Modifier.heightIn(max = 300.dp), label = { Text("Paste backup JSON") })
+                TextButton(onClick = { txt = pasteText(ctx) }) { Text("Paste from clipboard") }
             }
         })
     }
@@ -118,11 +118,11 @@ private fun CharacterDialog(vm: MainViewModel, c0: CharacterSpec, close: () -> U
                     }
                 }
                 Text("id: ${c.id}", fontSize = 11.sp, color = Color.Gray)
-                OutlinedTextField(c.name, { c = c.copy(name = it) }, label = { Text("Naam") })
-                OutlinedTextField(c.personality, { c = c.copy(personality = it) }, label = { Text("Personality (AI script mein use hoti hai)") })
+                OutlinedTextField(c.name, { c = c.copy(name = it) }, label = { Text("Name") })
+                OutlinedTextField(c.personality, { c = c.copy(personality = it) }, label = { Text("Personality (used by the AI script)") })
                 OutlinedTextField(c.catchphrase, { c = c.copy(catchphrase = it) }, label = { Text("Catchphrase") })
                 Spacer(Modifier.height(8.dp))
-                Text("Awaaz (Gemini voice)", fontWeight = FontWeight.SemiBold)
+                Text("Voice (Gemini)", fontWeight = FontWeight.SemiBold)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(onClick = { voiceMenu = true }) { Text("🔊 ${c.voice.name}") }
                     DropdownMenu(voiceMenu, { voiceMenu = false }) {
@@ -131,9 +131,9 @@ private fun CharacterDialog(vm: MainViewModel, c0: CharacterSpec, close: () -> U
                     Spacer(Modifier.width(8.dp))
                     TextButton(enabled = !vm.testingVoice, onClick = {
                         vm.testVoice(c) { f -> runCatching { MediaPlayer().apply { setDataSource(f.absolutePath); prepare(); start(); setOnCompletionListener { it.release() } } } }
-                    }) { Text(if (vm.testingVoice) "…" else "▶ Suno") }
+                    }) { Text(if (vm.testingVoice) "…" else "▶ Listen") }
                 }
-                OutlinedTextField(c.voice.style, { c = c.copy(voice = c.voice.copy(style = it)) }, label = { Text("Awaaz ka andaaz") })
+                OutlinedTextField(c.voice.style, { c = c.copy(voice = c.voice.copy(style = it)) }, label = { Text("Voice style") })
                 Text("Phone (offline) voice: pitch ${"%.2f".format(c.voice.pitch)}", fontSize = 12.sp)
                 Slider(c.voice.pitch, { c = c.copy(voice = c.voice.copy(pitch = it)) }, valueRange = 0.6f..1.6f)
                 Text("Speed ${"%.2f".format(c.voice.rate)}", fontSize = 12.sp)
@@ -150,21 +150,22 @@ private fun NewCharacterDialog(vm: MainViewModel, close: () -> Unit) {
     var parsed by remember { mutableStateOf<CharacterSpec?>(null) }
     AlertDialog(onDismissRequest = close,
         confirmButton = {
-            Button(enabled = parsed != null, onClick = { parsed?.let { vm.saveCharacter(it); vm.toast = "${it.name} library mein jud gaya" }; close() }) { Text("Library mein jodo") }
+            Button(enabled = parsed != null, onClick = { parsed?.let { vm.saveCharacter(it); vm.toast = "${it.name} added to library" }; close() }) { Text("Add to library") }
         },
         dismissButton = { TextButton(onClick = close) { Text("Cancel") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("1. Character ka idea likho", fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(idea, { idea = it }, label = { Text("jaise: Samosa villain, garam aur tel se bhara") })
-                Button(enabled = idea.isNotBlank(), onClick = { copyText(ctx, "character prompt", Prompts.characterPrompt(idea, vm.characters)); vm.toast = "Prompt copy hua. Claude mein paste karo (SVG shapes mein sabse achha)." }) {
-                    Text("Prompt copy karo")
+                Text("1. Describe the character idea", fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(idea, { idea = it }, label = { Text("e.g. Samosa villain, hot and oily") })
+                Button(enabled = idea.isNotBlank(), onClick = { copyText(ctx, "character prompt", Prompts.characterPrompt(idea, vm.characters)); vm.toast = "Prompt copied. Paste it into Claude (best at SVG shapes)." }) {
+                    Text("Copy prompt")
                 }
+                OutlinedButton(enabled = idea.isNotBlank(), onClick = { shareText(ctx, Prompts.characterPrompt(idea, vm.characters)) }) { Text("Share prompt to AI app") }
                 Row { TextButton(onClick = { openUrl(ctx, "https://claude.ai/new") }) { Text("Claude") }; TextButton(onClick = { openUrl(ctx, "https://gemini.google.com/app") }) { Text("Gemini") }; TextButton(onClick = { openUrl(ctx, "https://chatgpt.com/") }) { Text("ChatGPT") } }
                 Spacer(Modifier.height(8.dp))
-                Text("2. Jawab (JSON) paste karo", fontWeight = FontWeight.SemiBold)
+                Text("2. Paste the reply (JSON)", fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(raw, { raw = it; parsed = runCatching { PlanParser.parseCharacter(it) }.getOrNull() }, Modifier.heightIn(max = 160.dp), label = { Text("JSON") })
-                TextButton(onClick = { raw = pasteText(ctx); parsed = runCatching { PlanParser.parseCharacter(raw) }.getOrNull(); if (parsed == null) vm.toast = "JSON samajh nahi aaya" }) { Text("Clipboard se paste") }
+                TextButton(onClick = { raw = pasteText(ctx); parsed = runCatching { PlanParser.parseCharacter(raw) }.getOrNull(); if (parsed == null) vm.toast = "Could not read the JSON" }) { Text("Paste from clipboard") }
                 parsed?.let {
                     Text("3. Preview: ${it.name}", fontWeight = FontWeight.SemiBold)
                     CharacterPreview(it, Modifier.fillMaxWidth().height(170.dp), talking = true)

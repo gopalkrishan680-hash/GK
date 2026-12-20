@@ -101,17 +101,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (Topics.durations[durationIdx].shorts != settings.vertical) {
             updateSettings(settings.copy(vertical = Topics.durations[durationIdx].shorts))
         }
-        toast = "Plan taiyaar: ${plan.scenes.size} scenes, ${plan.scenes.sumOf { it.lines.size }} lines" +
-            (if (pendingNewChars.isNotEmpty()) ". Naye characters: ${pendingNewChars.joinToString { it.name }}" else "")
+        toast = "Plan ready: ${plan.scenes.size} scenes, ${plan.scenes.sumOf { it.lines.size }} lines" +
+            (if (pendingNewChars.isNotEmpty()) ". New characters: ${pendingNewChars.joinToString { it.name }}" else "")
         true
     } catch (e: Exception) {
-        toast = "Plan samajh nahi aaya: ${e.message?.take(160)}"
+        toast = "Could not read the plan: ${e.message?.take(160)}"
         false
     }
 
     fun loadDemo() {
         val raw = ctx.assets.open("demo_plan.json").bufferedReader().use { it.readText() }
-        customTopic = "Demo: 30 din roz 3L paani"
+        customTopic = "Demo: 3L water daily for 30 days"
         importPlan(raw)
     }
 
@@ -140,14 +140,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     var testingVoice by mutableStateOf(false)
     fun testVoice(c: CharacterSpec, onReady: (File) -> Unit) {
-        if (settings.apiKey.isBlank()) { toast = "Pehle Settings mein API key daalein"; return }
+        if (settings.apiKey.isBlank()) { toast = "Add your API key in Settings first"; return }
         testingVoice = true
         viewModelScope.launch {
             try {
                 val f = File(ctx.cacheDir, "voice_test.wav")
                 withContext(Dispatchers.IO) {
                     val pcm = GeminiTts(settings.apiKey.trim(), settings.ttsModel.trim()).speak(
-                        if (c.catchphrase.isNotBlank()) c.catchphrase else "Namaste! Main ${c.name} hoon.", c.voice.name, c.voice.style, "", "hinglish")
+                        if (c.catchphrase.isNotBlank()) c.catchphrase else "Namaste! I am ${c.name}.", c.voice.name, c.voice.style, "", "hinglish")
                     Wav.write(f, pcm)
                 }
                 onReady(f)
@@ -175,14 +175,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         voiceRunning = true
         voiceJob = viewModelScope.launch {
             try {
+                ensureLatestModel()
                 val jobs = voices.jobs(p.plan, charMap(), settings.voice())
                 voices.generate(p.plan, jobs, settings.voice(), { d, t, m -> voiceDone = d; voiceTotal = t; voiceMsg = m }, onlyKeys)
-                voiceMsg = "Saari awaazein taiyaar ✔"
+                voiceMsg = "All voices ready ✔"
                 previewMix = null
             } catch (e: kotlinx.coroutines.CancellationException) {
-                voiceMsg = "Roka gaya. Dobara dabane par wahin se shuru hoga."
+                voiceMsg = "Stopped. Press again to resume where it left off."
             } catch (e: Exception) {
-                voiceMsg = "Ruk gaya: ${e.message}"
+                voiceMsg = "Stopped: ${e.message}"
             } finally {
                 voiceRunning = false; refreshVoiceStatus()
             }
@@ -234,7 +235,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun export() {
         val p = project ?: return
         if (exportProgress != null) return
-        exportProgress = 0f; exportStatus = "Audio mix ho raha hai…"
+        exportProgress = 0f; exportStatus = "Mixing audio…"
         viewModelScope.launch {
             try {
                 val out = File(projects.folder(p.id), "video_${System.currentTimeMillis()}.mp4")
@@ -243,7 +244,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val tl = Timeline.build(p.plan, charMap(), clips(), st)
                     val files = voices.ready(voices.jobs(p.plan, charMap(), settings.voice()))
                     val audio = Mixer.mix(tl, files, settings.mix())
-                    exportStatus = "Video ban raha hai… (app khula rakhein)"
+                    exportStatus = "Rendering video… (keep the app open)"
                     val ex = VideoExporter(FrameRenderer(tl, st), st, tl.total, audio, out)
                     exporter = ex
                     ex.run { exportProgress = it }
@@ -251,9 +252,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 lastVideo = out
                 lastVideoUri = withContext(Dispatchers.IO) { saveToGallery(out, "video/mp4", Environment.DIRECTORY_MOVIES) }
                 projects.save(p.copy(lastVideo = out.absolutePath))
-                exportStatus = "Video taiyaar ✔ Gallery (Movies/GKToonStudio) mein save hua"
+                exportStatus = "Video ready ✔ Saved to Gallery (Movies/GKToonStudio)"
             } catch (e: ExportCancelled) {
-                exportStatus = "Export roka gaya"
+                exportStatus = "Export cancelled"
             } catch (e: Throwable) {
                 exportStatus = "Export fail: ${e.message}"
             } finally {
@@ -276,7 +277,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 saveToGallery(f, "image/png", Environment.DIRECTORY_PICTURES)
             }
-            toast = if (uri != null) "Frame Pictures/GKToonStudio mein save hua" else "Save nahi ho paya"
+            toast = if (uri != null) "Frame saved to Pictures/GKToonStudio" else "Could not save"
         }
     }
 
@@ -310,8 +311,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 modelsFound = withContext(Dispatchers.IO) { GeminiTts(settings.apiKey.trim(), settings.ttsModel).listTtsModels() }
-                toast = if (modelsFound.isEmpty()) "Key sahi hai, par koi TTS model nahi mila" else "Key sahi hai ✔ ${modelsFound.size} TTS models"
+                val switched = switchToLatestIfMissing()
+                toast = when {
+                    modelsFound.isEmpty() -> "Key works, but no TTS model was found"
+                    switched != null -> "Key works ✔ Switched TTS model to $switched"
+                    else -> "Key works ✔ ${modelsFound.size} TTS models"
+                }
             } catch (e: Exception) { toast = e.message }
+        }
+    }
+
+    /** Agar chuna hua model key par available nahi, to sabse naya TTS model chun lo. */
+    private fun switchToLatestIfMissing(): String? {
+        if (modelsFound.isEmpty() || settings.ttsModel in modelsFound) return null
+        val best = GeminiTts.pickLatest(modelsFound) ?: return null
+        updateSettings(settings.copy(ttsModel = best))
+        return best
+    }
+
+    private suspend fun ensureLatestModel() {
+        if (settings.engine != "gemini" || settings.apiKey.isBlank()) return
+        runCatching {
+            modelsFound = withContext(Dispatchers.IO) { GeminiTts(settings.apiKey.trim(), settings.ttsModel).listTtsModels() }
+            switchToLatestIfMissing()?.let { voiceMsg = "Using latest TTS model: $it" }
         }
     }
 

@@ -51,7 +51,7 @@ fun StudioScreen(vm: MainViewModel, modifier: Modifier) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text("🎥 Studio", fontSize = 24.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(16.dp, 14.dp, 16.dp, 2.dp))
         if (p == null) {
-            Text("Pehle Plan tab mein plan paste karo (ya demo try karo).", Modifier.padding(16.dp), color = Color.Gray)
+            Text("First paste a plan in the Plan tab (or try the demo).", Modifier.padding(16.dp), color = Color.Gray)
             return@Column
         }
         Text(p.plan.title.get(vm.settings.onScreenLang).ifBlank { p.topic }, Modifier.padding(horizontal = 16.dp), fontWeight = FontWeight.SemiBold)
@@ -60,20 +60,20 @@ fun StudioScreen(vm: MainViewModel, modifier: Modifier) {
         SectionCard("1. Voiceovers (${if (vm.settings.engine == "gemini") "Google AI Studio" else "Phone TTS"})") {
             val frac = if (vm.voiceTotal > 0) vm.voiceDone.toFloat() / vm.voiceTotal else 0f
             LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth())
-            Text("${vm.voiceDone} / ${vm.voiceTotal} lines taiyaar", fontSize = 13.sp)
+            Text("${vm.voiceDone} / ${vm.voiceTotal} lines ready", fontSize = 13.sp)
             if (vm.voiceMsg.isNotBlank()) Text(vm.voiceMsg, fontSize = 12.sp, color = Color(0xFF5F3DC4))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (vm.voiceRunning) OutlinedButton(onClick = { vm.stopVoices() }) { Text("Roko") }
-                else Button(enabled = vm.voiceDone < vm.voiceTotal, onClick = { vm.generateVoices() }) { Text("Saari awaazein banao") }
+                if (vm.voiceRunning) OutlinedButton(onClick = { vm.stopVoices() }) { Text("Stop") }
+                else Button(enabled = vm.voiceDone < vm.voiceTotal, onClick = { vm.generateVoices() }) { Text("Generate all voices") }
             }
-            if (vm.settings.engine == "gemini") Text("Har character apni Gemini voice mein bolta hai. Free key par limit hoti hai, isliye app beech mein rukti hai (Settings mein gap badal sakte ho). Bina awaaz ke bhi preview chal jaata hai.",
+            if (vm.settings.engine == "gemini") Text("Each character speaks in its own Gemini voice. Free keys have limits, so the app pauses between lines (change the gap in Settings). Preview works even without voices.",
                 fontSize = 11.sp, color = Color.Gray)
         }
 
         // ----------------------------------------------- options
         SectionCard("2. Captions & screen text") {
             val s = vm.settings
-            SwitchRow("Captions dikhao", s.captionsOn) { vm.updateSettings(s.copy(captionsOn = it)) }
+            SwitchRow("Show captions", s.captionsOn) { vm.updateSettings(s.copy(captionsOn = it)) }
             if (s.captionsOn) LangPicker(s.captionLang) { vm.updateSettings(s.copy(captionLang = it)) }
             SwitchRow("On-screen text (numbers, labels, charts)", s.onScreenOn) { vm.updateSettings(s.copy(onScreenOn = it)) }
             if (s.onScreenOn) LangPicker(s.onScreenLang) { vm.updateSettings(s.copy(onScreenLang = it)) }
@@ -88,16 +88,16 @@ fun StudioScreen(vm: MainViewModel, modifier: Modifier) {
         SectionCard("3. Preview") { PreviewPlayer(vm) }
 
         // ----------------------------------------------- export
-        SectionCard("4. MP4 banao") {
+        SectionCard("4. Make MP4") {
             val prog = vm.exportProgress
             if (prog != null) {
                 LinearProgressIndicator(progress = { prog }, modifier = Modifier.fillMaxWidth())
                 Text("${(prog * 100).toInt()}%  ${vm.exportStatus}", fontSize = 12.sp)
-                OutlinedButton(onClick = { vm.cancelExport() }) { Text("Roko") }
+                OutlinedButton(onClick = { vm.cancelExport() }) { Text("Stop") }
             } else {
-                Button(onClick = { vm.export() }, modifier = Modifier.fillMaxWidth()) { Text("🎬 Video export karo") }
+                Button(onClick = { vm.export() }, modifier = Modifier.fillMaxWidth()) { Text("🎬 Export video") }
                 if (vm.exportStatus.isNotBlank()) Text(vm.exportStatus, fontSize = 12.sp)
-                if (vm.voiceDone < vm.voiceTotal) Text("⚠️ ${vm.voiceTotal - vm.voiceDone} lines ki awaaz abhi nahi bani. Unki jagah khamoshi hogi.", fontSize = 12.sp, color = Color(0xFFE8590C))
+                if (vm.voiceDone < vm.voiceTotal) Text("⚠️ ${vm.voiceTotal - vm.voiceDone} lines have no voice yet. They will be silent.", fontSize = 12.sp, color = Color(0xFFE8590C))
             }
             vm.lastVideo?.let { f ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -114,8 +114,8 @@ fun StudioScreen(vm: MainViewModel, modifier: Modifier) {
             Text(y.description, fontSize = 12.sp, color = Color.DarkGray)
             Text(y.tags.joinToString(", ") { "#$it" }, fontSize = 11.sp, color = Color.Gray)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { copyText(ctx, "yt", "${y.title}\n\n${y.description}\n\n${y.tags.joinToString(" ") { "#" + it.replace(" ", "") }}"); vm.toast = "Copy hua" }) { Text("Copy") }
-                OutlinedButton(onClick = { copyText(ctx, "thumb", Prompts.thumbnailPrompt(p.plan)); vm.toast = "Thumbnail prompt copy hua (Gemini / ChatGPT image ke liye)" }) { Text("Thumbnail prompt") }
+                OutlinedButton(onClick = { copyText(ctx, "yt", "${y.title}\n\n${y.description}\n\n${y.tags.joinToString(" ") { "#" + it.replace(" ", "") }}"); vm.toast = "Copied" }) { Text("Copy") }
+                OutlinedButton(onClick = { copyText(ctx, "thumb", Prompts.thumbnailPrompt(p.plan)); vm.toast = "Thumbnail prompt copied (for Gemini / ChatGPT image)" }) { Text("Thumbnail prompt") }
             }
         }
         Spacer(Modifier.height(24.dp))
@@ -157,8 +157,8 @@ private fun PreviewPlayer(vm: MainViewModel) {
 
     val r = renderer
     if (r == null || tl == null) {
-        Button(enabled = !vm.preparing, onClick = { buildPreview() }) { Text(if (vm.preparing) "Taiyaar ho raha hai…" else "▶ Preview banao") }
-        Text("Jo awaazein ban chuki hain wo preview mein sunai dengi.", fontSize = 11.sp, color = Color.Gray)
+        Button(enabled = !vm.preparing, onClick = { buildPreview() }) { Text(if (vm.preparing) "Preparing…" else "▶ Build preview") }
+        Text("Voices that are already generated will play in the preview.", fontSize = 11.sp, color = Color.Gray)
         return
     }
     val aspect = st.width.toFloat() / st.height
@@ -176,7 +176,7 @@ private fun PreviewPlayer(vm: MainViewModel) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = { playing = !playing }) { Text(if (playing) "⏸ Pause" else "▶ Play") }
         OutlinedButton(enabled = !vm.preparing, onClick = { playing = false; buildPreview() }) { Text("Refresh") }
-        OutlinedButton(onClick = { vm.exportThumbnail(t) }) { Text("Frame save") }
+        OutlinedButton(onClick = { vm.exportThumbnail(t) }) { Text("Save frame") }
     }
 }
 

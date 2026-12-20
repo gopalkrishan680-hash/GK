@@ -44,9 +44,28 @@ object GeminiVoices {
     )
 }
 
-class TtsException(msg: String, val retryAfterSec: Int? = null, val fatal: Boolean = false) : Exception(msg)
+class TtsException(
+    msg: String,
+    val retryAfterSec: Int? = null,
+    val fatal: Boolean = false,
+    val modelMissing: Boolean = false,
+    val badRequestBody: String? = null,
+) : Exception(msg)
 
-class GeminiTts(private val apiKey: String, private val model: String) {
+class GeminiTts(private val apiKey: String, val model: String) {
+    companion object {
+        const val DEFAULT_MODEL = "gemini-3.8-flash-tts"
+
+        /** 2.5 / 3.1 jaise purane models jo style text ke andar lete the. */
+        fun isLegacy(m: String) = Regex("gemini-(1|2|3\\.[0-7])[.-]").containsMatchIn(m)
+
+        /** Key par mile TTS models mein se sabse naya (lite aur preview ko kam tarjeeh). */
+        fun pickLatest(models: List<String>): String? = models.maxByOrNull { m ->
+            val v = Regex("gemini-(\\d+(?:\\.\\d+)?)").find(m)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
+            v * 100 - (if ("lite" in m) 5 else 0) - (if ("preview" in m) 2 else 0) - (if ("pro" in m) 1 else 0)
+        }
+    }
+
     private val json = Json { ignoreUnknownKeys = true }
 
     fun langNote(lang: String) = when (lang.lowercase()) {
@@ -55,16 +74,39 @@ class GeminiTts(private val apiKey: String, private val model: String) {
         else -> "natural Hinglish (Hindi mixed with English words) with an Indian accent"
     }
 
-    /** Ek line bolwata hai. Lautata hai mono PCM. */
+    /** Style ki ek line: character ka andaaz + tone + language. */
+    fun styleFor(style: String, tone: String, lang: String) = buildString {
+        append(style.ifBlank { "a friendly cartoon character" })
+        if (tone.isNotBlank()) append(", ").append(tone)
+        append(", speaking ").append(langNote(lang))
+    }
+
+    /**
+     * Ek line bolwata hai. Lautata hai mono PCM.
+     * Gemini 3.8+ TTS text ko shabd-ba-shabd padhta hai, isliye style "speechMetadata" mein jaata hai.
+     * Purane models (2.5 / 3.1) ke liye style text ke aage likha jaata hai.
+     */
     fun speak(text: String, voice: String, style: String, tone: String, lang: String): Pcm {
-        val instruction = buildString {
-            append("Speak as ").append(style.ifBlank { "a friendly cartoon character" })
-            if (tone.isNotBlank()) append(", ").append(tone)
-            append(", in ").append(langNote(lang)).append(". Read only the line after the colon: ")
-            append(text)
+        val st = styleFor(style, tone, lang)
+        return try {
+            request(text, voice, st, legacy = isLegacy(model))
+        } catch (e: TtsException) {
+            // agar server speechMetadata nahi samjha, purane tareeke se ek baar aur
+            if (!isLegacy(model) && e.badRequestBody?.contains("speechMetadata", ignoreCase = true) == true) request(text, voice, st, legacy = true)
+            else throw e
+        }
+    }
+
+    private fun request(text: String, voice: String, style: String, legacy: Boolean): Pcm {
+        val part = buildJsonObject {
+            if (legacy) put("text", "Speak as $style. Read only the line after the colon: $text")
+            else {
+                put("text", text)
+                putJsonObject("speechMetadata") { put("style", style) }
+            }
         }
         val body = buildJsonObject {
-            putJsonArray("contents") { add(buildJsonObject { putJsonArray("parts") { add(buildJsonObject { put("text", instruction) }) } }) }
+            putJsonArray("contents") { add(buildJsonObject { put("role", "user"); putJsonArray("parts") { add(part) } }) }
             putJsonObject("generationConfig") {
                 put("responseModalities", buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive("AUDIO")) })
                 putJsonObject("speechConfig") {
@@ -76,18 +118,19 @@ class GeminiTts(private val apiKey: String, private val model: String) {
         if (code == 429) {
             val retry = Regex("\"retryDelay\"\\s*:\\s*\"(\\d+)").find(resp)?.groupValues?.get(1)?.toIntOrNull()
             val daily = resp.contains("PerDay", ignoreCase = true)
-            throw TtsException(if (daily) "Aaj ki free limit khatam (429). Kal phir try karein ya billing on karein." else "Rate limit (429), thoda ruk kar dobara.", retry ?: 30, fatal = daily)
+            throw TtsException(if (daily) "Daily free limit reached (429). Try again tomorrow or enable billing." else "Rate limit (429), retrying after a pause.", retry ?: 30, fatal = daily)
         }
-        if (code == 400 || code == 401 || code == 403) throw TtsException("API key / model galat lagta hai ($code): ${resp.take(300)}", fatal = true)
-        if (code == 404) throw TtsException("Model '$model' nahi mila. Settings mein model badlein.", fatal = true)
+        if (code == 404) throw TtsException("Model '$model' not found. Tap 'Check key' in Settings to pick the latest model.", fatal = true, modelMissing = true)
+        if (code == 400) throw TtsException("Request rejected (400): ${resp.take(300)}", fatal = true, badRequestBody = resp)
+        if (code == 401 || code == 403) throw TtsException("API key looks wrong ($code): ${resp.take(300)}", fatal = true)
         if (code !in 200..299) throw TtsException("Server error $code: ${resp.take(200)}", retryAfterSec = 10)
         val root = json.parseToJsonElement(resp).jsonObject
-        val part = root["candidates"]?.jsonArray?.firstOrNull()?.jsonObject?.get("content")?.jsonObject
+        val inline = root["candidates"]?.jsonArray?.firstOrNull()?.jsonObject?.get("content")?.jsonObject
             ?.get("parts")?.jsonArray?.firstOrNull { (it as JsonObject).containsKey("inlineData") }?.jsonObject?.get("inlineData")?.jsonObject
-            ?: throw TtsException("Jawab mein audio nahi mila: ${resp.take(200)}", retryAfterSec = 5)
-        val mime = part["mimeType"]?.jsonPrimitive?.content ?: "audio/L16;rate=24000"
+            ?: throw TtsException("No audio in the response: ${resp.take(200)}", retryAfterSec = 5)
+        val mime = inline["mimeType"]?.jsonPrimitive?.content ?: "audio/L16;rate=24000"
         val rate = Regex("rate=(\\d+)").find(mime)?.groupValues?.get(1)?.toIntOrNull() ?: 24000
-        val bytes = java.util.Base64.getDecoder().decode(part["data"]!!.jsonPrimitive.content)
+        val bytes = java.util.Base64.getDecoder().decode(inline["data"]!!.jsonPrimitive.content)
         return Wav.fromRawLE(bytes, rate)
     }
 
@@ -135,7 +178,7 @@ class DeviceTts(private val ctx: Context) {
     }
 
     suspend fun speak(text: String, lang: String, pitch: Float, rate: Float, out: File): Pcm {
-        val t = tts ?: throw TtsException("Phone TTS shuru nahi hua", fatal = true)
+        val t = tts ?: throw TtsException("Phone TTS did not start", fatal = true)
         t.language = if (lang.lowercase() == "english") Locale("en", "IN") else Locale("hi", "IN")
         t.setPitch(pitch); t.setSpeechRate(rate)
         val id = UUID.randomUUID().toString()
@@ -148,7 +191,7 @@ class DeviceTts(private val ctx: Context) {
             out.parentFile?.mkdirs()
             t.synthesizeToFile(text, null, out, id)
         }
-        if (!ok) throw TtsException("Phone TTS fail hua")
+        if (!ok) throw TtsException("Phone TTS failed")
         return Wav.read(out)
     }
 
@@ -160,7 +203,7 @@ data class VoiceJob(val key: String, val line: Line, val spec: CharacterSpec?, v
 data class VoiceSettings(
     val engine: String = "gemini",
     val apiKey: String = "",
-    val model: String = "gemini-2.5-flash-preview-tts",
+    val model: String = GeminiTts.DEFAULT_MODEL,
     /** do requests ke beech kam se kam itne second (free tier ki limit ke liye) */
     val gapSeconds: Float = 21f,
 )
@@ -201,10 +244,10 @@ class VoiceGenerator(private val ctx: Context, private val cacheDir: File) {
         val todo = jobs.filter { (onlyKeys == null || it.key in onlyKeys) && (onlyKeys != null || !fileFor(it).exists()) }
         val total = jobs.size
         var done = jobs.size - todo.size
-        onProgress(done, total, if (todo.isEmpty()) "Saari awaazein pehle se taiyaar hain" else "Shuru…")
-        val device = if (vs.engine == "device") DeviceTts(ctx).also { if (!it.init()) throw TtsException("Phone par TTS engine nahi mila", fatal = true) } else null
+        onProgress(done, total, if (todo.isEmpty()) "All voices are already ready" else "Starting…")
+        val device = if (vs.engine == "device") DeviceTts(ctx).also { if (!it.init()) throw TtsException("No TTS engine found on this phone", fatal = true) } else null
         val gem = if (vs.engine == "gemini") {
-            if (vs.apiKey.isBlank()) throw TtsException("Settings mein Google AI Studio API key daalein", fatal = true)
+            if (vs.apiKey.isBlank()) throw TtsException("Add your Google AI Studio API key in Settings", fatal = true)
             GeminiTts(vs.apiKey.trim(), vs.model.trim())
         } else null
         var lastCall = 0L
@@ -217,8 +260,8 @@ class VoiceGenerator(private val ctx: Context, private val cacheDir: File) {
                     try {
                         val pcm = if (gem != null) {
                             val wait = (vs.gapSeconds * 1000).toLong() - (System.currentTimeMillis() - lastCall)
-                            if (wait > 0 && lastCall > 0) { onProgress(done, total, "Free limit ke liye ${wait / 1000}s ruk rahe hain…"); delay(wait) }
-                            onProgress(done, total, "$who bol raha hai…")
+                            if (wait > 0 && lastCall > 0) { onProgress(done, total, "Waiting ${wait / 1000}s for the free limit…"); delay(wait) }
+                            onProgress(done, total, "$who is speaking…")
                             lastCall = System.currentTimeMillis()
                             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                 gem.speak(job.line.say, v?.name ?: "Puck", v?.style ?: "", job.line.tone, plan.voiceLanguage)
@@ -233,17 +276,17 @@ class VoiceGenerator(private val ctx: Context, private val cacheDir: File) {
                         if (e.fatal || attempt >= 4) throw e
                         attempt++
                         val sec = e.retryAfterSec ?: 15
-                        onProgress(done, total, "${e.message} (${sec}s baad dobara)")
+                        onProgress(done, total, "${e.message} (retrying in ${sec}s)")
                         delay(sec * 1000L)
                     } catch (e: java.io.IOException) {
                         if (attempt >= 4) throw TtsException("Internet problem: ${e.message}", fatal = true)
                         attempt++
-                        onProgress(done, total, "Internet problem, 10s baad dobara…")
+                        onProgress(done, total, "Internet problem, retrying in 10s…")
                         delay(10000)
                     }
                 }
                 done++
-                onProgress(done, total, "$done / $total taiyaar")
+                onProgress(done, total, "$done / $total ready")
             }
         } finally {
             device?.shutdown()

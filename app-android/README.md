@@ -1,5 +1,7 @@
 # GK Toon Studio (Android)
 
+App ka interface English mein hai. Ye guide Hinglish mein hai.
+
 Phone par cartoon-organ wali explainer videos banane ki app: alag-alag characters, har character ki apni awaaz, captions aur on-screen text. Video banana poori tarah free hai. Sirf voiceover ke liye Google AI Studio ki free API key chahiye, aur uski bhi zaroorat nahi agar phone ki offline awaaz chal jaaye.
 
 ![Characters](docs/characters.png)
@@ -10,11 +12,11 @@ Phone par cartoon-organ wali explainer videos banane ki app: alag-alag character
 
 | Tab | Kya hota hai |
 |---|---|
-| **1. Script** | ~1,800 ready topics (search, category, "Surprise me") ya apna topic. Duration chuno (30s Short se 10 min tak). Story format chuno (14 formats: Courtroom, Breaking News, Quiz Show, Detective, Day-by-Day...). Har baar naya **twist** aur **humour style** milta hai, taaki video repeat na lage. **Prompt Copy karo** dabao. |
+| **1. Script** | ~1,800 ready topics (search, category, "Surprise me") ya apna topic. Duration chuno (30s Short se 10 min tak). Story format chuno (14 formats: Courtroom, Breaking News, Quiz Show, Detective, Day-by-Day...). Har baar naya **twist** aur **humour style** milta hai, taaki video repeat na lage. **Copy prompt** dabao, ya **Share prompt** se seedha Claude/Gemini/ChatGPT app mein bhejo. |
 | (bahar) | Prompt ko **Claude / Gemini / ChatGPT** mein paste karo. Wo poora plan JSON mein deta hai (scenes, dialogue, emotions, actions, charts, captions teeno languages mein, YouTube title/tags). |
-| **2. Plan** | Jawab paste karo, **Plan banao** dabao. App plan check karti hai, galtiyan batati hai, aur script mein naye characters hon to unhe library mein jod deti hai. Kisi bhi line ko tap karke edit kar sakte ho. |
-| **3. Characters** | Saare characters zinda preview ke saath. Har ek ki Gemini voice, awaaz ka andaaz, personality aur catchphrase badal sakte ho. **+ Naya character** se aur jod sakte ho (neeche dekho). Backup/Restore bhi hai. |
-| **4. Studio** | **Saari awaazein banao**: har line uske character ki awaaz mein ban jaati hai. Captions aur on-screen text ko on/off karo, aur har ek ki language alag chuno (Hindi / English / Hinglish). Preview dekho, phir **Video export karo**: MP4 Gallery mein `Movies/GKToonStudio` mein save hota hai. YouTube title/description/tags aur thumbnail prompt bhi copy ho jaate hain. |
+| **2. Plan** | Jawab paste karo, **Create plan** dabao. App plan check karti hai, galtiyan batati hai, aur script mein naye characters hon to unhe library mein jod deti hai. Kisi bhi line ko tap karke edit kar sakte ho. |
+| **3. Characters** | Saare characters zinda preview ke saath. Har ek ki Gemini voice, awaaz ka andaaz, personality aur catchphrase badal sakte ho. **+ New character** se aur jod sakte ho (neeche dekho). Backup/Restore bhi hai. |
+| **4. Studio** | **Generate all voices**: har line uske character ki awaaz mein ban jaati hai. Captions aur on-screen text ko on/off karo, aur har ek ki language alag chuno (Hindi / English / Hinglish). Preview dekho, phir **Export video**: MP4 Gallery mein `Movies/GKToonStudio` mein save hota hai. YouTube title/description/tags aur thumbnail prompt bhi copy ho jaate hain. |
 | **5. Settings** | API key, TTS model, request gap, 16:9/9:16, 720p/1080p, title card, outro, sound effects, channel watermark, background music. |
 
 ## Characters ka design: sabse achha tarika
@@ -31,9 +33,9 @@ Isse milta hai:
 - Sab free aur offline.
 
 **Naya character kaise jodein:**
-1. Characters tab mein **+ Naya character** dabao. Idea likho, jaise "Samosa villain".
-2. **Prompt copy karo** dabao aur prompt **Claude** mein paste karo. SVG shapes banane mein Claude sabse achha hai, par Gemini aur ChatGPT bhi chalenge.
-3. Jawab mein mila JSON wapas app mein paste karo. Preview check karo, phir **Library mein jodo** dabao.
+1. Characters tab mein **+ New character** dabao. Idea likho, jaise "Samosa villain".
+2. **Copy prompt** (ya **Share prompt to AI app**) dabao aur prompt **Claude** mein paste karo. SVG shapes banane mein Claude sabse achha hai, par Gemini aur ChatGPT bhi chalenge.
+3. Jawab mein mila JSON wapas app mein paste karo. Preview check karo, phir **Add to library** dabao.
 
 Ab ye character har aane wali video ke prompt mein apne aap shaamil hoga. Script ko koi naya character chahiye ho to AI usse plan ke `newCharacters` mein bana deta hai, aur app use library mein jod deti hai.
 
@@ -59,8 +61,10 @@ Pehle se 13 original characters hain, plus ek narrator:
 ## Voiceover (Google AI Studio)
 
 1. https://aistudio.google.com/apikey par free API key banao.
-2. Settings mein key daalo aur **Key check karo** dabao. Isse wo TTS models bhi dikhte hain jo aapki key par chalte hain.
-3. Har character ki apni Gemini voice hai (30 voices mein se). Har line ke saath uska tone bhi bheja jaata hai, jaise "angrily, fast".
+2. Settings mein key daalo aur **Check key** dabao. Isse wo TTS models bhi dikhte hain jo aapki key par chalte hain.
+3. Default model **`gemini-3.8-flash-tts`** hai. Sasta option **`gemini-3.8-flash-lite-tts`** hai. Purane 2.5 / 3.1 models band ho chuke hain; phone par save hua purana model apne aap naye model par badal jaata hai. Voices banane se pehle app check karti hai ki model aapki key par available hai; na ho to latest TTS model khud chun leti hai.
+4. Gemini 3.8 text ko shabd-ba-shabd padhta hai, isliye character ka style aur tone `speechMetadata.style` field mein bheja jaata hai, text ke andar nahi.
+5. Har character ki apni Gemini voice hai (30 voices mein se). Har line ke saath uska tone bhi bheja jaata hai, jaise "angrily, fast".
 
 **Free tier ki limit:** free key par per-minute aur per-day limit hoti hai. Isliye app:
 - har request ke beech gap rakhti hai (default 21 sec),

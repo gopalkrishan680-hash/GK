@@ -181,7 +181,7 @@ object PlanParser {
         var s = raw.trim()
         s = s.replace(Regex("^```[a-zA-Z]*\\s*"), "").replace(Regex("```\\s*$"), "")
         val a = s.indexOf('{'); val b = s.lastIndexOf('}')
-        if (a < 0 || b <= a) throw IllegalArgumentException("JSON nahi mila. Poora jawab copy karke paste karein.")
+        if (a < 0 || b <= a) throw IllegalArgumentException("No JSON found. Copy the full reply and paste it.")
         return s.substring(a, b + 1)
             .replace('“', '"').replace('”', '"')
     }
@@ -194,14 +194,14 @@ object PlanParser {
     fun check(plan: Plan, known: Set<String>): List<String> {
         val issues = ArrayList<String>()
         val ids = known + plan.newCharacters.map { it.id }
-        if (plan.scenes.isEmpty()) issues.add("Plan mein koi scene nahi hai")
+        if (plan.scenes.isEmpty()) issues.add("The plan has no scenes")
         plan.scenes.forEachIndexed { si, sc ->
-            if (sc.lines.isEmpty()) issues.add("Scene ${si + 1} mein koi line nahi")
+            if (sc.lines.isEmpty()) issues.add("Scene ${si + 1} has no lines")
             sc.lines.forEachIndexed { li, ln ->
-                if (ln.who !in ids) issues.add("Scene ${si + 1}, line ${li + 1}: character '${ln.who}' library mein nahi (narrator ki awaaz lagegi)")
-                if (ln.say.isBlank()) issues.add("Scene ${si + 1}, line ${li + 1}: 'say' khali hai")
+                if (ln.who !in ids) issues.add("Scene ${si + 1}, line ${li + 1}: character '${ln.who}' is not in the library (narrator voice will be used)")
+                if (ln.say.isBlank()) issues.add("Scene ${si + 1}, line ${li + 1}: 'say' is empty")
             }
-            sc.cast.filter { it !in ids }.forEach { issues.add("Scene ${si + 1}: cast mein '$it' nahi mila") }
+            sc.cast.filter { it !in ids }.forEach { issues.add("Scene ${si + 1}: cast member '$it' not found") }
         }
         return issues
     }

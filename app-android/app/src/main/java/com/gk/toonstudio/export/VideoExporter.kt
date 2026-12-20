@@ -23,7 +23,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 
-class ExportCancelled : Exception("Export roka gaya")
+class ExportCancelled : Exception("Export cancelled")
 
 /**
  * Frames (Canvas) + audio ko MP4 (H.264 + AAC) mein badalta hai, poori tarah phone par.
@@ -95,7 +95,7 @@ class VideoExporter(
             }
         }
         enc.stop(); enc.release()
-        return Pair(outFmt ?: throw IllegalStateException("AAC format nahi mila"), samples)
+        return Pair(outFmt ?: throw IllegalStateException("AAC format not found"), samples)
     }
 
     private fun encodeVideo(muxer: MediaMuxer, aFormat: MediaFormat, aSamples: List<Sample>, progress: (Float) -> Unit) {
