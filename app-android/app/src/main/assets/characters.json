@@ -1,0 +1,221 @@
+[
+  {
+    "id": "narrator", "name": "Sutradhar", "nameHi": "सूत्रधार", "role": "Narrator (screen par nahi dikhta)",
+    "personality": "Calm, warm storyteller voice that sets up scenes and explains facts clearly.",
+    "invisible": true,
+    "voice": {"name": "Charon", "style": "a warm, calm documentary narrator", "pitch": 0.95, "rate": 1.0}
+  },
+  {
+    "id": "dimag", "name": "Dimag", "nameHi": "दिमाग", "role": "Brain - the know-it-all professor",
+    "personality": "Smart, a little sarcastic, over-thinker, loves facts and numbers, panics when sugar or sleep is low. Wears round glasses.",
+    "catchphrase": "Logic samjho, logic!",
+    "body": "M20,82 C6,82 2,62 12,54 C2,44 9,26 25,27 C28,12 48,9 54,20 C62,9 83,13 83,28 C97,30 101,50 90,58 C99,71 88,86 74,82 C66,92 46,92 40,84 C34,90 21,90 20,82 Z",
+    "fill": "#F4A6C4",
+    "details": [
+      {"path": "M50,21 C46,27 53,31 49,38"},
+      {"path": "M24,40 C29,35 34,42 39,37"},
+      {"path": "M62,34 C67,29 72,37 78,32"},
+      {"path": "M13,62 C18,60 21,66 26,64"},
+      {"path": "M76,66 C80,62 85,67 88,64"},
+      {"path": "M40,84 C44,79 50,82 52,86"}
+    ],
+    "face": {"x": 50, "y": 58, "size": 1.0, "eyeStyle": "round", "blush": false},
+    "limbs": {"armY": 62, "armLX": 9, "armRX": 91, "legY": 86, "legLX": 40, "legRX": 60},
+    "accessory": "glasses", "accessoryColor": "#3B2E5A",
+    "voice": {"name": "Iapetus", "style": "a smart, slightly sarcastic young professor who talks fast", "pitch": 1.05, "rate": 1.08},
+    "builtIn": true
+  },
+  {
+    "id": "dil", "name": "Dil", "nameHi": "दिल", "role": "Heart - the filmy, emotional one",
+    "personality": "Dramatic, emotional, talks like a Bollywood hero, beats faster when excited or scared, very loyal to everyone.",
+    "catchphrase": "Dhak dhak!",
+    "body": "M50,92 C30,78 6,62 8,38 C10,20 30,12 42,22 C46,25 49,29 50,32 C51,29 54,25 58,22 C70,12 90,20 92,38 C94,62 70,78 50,92 Z",
+    "fill": "#EF4B5F",
+    "details": [
+      {"path": "M40,21 C38,14 39,8 42,4 L49,4 C47,10 47,16 48,25 Z", "fill": "#C9364B", "stroke": "#8E1F33"},
+      {"path": "M23,32 C20,38 20,44 22,48", "stroke": "#FFB3BD", "width": 3}
+    ],
+    "face": {"x": 50, "y": 50, "size": 1.0, "eyeStyle": "oval", "blush": true},
+    "limbs": {"armY": 50, "armLX": 12, "armRX": 88, "legY": 80, "legLX": 41, "legRX": 59},
+    "accessory": "none",
+    "voice": {"name": "Puck", "style": "a dramatic, emotional Bollywood hero, expressive and upbeat", "pitch": 1.0, "rate": 1.0},
+    "builtIn": true
+  },
+  {
+    "id": "liver", "name": "Liver Bhai", "nameHi": "लिवर भाई", "role": "Liver - the hardworking big brother",
+    "personality": "Mehnati, always overworked cleaning toxins, grumbles about fried food and sugar but forgives everyone. Wears a sweat headband.",
+    "catchphrase": "Main hi saaf karunga, hamesha ki tarah!",
+    "body": "M8,48 C8,26 30,18 55,22 C76,25 95,28 96,39 C97,47 85,53 72,63 C60,73 45,85 30,85 C14,85 8,67 8,48 Z",
+    "fill": "#A9395B",
+    "details": [
+      {"path": "M54,24 C50,40 48,60 44,80", "stroke": "#7E2342", "width": 2},
+      {"path": "M18,40 C20,34 25,31 30,30", "stroke": "#C8607F", "width": 3}
+    ],
+    "face": {"x": 38, "y": 50, "size": 1.0, "eyeStyle": "oval", "blush": false},
+    "limbs": {"armY": 55, "armLX": 9, "armRX": 82, "legY": 82, "legLX": 28, "legRX": 46},
+    "accessory": "headband", "accessoryColor": "#F2C14E",
+    "voice": {"name": "Algenib", "style": "a hardworking, tired but kind elder brother with a gravelly voice", "pitch": 0.9, "rate": 0.97},
+    "builtIn": true
+  },
+  {
+    "id": "pet", "name": "Pet", "nameHi": "पेट", "role": "Stomach - the foodie",
+    "personality": "Always hungry, foodie, loves samosa and jalebi, gets acidity and complains loudly, funny and lazy.",
+    "catchphrase": "Kuch khaane ko milega?",
+    "body": "M60,6 L72,6 L72,30 C88,36 96,52 90,68 C84,86 62,94 44,90 C31,87 20,94 11,88 C4,83 8,75 16,75 C24,75 26,69 24,62 C20,44 34,28 50,28 C54,28 58,29 60,30 Z",
+    "fill": "#F7A94B",
+    "details": [
+      {"path": "M60,8 L72,8", "stroke": "#B8701D", "width": 2},
+      {"path": "M34,40 C40,34 48,33 54,35", "stroke": "#FFD08F", "width": 3}
+    ],
+    "face": {"x": 56, "y": 58, "size": 1.0, "eyeStyle": "round", "blush": true},
+    "limbs": {"armY": 62, "armLX": 22, "armRX": 91, "legY": 88, "legLX": 44, "legRX": 64},
+    "accessory": "none",
+    "voice": {"name": "Umbriel", "style": "a lazy, funny foodie with an easy-going, chubby voice", "pitch": 0.92, "rate": 0.95},
+    "builtIn": true
+  },
+  {
+    "id": "kidney", "name": "Kidney Didi", "nameHi": "किडनी दीदी", "role": "Kidney - the clean-freak filter",
+    "personality": "Strict about cleanliness, counts every glass of water, scolds everyone like a caring elder sister.",
+    "catchphrase": "Paani piyo, paani!",
+    "body": "M30,14 C56,4 82,20 84,46 C86,72 70,93 46,91 C25,89 11,73 15,58 C18,49 31,50 33,45 C35,40 27,38 23,34 C17,26 20,17 30,14 Z",
+    "fill": "#D9566F",
+    "details": [
+      {"path": "M70,30 C74,36 76,42 76,48", "stroke": "#F08DA0", "width": 3}
+    ],
+    "face": {"x": 55, "y": 55, "size": 0.95, "eyeStyle": "oval", "blush": true},
+    "limbs": {"armY": 60, "armLX": 16, "armRX": 85, "legY": 88, "legLX": 42, "legRX": 60},
+    "accessory": "bow", "accessoryColor": "#5BC0F8",
+    "voice": {"name": "Leda", "style": "a strict but caring elder sister, crisp and clear", "pitch": 1.1, "rate": 1.02},
+    "builtIn": true
+  },
+  {
+    "id": "phephde", "name": "Phephde", "nameHi": "फेफड़े", "role": "Lungs - the calm yoga twins",
+    "personality": "Calm, breathe slowly, yoga lovers, cough dramatically near smoke or pollution, speak in a soft breezy way.",
+    "catchphrase": "Saans lo... aur chhodo.",
+    "body": "M46,30 C30,22 9,40 9,66 C9,85 22,93 34,91 C44,89 46,80 46,70 Z M54,30 C70,22 91,40 91,66 C91,85 78,93 66,91 C56,89 54,80 54,70 Z M45,6 L55,6 L55,34 L45,34 Z",
+    "fill": "#F7A7A6",
+    "details": [
+      {"path": "M45,12 L55,12 M45,18 L55,18 M45,24 L55,24", "stroke": "#C97272", "width": 1.6},
+      {"path": "M20,50 C17,58 17,66 19,72", "stroke": "#FFD0CF", "width": 3}
+    ],
+    "face": {"x": 50, "y": 62, "size": 1.05, "eyeStyle": "sleepy", "blush": true},
+    "limbs": {"armY": 64, "armLX": 9, "armRX": 91, "legY": 88, "legLX": 34, "legRX": 66},
+    "accessory": "none",
+    "voice": {"name": "Aoede", "style": "a calm, breezy yoga teacher, soft and soothing", "pitch": 1.05, "rate": 0.95},
+    "builtIn": true
+  },
+  {
+    "id": "daant", "name": "Daantu", "nameHi": "दांतू", "role": "Tooth - the cheerful kid",
+    "personality": "Cheerful kid, hates sweets sticking to him, loves brushing, scared of the dentist, very innocent.",
+    "catchphrase": "Chamakta rahun main!",
+    "body": "M20,20 C20,8 38,6 50,12 C62,6 80,8 80,20 C82,40 78,56 74,70 C72,82 70,94 62,94 C55,94 56,78 50,76 C44,78 45,94 38,94 C30,94 28,82 26,70 C22,56 18,40 20,20 Z",
+    "fill": "#FBFBF6", "outline": "#7F8CA3",
+    "details": [
+      {"path": "M30,18 C32,15 36,14 40,15", "stroke": "#FFFFFF", "width": 3}
+    ],
+    "face": {"x": 50, "y": 42, "size": 0.9, "eyeStyle": "round", "blush": true},
+    "limbs": {"armY": 46, "armLX": 21, "armRX": 79, "legY": 92, "legLX": 38, "legRX": 62, "legLength": 18},
+    "accessory": "none",
+    "voice": {"name": "Laomedeia", "style": "a cheerful, innocent little kid", "pitch": 1.3, "rate": 1.05},
+    "scale": 0.8,
+    "builtIn": true
+  },
+  {
+    "id": "aant", "name": "Aantu", "nameHi": "आंतू", "role": "Intestines - the gossip",
+    "personality": "Talkative gossip, knows every secret of digestion, loves fibre and curd, gets dramatic with junk food.",
+    "catchphrase": "Ek baat bataun?",
+    "body": "M16,32 C16,14 84,14 84,32 L84,74 C84,92 16,92 16,74 Z",
+    "fill": "#F39C8C",
+    "details": [
+      {"path": "M22,30 C30,22 40,30 48,24 C56,18 66,28 78,24", "stroke": "#C9685A", "width": 2.2},
+      {"path": "M20,80 C30,88 40,80 50,86 C60,92 70,82 80,84", "stroke": "#C9685A", "width": 2.2},
+      {"path": "M19,40 C14,50 24,56 19,66", "stroke": "#C9685A", "width": 2.2},
+      {"path": "M81,40 C86,50 76,56 81,66", "stroke": "#C9685A", "width": 2.2}
+    ],
+    "face": {"x": 50, "y": 55, "size": 1.0, "eyeStyle": "round", "blush": false},
+    "limbs": {"armY": 56, "armLX": 16, "armRX": 84, "legY": 88, "legLX": 38, "legRX": 62},
+    "accessory": "none",
+    "voice": {"name": "Sadachbia", "style": "a lively, talkative gossip who loves sharing secrets", "pitch": 1.08, "rate": 1.08},
+    "builtIn": true
+  },
+  {
+    "id": "pancreas", "name": "Pancreas Sir", "nameHi": "पैंक्रियास सर", "role": "Pancreas - the insulin boss",
+    "personality": "Strict manager of blood sugar, sends insulin like a boss, gets stressed and exhausted by too much sugar. Wears a cap.",
+    "catchphrase": "Insulin team, ready!",
+    "body": "M8,60 C8,45 30,40 50,42 C70,44 86,30 93,40 C99,50 86,60 70,64 C50,70 30,78 16,74 C10,72 8,66 8,60 Z",
+    "fill": "#F6CF57",
+    "details": [
+      {"path": "M20,56 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 M68,54 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 M80,48 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0", "fill": "#D8A930", "stroke": "#D8A930", "width": 1}
+    ],
+    "face": {"x": 42, "y": 57, "size": 0.85, "eyeStyle": "sharp", "blush": false},
+    "limbs": {"armY": 60, "armLX": 10, "armRX": 88, "legY": 72, "legLX": 30, "legRX": 52, "legLength": 30},
+    "accessory": "cap", "accessoryColor": "#3B6FD8",
+    "voice": {"name": "Orus", "style": "a firm, no-nonsense office boss", "pitch": 0.9, "rate": 1.0},
+    "builtIn": true
+  },
+  {
+    "id": "khoon", "name": "Khoonu", "nameHi": "खूनू", "role": "Red blood cell - the delivery boy",
+    "personality": "Fast oxygen delivery boy, always in a hurry, loves iron and water, talks like a street-smart delivery guy.",
+    "catchphrase": "Oxygen delivery, on time!",
+    "body": "M10,54 C10,28 30,18 50,18 C70,18 90,28 90,54 C90,78 70,88 50,88 C30,88 10,78 10,54 Z",
+    "fill": "#E8453C",
+    "details": [
+      {"path": "M26,54 C26,40 38,34 50,34 C62,34 74,40 74,54 C74,68 62,74 50,74 C38,74 26,68 26,54 Z", "fill": "#D23A32", "stroke": "#B32D27", "width": 1.5}
+    ],
+    "face": {"x": 50, "y": 54, "size": 0.9, "eyeStyle": "round", "blush": false},
+    "limbs": {"armY": 54, "armLX": 10, "armRX": 90, "legY": 85, "legLX": 40, "legRX": 60},
+    "accessory": "cap", "accessoryColor": "#2E9E5B",
+    "voice": {"name": "Zubenelgenubi", "style": "a fast-talking, street-smart delivery guy", "pitch": 1.05, "rate": 1.12},
+    "scale": 0.85,
+    "builtIn": true
+  },
+  {
+    "id": "cheeni", "name": "Cheeni Seth", "nameHi": "चीनी सेठ", "role": "Sugar cube - the sweet villain",
+    "personality": "Sweet-talking villain, sly and charming, tempts everyone with sweets, laughs evilly, has a curly mustache.",
+    "catchphrase": "Thoda sa meetha toh banta hai!",
+    "body": "M18,32 L54,18 L86,32 L86,80 L50,94 L18,82 Z",
+    "fill": "#FFFFFF", "outline": "#8E9AB5",
+    "details": [
+      {"path": "M18,32 L50,46 L86,32", "stroke": "#B7C0D6", "width": 2},
+      {"path": "M50,46 L50,94", "stroke": "#B7C0D6", "width": 2},
+      {"path": "M30,40 m-1.2,0 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 M70,70 m-1.2,0 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 M60,26 m-1.2,0 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0", "fill": "#DDE3F0", "stroke": "#DDE3F0", "width": 1}
+    ],
+    "face": {"x": 50, "y": 64, "size": 0.95, "eyeStyle": "sharp", "blush": false},
+    "limbs": {"armY": 60, "armLX": 18, "armRX": 86, "legY": 88, "legLX": 38, "legRX": 62},
+    "accessory": "mustache", "accessoryColor": "#3A2A20",
+    "voice": {"name": "Rasalgethi", "style": "a sly, sweet-talking villain who chuckles a lot", "pitch": 0.85, "rate": 0.95},
+    "builtIn": true
+  },
+  {
+    "id": "germu", "name": "Germu", "nameHi": "जर्मू", "role": "Germ - the troublemaker",
+    "personality": "Mischievous germ, loves dirty hands and unwashed food, cheeky and annoying, runs away from soap.",
+    "catchphrase": "Hehehe, main aa gaya!",
+    "body": "M50.0,12.2 Q50.0,12.2 54.6,18.1 Q59.3,23.9 66.5,21.4 Q73.8,18.8 74.4,26.2 Q74.9,33.5 82.5,35.1 Q90.0,36.6 86.3,43.1 Q82.7,49.5 88.1,54.7 Q93.6,59.9 86.8,63.5 Q80.0,67.0 81.6,74.2 Q83.3,81.4 75.5,80.9 Q67.8,80.4 65.1,87.2 Q62.4,94.1 56.2,89.7 Q50.0,85.3 43.8,89.7 Q37.6,94.1 34.9,87.2 Q32.2,80.4 24.5,80.9 Q16.7,81.4 18.4,74.2 Q20.0,67.0 13.2,63.5 Q6.4,59.9 11.9,54.7 Q17.3,49.5 13.7,43.1 Q10.0,36.6 17.5,35.1 Q25.1,33.5 25.6,26.2 Q26.2,18.8 33.5,21.4 Q40.7,23.9 45.4,18.1 Z",
+    "fill": "#86C94F",
+    "details": [
+      {"path": "M30,40 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0 M70,74 m-2.5,0 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M72,38 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0", "fill": "#5E9E34", "stroke": "#5E9E34", "width": 1}
+    ],
+    "face": {"x": 50, "y": 56, "size": 0.95, "eyeStyle": "sharp", "blush": false},
+    "limbs": {"armY": 58, "armLX": 12, "armRX": 88, "legY": 86, "legLX": 40, "legRX": 60, "legLength": 18},
+    "accessory": "none",
+    "voice": {"name": "Fenrir", "style": "a cheeky, mischievous troublemaker who giggles", "pitch": 1.2, "rate": 1.1},
+    "scale": 0.8,
+    "builtIn": true
+  },
+  {
+    "id": "boond", "name": "Boondi", "nameHi": "बूंदी", "role": "Water drop - the hero helper",
+    "personality": "Fresh, positive, energetic hero who rescues organs, always cheerful and encouraging.",
+    "catchphrase": "Main hoon na!",
+    "body": "M50,6 C62,28 86,48 86,66 C86,86 70,96 50,96 C30,96 14,86 14,66 C14,48 38,28 50,6 Z",
+    "fill": "#5BC0F8",
+    "details": [
+      {"path": "M28,64 C28,54 33,46 38,41", "stroke": "#C9ECFF", "width": 4}
+    ],
+    "face": {"x": 50, "y": 66, "size": 0.95, "eyeStyle": "round", "blush": true},
+    "limbs": {"armY": 66, "armLX": 15, "armRX": 85, "legY": 94, "legLX": 40, "legRX": 60, "legLength": 18},
+    "accessory": "none",
+    "voice": {"name": "Achird", "style": "a fresh, energetic and positive young hero", "pitch": 1.15, "rate": 1.05},
+    "scale": 0.85,
+    "builtIn": true
+  }
+]

@@ -1,0 +1,50 @@
+{
+  "title": {"en": "Your Organs When You Drink 3L Water Daily for 30 Days", "hi": "30 दिन रोज़ 3 लीटर पानी पीने पर आपके अंग", "hinglish": "30 Din Roz 3 Litre Paani Peene Par Aapke Organs"},
+  "voiceLanguage": "hinglish",
+  "scenes": [
+    {
+      "bg": "sky_hill",
+      "cast": ["dimag", "kidney"],
+      "onScreen": [{"text": {"en": "DAY 1", "hi": "दिन 1", "hinglish": "DAY 1"}, "sub": {"en": "the challenge begins", "hi": "चैलेंज शुरू", "hinglish": "challenge shuru"}, "style": "stat", "atLine": 0}],
+      "lines": [
+        {"who": "narrator", "say": "आज से एक नया challenge शुरू. रोज़ तीन लीटर पानी, पूरे तीस दिन.", "tone": "calm, inviting", "emotion": "neutral", "cap": {"en": "A new challenge starts today. Three litres of water daily, for thirty days.", "hi": "आज से नया चैलेंज शुरू. रोज़ तीन लीटर पानी, पूरे तीस दिन.", "hinglish": "Aaj se naya challenge shuru. Roz teen litre paani, poore tees din."}},
+        {"who": "dimag", "say": "तीन लीटर? मतलब हर घंटे bathroom? ये logic मेरी समझ से बाहर है!", "tone": "sarcastic, fast", "emotion": "confused", "action": "shrug", "target": "kidney", "fx": "question", "cap": {"en": "Three litres? A bathroom trip every hour? That logic is beyond me!", "hi": "तीन लीटर? हर घंटे बाथरूम? ये लॉजिक मेरी समझ से बाहर है!", "hinglish": "Teen litre? Har ghante bathroom? Ye logic meri samajh se bahar hai!"}},
+        {"who": "kidney", "say": "चुप रहो Dimag! मैं कब से प्यासी बैठी हूँ. पानी आएगा तो मैं सब कुछ साफ़ कर दूँगी.", "tone": "strict but caring", "emotion": "angry", "action": "point", "target": "dimag", "fx": "anger", "reactions": {"dimag": "scared"}, "cap": {"en": "Quiet, Brain! I've been thirsty for ages. Give me water and I'll clean everything.", "hi": "चुप रहो दिमाग! मैं कब से प्यासी बैठी हूँ. पानी आएगा तो सब साफ़ कर दूँगी.", "hinglish": "Chup raho Dimag! Main kab se pyaasi baithi hoon. Paani aayega to sab saaf kar dungi."}},
+        {"who": "dimag", "say": "Okay okay, Didi. Science कहता है कि मेरा लगभग पचहत्तर percent हिस्सा पानी है.", "tone": "nervous then smart", "emotion": "worried", "action": "think", "cap": {"en": "Okay okay, sis. Science says about 75 percent of me is water.", "hi": "ठीक है दीदी. साइंस कहता है मेरा लगभग 75 प्रतिशत हिस्सा पानी है.", "hinglish": "Okay okay Didi. Science kehta hai mera lagbhag 75 percent hissa paani hai."}}
+      ]
+    },
+    {
+      "bg": "inside_body",
+      "card": {"en": "DAY 7", "hi": "दिन 7", "hinglish": "DAY 7"},
+      "cast": ["khoon", "boond", "dimag"],
+      "chart": {"type": "line", "title": {"en": "Energy level", "hi": "एनर्जी लेवल", "hinglish": "Energy level"}, "values": [30, 38, 45, 52, 60, 66, 72], "labels": ["D1", "", "", "", "", "", "D7"], "unit": "", "rider": "🛵", "atLine": 1},
+      "lines": [
+        {"who": "boond", "say": "Hello दोस्तों! Boondi आ गई! अब blood पतला और flow smooth होगा.", "tone": "energetic, heroic", "emotion": "excited", "action": "cheer", "fx": "sparkle", "cap": {"en": "Hello friends! Boondi is here! Blood will flow smooth now.", "hi": "नमस्ते दोस्तों! बूंदी आ गई! अब खून आसानी से बहेगा.", "hinglish": "Hello doston! Boondi aa gayi! Ab blood smooth flow karega."}},
+        {"who": "khoon", "say": "Wah! Oxygen delivery अब double speed में. Traffic jam खत्म!", "tone": "fast, street-smart, happy", "emotion": "happy", "action": "run", "prop": "📦", "cap": {"en": "Wow! Oxygen delivery at double speed. Traffic jam over!", "hi": "वाह! ऑक्सीजन डिलीवरी अब डबल स्पीड में. ट्रैफिक जाम ख़त्म!", "hinglish": "Wah! Oxygen delivery ab double speed mein. Traffic jam khatam!"}},
+        {"who": "dimag", "say": "और मेरा focus भी बढ़ गया. सिर दर्द? कौन सा सिर दर्द?", "tone": "smug, pleased", "emotion": "smug", "action": "hips", "cap": {"en": "And my focus went up too. Headache? What headache?", "hi": "और मेरा फोकस भी बढ़ गया. सिर दर्द? कौन सा सिर दर्द?", "hinglish": "Aur mera focus bhi badh gaya. Sir dard? Kaun sa sir dard?"}}
+      ]
+    },
+    {
+      "bg": "pink_hills",
+      "card": {"en": "DAY 30", "hi": "दिन 30", "hinglish": "DAY 30"},
+      "cast": ["kidney", "dil", "pet", "dimag"],
+      "onScreen": [
+        {"text": {"en": "Glowing skin", "hi": "चमकती त्वचा", "hinglish": "Glowing skin"}, "style": "label", "on": "dil", "atLine": 1, "forLines": 2},
+        {"text": {"en": "Don't overdo it: listen to your thirst", "hi": "ज़्यादा भी नहीं: प्यास की सुनो", "hinglish": "Zyada bhi nahi: pyaas ki suno"}, "sub": {"en": "TIP", "hi": "टिप", "hinglish": "TIP"}, "emoji": "💧", "style": "tip", "atLine": 3}
+      ],
+      "lines": [
+        {"who": "kidney", "say": "तीस दिन! Stone का ख़तरा कम, और मैं एकदम fresh.", "tone": "proud, crisp", "emotion": "proud", "action": "flex", "fx": "sparkle", "cap": {"en": "Thirty days! Lower stone risk, and I feel totally fresh.", "hi": "तीस दिन! पथरी का ख़तरा कम, और मैं एकदम ताज़ा.", "hinglish": "Tees din! Stone ka khatra kam, aur main ekdum fresh."}},
+        {"who": "dil", "say": "और मेरा भी काम आसान हो गया. दिल से thank you!", "tone": "dramatic, filmy, emotional", "emotion": "love", "action": "hands_up", "fx": "hearts", "cap": {"en": "My job got easier too. Thank you from the heart!", "hi": "मेरा भी काम आसान हो गया. दिल से शुक्रिया!", "hinglish": "Mera bhi kaam aasaan ho gaya. Dil se thank you!"}},
+        {"who": "pet", "say": "Digestion भी smooth है. अब बस एक samosa मिल जाए तो...", "tone": "lazy, funny, hopeful", "emotion": "happy", "action": "hold", "prop": "🥟", "reactions": {"kidney": "angry"}, "cap": {"en": "Digestion is smooth too. Now if I could just get one samosa...", "hi": "पाचन भी बढ़िया है. अब बस एक समोसा मिल जाए तो...", "hinglish": "Digestion bhi smooth hai. Ab bas ek samosa mil jaaye to..."}},
+        {"who": "narrator", "say": "याद रखिए, पानी की सही मात्रा मौसम और मेहनत पर depend करती है. प्यास की सुनिए.", "tone": "warm, wise", "emotion": "neutral", "cap": {"en": "Remember, the right amount depends on weather and activity. Listen to your thirst.", "hi": "याद रखिए, सही मात्रा मौसम और मेहनत पर निर्भर करती है. प्यास की सुनिए.", "hinglish": "Yaad rakhiye, sahi matra mausam aur mehnat par depend karti hai. Pyaas ki suniye."}},
+        {"who": "dimag", "say": "Comment में बताओ, आप रोज़ कितना पानी पीते हो?", "tone": "playful", "emotion": "excited", "action": "point", "shot": "close", "cap": {"en": "Tell us in the comments: how much water do you drink daily?", "hi": "कमेंट में बताओ, आप रोज़ कितना पानी पीते हो?", "hinglish": "Comment mein batao, aap roz kitna paani peete ho?"}}
+      ]
+    }
+  ],
+  "youtube": {
+    "title": "30 Din Roz 3 Litre Paani Peene Par Organs Ka Haal 💧",
+    "description": "Dimag, Kidney Didi, Dil aur Pet batate hain ki 30 din tak roz paani peene se kya badalta hai. Sirf jaankari ke liye, medical salah nahi.",
+    "tags": ["water challenge", "organs cartoon", "health hindi", "30 days challenge"],
+    "thumbnailText": "3L PAANI x 30 DIN"
+  }
+}

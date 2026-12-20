@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.ToonStudio" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#FFF6EEF7</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">#FFF6EEF7</item>
+    </style>
+</resources>
