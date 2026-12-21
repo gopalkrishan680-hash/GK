@@ -139,7 +139,7 @@ audio { width: 100%; }
 .batch-h h3 { margin-right: auto; }
 pre.prompt { margin: 0; padding: 14px; font: 13px/1.55 var(--font-mono); white-space: pre-wrap; word-break: break-word; max-height: 300px; overflow: auto; }
 .batches { display: grid; gap: 14px; }
-@media (max-width: 560px) { .callout { border: 2px solid var(--accent); border-radius: var(--r); background: var(--surface); padding: 14px 16px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.callout { border: 2px solid var(--accent); border-radius: var(--r); background: var(--surface); padding: 14px 16px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .callout .big { font-family: var(--font-display); font-weight: 800; font-size: 22px; line-height: 1.2; }
 .callout .grow { flex: 1 1 260px; min-width: 0; }
 .flow { display: grid; gap: 10px; }
@@ -203,6 +203,16 @@ details summary { cursor: pointer; font-weight: 600; }
 /* layered explainer mode */
 .mode-layers .grid-only { display: none !important; }
 html:not(.mode-layers) .layers-only { display: none !important; }
+html:not(.mode-real) .real-only { display: none !important; }
+.mode-real .stick-only { display: none !important; }
+.brand .ver { font: 500 11px var(--font-mono); color: var(--muted); margin-left: 2px; align-self: flex-end; }
+.mixinfo { font-size: 12.5px; }
+.tt-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1.7fr) minmax(230px, 1fr); align-items: start; }
+@media (max-width: 760px) { .tt-grid { grid-template-columns: 1fr; } }
+#ttCv { display: block; max-width: 100%; max-height: 72vh; width: auto; height: auto; border-radius: 10px; border: 1px solid var(--line); background: #1b1e25; cursor: pointer; }
+.tt-mini { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
+#ttMini { border-radius: 6px; border: 1px solid var(--line); }
+.tt-opts { display: grid; gap: 8px; }
 .modepick { display: flex; gap: 10px; flex-wrap: wrap; }
 .modepick label { flex: 1 1 280px; display: flex; gap: 10px; align-items: flex-start; border: 2px solid var(--line); border-radius: var(--r); padding: 10px 12px; cursor: pointer; background: var(--surface); }
 .modepick label:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
@@ -238,7 +248,7 @@ html:not(.mode-layers) .layers-only { display: none !important; }
     <div class="top-row">
       <div class="brand" aria-label="Stickman Studio">
         <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="13" cy="6" r="3.6"/><path d="M13 10v8M13 12.5l-5 3.5M13 12.5l5-3M13 18l-4 6M13 18l4 6"/></svg>
-        Stickman Studio
+        Stickman Studio <small class="ver" id="appVer">v1.0.66</small>
       </div>
       <div class="grow"><input type="text" id="projTitle" placeholder="Video title" aria-label="Project title"></div>
       <div class="status" id="status"></div>
@@ -275,6 +285,7 @@ html:not(.mode-layers) .layers-only { display: none !important; }
   </div>
   <div class="modepick" role="radiogroup" aria-label="Video style">
     <label><input type="radio" name="vmode" value="layers"><div><b>Layered explainer (new)</b><span>Paper background; cut-out stickman pictures, bold keywords and icons pop in one by one exactly when they are spoken, with sound effects. You make a few "sticker sheets", the app cuts them apart and removes the white.</span></div></label>
+    <label><input type="radio" name="vmode" value="real"><div><b>Real cut-out explainer (new)</b><span>Like the layered style, but every picture is a real photo cut-out (people, objects, brands, places); only the presenter stays your stickman. The image prompts ask for realistic photos on a plain background, the stickman poses come on their own sheets, the app cuts everything out (white sticker border + soft shadow), and the animations are mixed from 1,170 styles, differently in every video.</span></div></label>
     <label><input type="radio" name="vmode" value="grid"><div><b>Grid images</b><span>One full picture per scene, made as 3×3 grids and cut by the app (the older style).</span></div></label>
   </div>
   <div class="cols">
@@ -344,41 +355,50 @@ html:not(.mode-layers) .layers-only { display: none !important; }
 <section class="step" data-panel="layers" hidden>
   <div>
     <h2>Layers: plan, pictures, look</h2>
-    <p class="lead">The video is built in <b>boards</b>: the screen clears, then pictures, keywords and icons pop in one by one on the word where they are spoken. <b>1.</b> Make the plan, <b>2.</b> make the pictures as sticker sheets (the app cuts them apart and removes the white), <b>3.</b> preview and export.</p>
+    <p class="lead">The video is built in <b>boards</b>: the screen clears, then pictures, keywords and icons pop in one by one on the word where they are spoken. <b>1.</b> Make the plan, <b>2.</b> make the pictures as sticker sheets (the app cuts them apart and removes the white), <b>3.</b> preview and export.<span class="real-only"> In the <b>real cut-out</b> style every person and object is a realistic photo (on a plain background) and only the presenter is the stickman (his poses come on their own sheets); everything is cut out and gets a white sticker border and a soft shadow.</span></p>
   </div>
   <div class="cols">
     <div class="panel">
       <h3>1 · Plan the boards</h3>
       <p class="hint" style="margin:0">The plan decides which picture, keyword or icon appears on which word. Let Gemini make it by itself, or copy the prompt into ChatGPT / Claude / Gemini and paste the reply here.</p>
       <div class="row"><input type="password" id="lGemKey" placeholder="Gemini API key (free: aistudio.google.com/apikey)" aria-label="Gemini API key" autocomplete="off" style="flex:1 1 220px"><button class="btn primary" id="lAutoPlan">Auto plan with Gemini</button></div>
-      <div class="row"><button class="btn" id="lCopyPlan">Copy plan prompt</button><button class="btn app-only" data-openapp="chatgpt">Open ChatGPT</button><button class="btn app-only" data-openapp="gemini">Open Gemini</button><button class="btn" id="lQuickPlan" title="A simple plan made in the app, without AI: the stickman + keywords">Quick plan (offline)</button></div>
+      <div class="row"><button class="btn" id="lCopyPlan">Copy plan prompt</button><button class="btn primary" id="lNextPart" hidden title="The plan does not cover the whole video yet: copy the prompt for the part that is missing">Copy next part</button><button class="btn app-only" data-openapp="chatgpt">Open ChatGPT</button><button class="btn app-only" data-openapp="gemini">Open Gemini</button><button class="btn" id="lQuickPlan" title="A simple plan made in the app, without AI: the stickman + keywords">Quick plan (offline)</button></div>
+      <p class="hint" id="lPartHint" style="margin:0" hidden></p>
       <textarea id="lPlanReply" rows="5" placeholder='Paste the reply here, e.g. {"assets": [...], "boards": [...]}' spellcheck="false"></textarea>
       <div class="row"><button class="btn primary" id="lApplyPlan">Apply plan</button><span class="hint" id="lPlanInfo"></span></div>
       <details>
         <summary>Main character and art style (go into every picture prompt)</summary>
         <div style="display:grid;gap:8px;margin-top:8px">
-          <label class="f">Main character (keep the same look everywhere)<textarea id="lHero" rows="2"></textarea></label>
-          <label class="f">Art style of the pictures<textarea id="lArt" rows="3"></textarea></label>
+          <label class="f"><span>Main character<span class="real-only"> = the stickman presenter (the only drawing in this style)</span> (keep the same look everywhere)</span><textarea id="lHero" rows="2"></textarea></label>
+          <label class="f"><span>Art style of the pictures<span class="real-only"> (the real photos; the stickman keeps the drawing style of the layered style)</span></span><textarea id="lArt" rows="3"></textarea></label>
         </div>
       </details>
     </div>
     <div class="panel">
       <h3>Look and sound</h3>
       <div class="row">
-        <label class="f">Background <select id="lBg"><option value="parchment">Old paper (parchment)</option><option value="paper">Plain paper</option><option value="white">White</option><option value="notebook">Notebook lines</option><option value="grid">Graph paper</option><option value="custom">My own picture…</option></select></label>
-        <label class="f">Pictures appear <select id="lEnter"><option value="auto">Auto (pop, slide, stamp, draw)</option><option value="pop">Pop</option><option value="slide">Slide up</option><option value="wipe">Draw in (left to right)</option><option value="fade">Fade</option></select></label>
+        <label class="f">Animation style <select id="lMix"><option value="shuffle">Mix (1,170 animations)</option><option value="classic">Classic (choose below)</option></select></label>
+        <label class="f">Keyword look <select id="lText"><option value="auto">Auto (with the mix)</option><option value="ink">Plain bold ink</option><option value="marker">Yellow marker</option><option value="box">White box</option><option value="underline">Red underline</option></select></label>
+      </div>
+      <div class="row" id="lMixRow"><button class="btn small" id="lReshuffle" title="Deal a new mix of animations, board changes, camera moves and colours">🔀 New mix</button><label class="row" style="gap:6px;margin:0"><input type="checkbox" id="lLock"> Keep this mix for the next plans</label><span class="hint mixinfo" id="lMixInfo"></span></div>
+      <div class="row">
+        <label class="f">Background <select id="lBg"><option value="parchment">Old paper (parchment)</option><option value="paper">Plain paper</option><option value="white">White</option><option value="notebook">Notebook lines</option><option value="grid">Graph paper</option><option value="mix">Colour mix (a new colour every video)</option><option value="studio">Studio grey (photos)</option><option value="dark">Dark studio (photos)</option><option value="custom">My own picture…</option></select></label>
+        <label class="f" id="lEnterLbl">Pictures appear <select id="lEnter"><option value="auto">Auto (pop, slide, stamp, draw)</option><option value="pop">Pop</option><option value="slide">Slide up</option><option value="wipe">Draw in (left to right)</option><option value="fade">Fade</option></select></label>
       </div>
       <div class="row">
-        <label class="f">Board change <select id="lTrans"><option value="cut">Clean cut (like the reference)</option><option value="pop">Quick shrink away</option><option value="fade">Fade</option><option value="slide">Slide to the next page</option></select></label>
-        <label class="f">Idle motion <select id="lIdle"><option value="subtle">Subtle breathing</option><option value="off">Still</option></select></label>
+        <label class="f" id="lTransLbl">Board change <select id="lTrans"><option value="cut">Clean cut (like the reference)</option><option value="pop">Quick shrink away</option><option value="fade">Fade</option><option value="slide">Slide to the next page</option></select></label>
+        <label class="f">Idle motion <select id="lIdle"><option value="subtle">On (gentle movement)</option><option value="off">Still</option></select></label>
       </div>
       <div class="row">
-        <label class="f">Camera <select id="lCam"><option value="on">Slow push-in on every board</option><option value="off">Still</option></select></label>
+        <label class="f">Camera <select id="lCam"><option value="on">On (slow camera move on every board)</option><option value="off">Still</option></select></label>
         <label class="f">Captions <select id="lCaps"><option value="off">Off (keywords on screen)</option><option value="on">Word by word at the bottom</option></select></label>
       </div>
       <div class="row">
         <label class="f">Sound effects <select id="sfx"><option value="on">On (pop, whoosh, ding…)</option><option value="off">Off</option></select></label>
         <label class="f">Effects volume <input type="range" id="sfxVol" min="0" max="1" step="0.05"></label>
+      </div>
+      <div class="row">
+        <label class="f">Cut-out edge <select id="lOutline"><option value="auto">Auto (real photos: white border + shadow)</option><option value="sticker">White sticker border + shadow</option><option value="shadow">Soft shadow only</option><option value="none">None</option></select></label>
       </div>
       <div class="row" id="lBgRow" hidden><button class="btn small" id="lBgPick">Choose background picture</button><span class="hint" id="lBgInfo"></span></div>
       <p class="hint" style="margin:0">Background music: choose it in <b>Preview + Export</b>. It gets quieter while the voice speaks, and fades in and out.</p>
@@ -392,6 +412,8 @@ html:not(.mode-layers) .layers-only { display: none !important; }
       <li class="app-only">When the image is ready, open it and tap <b>Share → Stickman Studio</b>, or copy it and tap <b>Paste image</b>.</li>
       <li class="touch-only web-only">Copy the image (long-press → Copy), tap its sheet (it turns yellow), then tap <b>Paste image</b>. Or save it and use <b>Choose file…</b>.</li>
       <li class="kb-only">Copy the image (right-click → Copy image), click its sheet (it turns yellow) and press <kbd>Ctrl</kbd>+<kbd>V</kbd>.</li>
+      <li class="real-only"><b>Stickman + real photos:</b> the presenter is your stickman (his poses come on their own sheets, as drawings on white); every other person and thing comes as a real photo on photo sheets. Paste each sheet into its own card.</li>
+      <li class="real-only"><b>Real brands, logos and places:</b> the plan writes their real name into the picture description (e.g. "the real Instagram app logo"). ChatGPT / Gemini sometimes still change a logo or refuse a real famous person: then click that picture and use <b>Replace…</b> with your own image, e.g. the official logo PNG (a see-through PNG is kept as it is).</li>
       <li>The app finds the pictures on the sheet, cuts them apart and removes the white background. A bad picture? Click it and use <b>Single prompt</b> + <b>Replace…</b>.</li>
     </ol>
     <div class="row">
@@ -404,6 +426,7 @@ html:not(.mode-layers) .layers-only { display: none !important; }
       <span class="hint" id="lImgInfo"></span>
     </div>
     <div class="row">
+      <label class="f real-only">Photo background in the prompts <select id="rKey"><option value="white">Plain white</option><option value="green">Green screen (best for white clothes and objects)</option></select></label>
       <label class="f">Pictures per sheet <select id="lPer"><option value="9">9 (3×3) – fewer prompts, faster</option><option value="6">6 (3×2) – each picture sharper</option></select></label>
     </div>
     <div class="drop" id="lDrop" tabindex="0" role="button"><strong>Drop several sheet images here at once</strong>They fill the empty sheets in file-name order</div>
@@ -661,7 +684,7 @@ html:not(.mode-layers) .layers-only { display: none !important; }
 <section class="step" data-panel="yt" hidden>
   <div>
     <h2>YouTube kit</h2>
-    <p class="lead">From your script: <b>3 thumbnail prompts</b> (make all three, keep the best), <b>5 titles</b>, an <b>English description</b> with chapters, <b>tags</b> in Hindi + Hinglish + English, lowercase <b>hashtags</b> and a <b>pinned comment</b>.</p>
+    <p class="lead">From your script: <b>3 thumbnail prompts</b> (realistic or Vox-style, no presenter; make all three, keep the best), <b>5 titles</b>, an <b>English description</b> with chapters, <b>tags</b> in Hindi + Hinglish + English, lowercase <b>hashtags</b>, a <b>pinned comment</b> and a <b>thumbnail maker</b> that puts big words on your picture.</p>
   </div>
   <div class="cols">
     <div class="panel">
@@ -679,6 +702,9 @@ html:not(.mode-layers) .layers-only { display: none !important; }
       <label class="f">Titles + pinned comment language <select id="ytLang"><option value="auto">Auto (like the script)</option><option value="hinglish">Hinglish (Roman)</option><option value="hi">Hindi (देवनागरी)</option><option value="en">English</option></select></label>
       <p class="hint" style="margin:0">The description is always in English; tags are a mix of Hindi, Hinglish and English; hashtags are all lowercase.</p>
       <label class="f">Channel name (optional) <input type="text" id="ytChannel" placeholder="e.g. Stickman Gyaan"></label>
+      <label class="f">Thumbnail style <select id="ytThumb"><option value="mix">Mix: 2 realistic photos + 1 Vox-style collage</option><option value="real">All realistic photos</option><option value="vox">All Vox-style collages</option></select></label>
+      <label class="f">Thumbnail words <select id="ytWords"><option value="ai">The AI writes the words into the picture</option><option value="app">No words in the picture (I add them in the thumbnail maker below)</option></select></label>
+      <p class="hint" style="margin:0">Thumbnails never show a presenter or the stickman: only the real things of the story, as a realistic photo or a Vox-style collage.</p>
       <h3 style="margin-top:6px">B · Auto with Gemini</h3>
       <div class="row"><input type="password" id="ytGemKey" placeholder="Gemini API key (free: aistudio.google.com/apikey)" aria-label="Gemini API key" autocomplete="off" style="flex:1 1 200px"><button class="btn" id="ytGem">Make with Gemini</button></div>
       <h3 style="margin-top:6px">C · Quick (offline, no AI)</h3>
@@ -688,6 +714,24 @@ html:not(.mode-layers) .layers-only { display: none !important; }
   </div>
   <p id="ytInfo" class="hint"></p>
   <div id="ytOut" style="display:grid;gap:14px"></div>
+  <div class="panel" id="ttPanel" style="margin-top:14px">
+    <h3>🖼 Thumbnail maker (offline): big words on your picture</h3>
+    <p class="hint" style="margin:0">Add the picture ChatGPT / Gemini made (or any photo), type the big words, and save a ready thumbnail PNG. No picture yet? Make a Vox-style collage from the video's own real cut-outs.</p>
+    <div class="row"><button class="btn" id="ttPick">Choose picture…</button><button class="btn" id="ttPaste">Paste</button><button class="btn" id="ttCollage" title="A Vox-style collage of the real photo cut-outs of this video (a new one on every click)">🎲 Collage from the video's pictures</button><input type="file" id="ttFile" accept="image/*" hidden></div>
+    <div class="tt-grid">
+      <div><canvas id="ttCv" width="1280" height="720" tabindex="0" role="button" aria-label="Thumbnail preview: click to choose a picture"></canvas>
+        <div class="tt-mini"><canvas id="ttMini" width="336" height="189"></canvas><span class="hint">How small it looks in the YouTube list on a phone: can you still read the words?</span></div></div>
+      <div class="tt-opts">
+        <label class="f">Big words (2–4 words; put *stars* around a word to colour it) <textarea id="ttText" rows="2" placeholder="e.g. THE *REAL* TRUTH"></textarea></label>
+        <label class="f">Place <select id="ttPos"><option value="left">Left</option><option value="right">Right</option><option value="top">Top</option><option value="bottom">Bottom</option><option value="center">Middle</option></select></label>
+        <label class="f">Look <select id="ttLook"><option value="yellow">Yellow, thick black outline</option><option value="white">White, thick black outline</option><option value="redbox">White on red boxes</option><option value="voxbar">Black on yellow bars (Vox)</option></select></label>
+        <label class="f">Size <input type="range" id="ttSize" min="60" max="140" step="5" value="100"></label>
+        <label class="row" style="gap:6px;margin:0"><input type="checkbox" id="ttShade" checked> Darken the picture behind the words</label>
+        <div class="row"><button class="btn primary" id="ttSave">⬇ Save thumbnail (PNG)</button></div>
+        <p class="hint" style="margin:0">16:9 videos: 1280×720 · 9:16 Shorts: 1080×1920. The bottom-right corner stays free: YouTube shows the video length there.</p>
+      </div>
+    </div>
+  </div>
 </section>
 </main>
 <audio id="music" loop preload="auto" hidden></audio>
@@ -764,7 +808,7 @@ const isOldSample = p => /^It was Rohan's result day\./.test(String(p.script || 
 /* ============ state ============ */
 const DEFAULTS = { title: '', aspect: '16:9', grid: 3, style: 'stickman', styleText: STYLES.stickman.text, characters: '', gutter: 'auto',
   splitLevel: 'all', minWords: 2, maxWords: 14, captions: 'bar', fit: 'auto', enhance: 'on', v: 3, capSize: 1, motion: 6, transition: 'fade', transDur: 0.15, res: 1080, fps: 30, musicVol: 0.12, anim: 'on', animAmt: 1, capWords: 'on', pics: 'images', skStyle: 'chibi', lPer: 9, lLib: 'on',
-  gemMark: 'auto', fx: 'on', fxAmt: 1, fxDoodle: 'on', fxSfx: 'on', fxVol: 0.6, gridAuto: true, mode: 'layers', lBg: 'parchment', lEnter: 'auto', lTrans: 'cut', lIdle: 'subtle', lCam: 'on', lCaps: 'off', sfx: 'on', sfxVol: 0.5, duck: 'on', dirPer: 100 };
+  gemMark: 'auto', fx: 'on', fxAmt: 1, fxDoodle: 'on', fxSfx: 'on', fxVol: 0.6, gridAuto: true, mode: 'layers', lBg: 'parchment', lEnter: 'auto', lTrans: 'cut', lIdle: 'subtle', lCam: 'on', lCaps: 'off', sfx: 'on', sfxVol: 0.5, duck: 'on', dirPer: 100, lMix: 'shuffle', lSeed: 0, lLock: false, lText: 'auto', lOutline: 'auto', rKey: 'white', ytThumb: 'mix', ytWords: 'ai' };
 try { if (matchMedia('(pointer: coarse)').matches) DEFAULTS.res = 720; } catch (_) {}   // phones: smaller, faster export
 const S = { settings: { ...DEFAULTS }, script: '', segments: [], starts: [], grids: [], overrides: {}, audioBlob: null, audioName: '', musicBlob: null, musicName: '' };
 let uid = 1;
@@ -1128,6 +1172,7 @@ document.addEventListener('paste', e => {
   const items = [...(e.clipboardData?.items || [])]; const it = items.find(i => i.kind === 'file' && i.type.startsWith('image/'));
   if (!it) return; const f = it.getAsFile(); if (!f) return;
   e.preventDefault();
+  if (curTab === 'yt') return ttLoad(f);
   if (!S.segments.length) return toast('Create scenes first');
   if (isLayers()) return lPasteBlob(f);
   const gi = pasteTarget != null && pasteTarget < batches().length ? pasteTarget : nextPending();
@@ -2611,7 +2656,7 @@ $('#loadChars').onclick = () => { const ta = $('#characters'); ta.value = (ta.va
 
 /* ============ settings binding ============ */
 const BIND = ['gemMark', 'fx', 'fxAmt', 'fxDoodle', 'fxSfx', 'fxVol', 'aspect', 'grid', 'style', 'styleText', 'characters', 'gutter', 'splitLevel', 'minWords', 'maxWords', 'captions', 'fit', 'enhance', 'capSize', 'motion', 'transition', 'transDur', 'res', 'fps', 'musicVol', 'anim', 'animAmt', 'capWords', 'pics', 'skStyle',
-  'lBg', 'lEnter', 'lTrans', 'lIdle', 'lCam', 'lCaps', 'sfx', 'sfxVol', 'duck', 'lPer', 'lLib'];
+  'lBg', 'lEnter', 'lTrans', 'lIdle', 'lCam', 'lCaps', 'sfx', 'sfxVol', 'duck', 'lPer', 'lLib', 'lMix', 'lText', 'lOutline', 'rKey'];
 const NUM = new Set(['grid', 'minWords', 'maxWords', 'capSize', 'motion', 'transDur', 'res', 'fps', 'musicVol', 'animAmt', 'sfxVol', 'lPer', 'fxAmt', 'fxVol']);
 function applySettingsToUI() { BIND.forEach(k => { const el = $('#' + k); if (el) el.value = S.settings[k]; }); $('#projTitle').value = S.settings.title || ''; lApplyMode(); }
 BIND.forEach(k => { const el = $('#' + k); if (!el) return; el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
@@ -2621,6 +2666,8 @@ BIND.forEach(k => { const el = $('#' + k); if (!el) return; el.addEventListener(
   if (['enhance', 'fit', 'motion', 'captions', 'capSize', 'aspect'].includes(k)) enh.clear();
   if (k === 'anim' || k === 'pics' || k === 'skStyle') { renderScenes(); renderStatus(); }
   if (k === 'lPer' || k === 'lLib') { lTarget = null; lRender(); renderStatus(); libRender(); }
+  if (k === 'rKey' && curTab === 'layers') lRender();
+  if (k === 'lMix') { lMixUI(); RL.res = null; if (curTab === 'layers') lRender(); }
   if (k === 'aspect') { sizePreview(); }
   if (['aspect', 'grid', 'gutter', 'style'].includes(k)) { R.grids.forEach((r, gi) => { if (r) { r.cells = null; } }); rebuildCache(); renderGridCards(); renderScenes(); renderStatus(); }
   if (['style', 'styleText', 'characters', 'gutter', 'aspect', 'grid'].includes(k)) renderPrompts();
@@ -2802,6 +2849,7 @@ $('#newProj').onclick = async () => {
 };
 async function restore(p) {
   S.settings = { ...DEFAULTS, ...(p.settings || {}) };
+  if (!S.settings.lSeed) S.settings.lSeed = 1 + Math.floor(Math.random() * 99999);
   if ((S.settings.v || 1) < 2) { S.settings.captions = S.settings.captions === 'off' ? 'off' : 'bar'; S.settings.fit = 'auto'; S.settings.motion = Math.min(S.settings.motion, 6); S.settings.v = 2; }
   if ((S.settings.v || 1) < 3) { S.settings.skStyle = 'chibi'; S.settings.v = 3; }
   // projects from before the layered mode keep their grid pictures
@@ -2833,14 +2881,23 @@ async function restore(p) {
 const L_ART = 'Simple hand-drawn doodle like a YouTube whiteboard explainer: clean bold black ink outlines with a slight hand-drawn wobble, simple cartoon line art with light pencil shading, flat accent colours used sparingly (red, soft pink, a little green or blue) only where they help. No gradients, no realistic painting, no 3D.';
 const L_HERO = 'a classic stickman: perfectly round head with a thin black outline and no hair, simple expressive face (dot eyes, eyebrows, mouth), thin single black lines for the body, arms and legs';
 const L_ICONS = ['x', 'check', 'right', 'left', 'down', 'up', 'equals', 'plus', 'vs', 'question', 'exclaim'];
-const L_RED = '#df2a2a', L_INK = '#141414';
+const L_ART_REAL = 'Photorealistic, like a high-quality stock photo or product shot: real people and real objects, natural colours, sharp focus, soft even studio light, crisp clean edges. Each subject is complete, nothing cut off. Not an illustration, not a cartoon, not a drawing, no 3D-render look.';
+// only used to keep real photos made by 1.0.63–1.0.64 usable from the library
+const L_HERO_REAL = 'the same real young Indian man in every photo: about 25 years old, short neat black hair, clean-shaven, warm brown skin, friendly expressive face, plain navy-blue t-shirt, blue jeans, white sneakers';
+const L_RED = '#df2a2a'; let L_INK = '#141414';
 S.layers = { assets: [], boards: [], hero: '', art: '', bgBlob: null };
-const RL = { img: {}, ver: 1, bg: new Map(), bgUser: null, bgVer: 0, res: null, lay: new Map(), mctx: null, models: null };
+const RL = { img: {}, ver: 1, bg: new Map(), bgUser: null, bgVer: 0, res: null, lay: new Map(), mctx: null, models: null, deco: new Map() };
+const RLX = { decks: new Map(), look: 'ink' };   // animation mix: shuffled decks per mix number, keyword look of the frame
 let lTarget = null;   // {sheet: k} or {asset: id}: where the next pasted / shared picture goes
-const isLayers = () => S.settings.mode === 'layers';
+const isLayers = () => S.settings.mode === 'layers' || S.settings.mode === 'real';
+const isReal = () => S.settings.mode === 'real';
 const lAsset = id => S.layers.assets.find(a => a.id === id);
 const lHero = () => (S.layers.hero || '').trim() || L_HERO;
-const lArt = () => (S.layers.art || '').trim() || L_ART;
+const lArt = () => isReal() ? ((S.layers.rart || '').trim() || L_ART_REAL) : ((S.layers.art || '').trim() || L_ART);
+const lStickArt = () => (S.layers.art || '').trim() || L_ART;   // the stickman keeps his drawing style in every style
+const lStickLike = (id, prompt) => /^(hero|stick|presenter|narrator|host)/.test(String(id || '')) || /\bstick ?(man|men|figure)\b|\bthe presenter\b/i.test(String(prompt || ''));
+const lIsStick = a => !!a && a.art === 'stick';   // real cut-out style: the stickman presenter (a drawing, not a photo)
+const lKindName = a => !a ? '' : isReal() ? (lIsStick(a) ? 'stickman' : a.type === 'char' ? 'real person' : 'real photo') : a.type === 'char' ? 'character' : 'object';
 const lId = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'pic';
 const lIsChar = it => it && it.kind === 'img' && lAsset(it.asset)?.type === 'char';
 const easeOutBack = p => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
@@ -2866,12 +2923,19 @@ function libToks(s) {
     .map(w => w.length > 4 ? w.replace(/(ing|ed|es|s)$/, '') : w))];
 }
 const libJac = (a, b) => { if (!a.length || !b.length) return 0; const B = new Set(b); let n = 0; a.forEach(x => { if (B.has(x)) n++; }); return n / (a.length + b.length - n); };
-function libStyle() { const t = lArt() + '|' + lHero(); let h = 7; for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h.toString(36); }
+function libHash(t) { let h = 7; for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h.toString(36); }
+function libStyle(a) { return isReal() && !lIsStick(a) ? libHash(lArt() + '|' + L_HERO_REAL) : libHash(lStickArt() + '|' + lHero()); }
+function libOk(m) {   // can this library picture be used in the style in use?
+  if (!isReal()) return m.style === libStyle();
+  if (m.style === libStyle({ art: 'stick' })) return m.type === 'char' && lStickLike(m.id, m.prompt);   // only the stickman's own poses
+  return m.style === libStyle() && !/^(hero|stick)/.test(m.id) && !/the main person/i.test(m.prompt || '');
+}
+const libKind = m => isReal() ? (m.style === libStyle({ art: 'stick' }) ? 'presenter' : m.type === 'char' ? 'person' : 'object') : m.type === 'char' ? 'character' : 'object';
 async function libLoad() { try { const v = await DB.get('libIndex'); LIB.list = Array.isArray(v) ? v : []; } catch (_) { LIB.list = []; } LIB.ready = true; libRender(); }
 function libSaveIndex() { DB.put('libIndex', LIB.list).catch(() => {}); }
 async function libSave(a) {
   if (!a || !a.png || S.settings.lLib === 'off' || !LIB.ready) return;
-  const style = libStyle(), key = style + '|' + a.id;
+  const style = libStyle(a), key = style + '|' + a.id;
   try { await DB.put('lib:' + key, a.png); } catch (_) { return; }
   const m = { key, id: a.id, type: a.type, prompt: a.prompt, style, toks: libToks(a.id), ptoks: libToks(a.prompt), t: Date.now() };
   const k = LIB.list.findIndex(x => x.key === key);
@@ -2879,9 +2943,9 @@ async function libSave(a) {
   libSaveIndex(); libRender();
 }
 function libFind(a, taken) {
-  const style = libStyle(), it = libToks(a.id), pt = libToks(a.prompt); let best = null, bs = 0;
+  const style = libStyle(a), it = libToks(a.id), pt = libToks(a.prompt); let best = null, bs = 0;
   for (const m of LIB.list) {
-    if (m.style !== style || m.type !== a.type || taken.has(m.key)) continue;
+    if (m.style !== style || m.type !== a.type || taken.has(m.key) || !libOk(m)) continue;
     let sc = 0;
     if (m.id === a.id) sc = 3;
     else { const ij = libJac(it, m.toks), pj = libJac(pt, m.ptoks); if (ij >= 0.999 || (ij >= 0.6 && pj >= 0.45)) sc = ij + pj; }
@@ -2906,15 +2970,15 @@ async function libFill() {   // pictures the plan needs that the library already
 async function lApplyPlanLib(p) {
   const msg = lApplyPlan(p), n = await libFill();
   if (n) { lTarget = null; lRender(); renderStatus(); drawPreview(); save(); }
-  return msg + (n ? ` · ${n} picture${n > 1 ? 's' : ''} taken from your library (not on the sheets)` : '');
+  return msg + lPlanGapNote() + (n ? ` · ${n} picture${n > 1 ? 's' : ''} taken from your library (not on the sheets)` : '');
 }
 function libPromptList() {   // tells the AI which pictures already exist, so it can reuse their ids
   if (S.settings.lLib === 'off') return '';
-  const style = libStyle(), mine = LIB.list.filter(m => m.style === style); if (!mine.length) return '';
+  const mine = LIB.list.filter(libOk); if (!mine.length) return '';
   const words = new Set(libToks(S.segments.map(x => plain(x.text)).join(' ')));
   const rank = m => m.toks.filter(t => words.has(t)).length * 3 + m.ptoks.filter(t => words.has(t)).length + (m.n || 0) * 0.2;
   const top = [...mine].sort((a, b) => rank(b) - rank(a)).slice(0, 120);
-  return `\nPICTURES I ALREADY HAVE (already drawn, no need to draw them again). When one of them fits an idea, use its exact id in "show" and list it in "assets" with the same id and type. Create new assets only for ideas none of these cover:\n${top.map(m => `- ${m.id} (${m.type === 'char' ? 'character' : 'object'}): ${m.prompt}`).join('\n')}\n`;
+  return `\nPICTURES I ALREADY HAVE (already drawn, no need to draw them again). When one of them fits an idea, use its exact id in "show" and list it in "assets" with the same id and type. Create new assets only for ideas none of these cover:\n${top.map(m => `- ${m.id} (${libKind(m)}): ${m.prompt}`).join('\n')}\n`;
 }
 async function libThumb(cv, key) {
   let blob = null; try { blob = await DB.get('lib:' + key); } catch (_) {}
@@ -2923,12 +2987,12 @@ async function libThumb(cv, key) {
 }
 function libRender() {
   const el = $('#libGrid'); if (!el) return;
-  const style = LIB.ready ? libStyle() : '', mine = LIB.list.filter(m => m.style === style).length;
+  const mine = LIB.ready ? LIB.list.filter(libOk).length : 0;
   $('#libCount').textContent = `${LIB.list.length} picture${LIB.list.length === 1 ? '' : 's'}${LIB.list.length && mine !== LIB.list.length ? ` · ${mine} in this art style` : ''}`;
   if (!$('#libPanel').open) return;
   const q = libToks($('#libSearch').value);
   const list = LIB.list.filter(m => !q.length || q.every(w => m.toks.some(t => t.startsWith(w)) || m.ptoks.some(t => t.startsWith(w)))).sort((a, b) => (b.t || 0) - (a.t || 0));
-  el.innerHTML = list.slice(0, 90).map(m => `<div class="ltile has"><canvas data-libthumb="${esc(m.key)}" width="200" height="140"></canvas><div class="nm">${esc(m.id)} <small>${m.type === 'char' ? 'character' : 'object'}${m.style !== style ? ' · other art style' : ''}${m.n ? ` · used ${m.n}×` : ''}</small></div><div class="acts"><button class="btn small danger" data-libdel="${esc(m.key)}">Remove</button></div></div>`).join('')
+  el.innerHTML = list.slice(0, 90).map(m => `<div class="ltile has"><canvas data-libthumb="${esc(m.key)}" width="200" height="140"></canvas><div class="nm">${esc(m.id)} <small>${libKind(m)}${LIB.ready && !libOk(m) ? ' · other art style' : ''}${m.n ? ` · used ${m.n}×` : ''}</small></div><div class="acts"><button class="btn small danger" data-libdel="${esc(m.key)}">Remove</button></div></div>`).join('')
     + (list.length > 90 ? `<p class="hint">…and ${list.length - 90} more. Search to find them.</p>` : '') + (!list.length ? '<p class="hint" style="margin:0">No pictures yet. Every picture you cut out from a sheet is added here.</p>' : '');
   el.querySelectorAll('canvas[data-libthumb]').forEach(c => libThumb(c, c.dataset.libthumb));
 }
@@ -2937,23 +3001,26 @@ function libRender() {
 function lSheets() {
   // pictures taken from the library are not drawn again, so they are not on any sheet
   const A = S.layers.assets.filter(a => !a.lib), out = [], per = +S.settings.lPer === 6 ? 6 : 9;
-  for (let s = 0; s < A.length; s += per) {
-    const ids = A.slice(s, s + per).map(a => a.id), k = ids.length;
+  // real cut-out style: the stickman poses get their own sheets (a drawing prompt), all the rest are photo sheets
+  const groups = isReal() ? [['stick', A.filter(lIsStick)], ['photo', A.filter(a => !lIsStick(a))]] : [['', A]];
+  for (const [art, G0] of groups) for (const q of [...new Set(G0.map(a => a.pt || 0))].sort((a, b) => a - b)) { const G = G0.filter(a => (a.pt || 0) === q); for (let s = 0; s < G.length; s += per) {
+    const ids = G.slice(s, s + per).map(a => a.id), k = ids.length;
     const [cols, rows] = k === 1 ? [1, 1] : k === 2 ? [2, 1] : k === 3 ? [3, 1] : k === 4 ? [2, 2] : k <= 6 ? [3, 2] : [3, 3];
-    out.push({ index: out.length, ids, cols, rows });
-  }
+    out.push({ index: out.length, ids, cols, rows, ...(art ? { art } : {}) });
+  } }
   return out;
 }
 const lSheetDone = sh => !!sh && sh.ids.every(id => lAsset(id)?.png);
 function lNextSheet() { const sh = lSheets().find(s => !lSheetDone(s)); return sh ? sh.index : null; }
 function lDesc(a) { return (a.type === 'char' ? 'Full body from head to feet: ' : '') + (a.prompt || a.id.replace(/_/g, ' ')); }
 function lSheetPrompt(sh) {
+  if (isReal() && !lSheetStick(sh)) return lSheetPromptReal(sh);
   const k = sh.ids.length, n = sh.cols * sh.rows;
   let t = sh.index != null ? `SHEET ${sh.index + 1} OF ${lSheets().length}: one new image with exactly these ${k} drawing${k > 1 ? 's' : ''} (different from any earlier sheet).\n` : '';
   t += k === 1 ? 'Draw a square image with ONE drawing in the middle and wide empty white space all around it.\n'
     : `Draw a ${sh.rows === 3 ? 'square image (1:1)' : 'landscape image (3:2)'} that is a sticker sheet of ${k} separate drawings in ${sh.rows} row${sh.rows > 1 ? 's' : ''} of ${sh.cols}${k < n ? ` (the last ${n - k > 1 ? n - k + ' places stay' : 'place stays'} empty)` : ''}. Every drawing stands alone in the middle of its own area, with wide empty white space around it. The drawings must not touch or overlap. No frames, no grid lines, no numbers, no titles, no captions.\n`;
-  t += 'No text or letters inside a drawing unless its description asks for them.\n';
-  t += `ART STYLE (the same for every drawing): ${lArt()}\n`;
+  t += 'No text or letters inside a drawing unless its description asks for them. When a description names a real logo, brand, product or landmark, draw that real one so it is easy to recognise (its real shape, colours and logo), not a made-up symbol.\n';
+  t += `ART STYLE (the same for every drawing): ${lStickArt()}\n`;
   t += 'BACKGROUND: plain pure white (#FFFFFF) everywhere. No shadow on the ground, no floor line, no paper texture, no frame, not transparent, no checkerboard.\n';
   t += `THE MAIN STICKMAN (draw exactly this whenever a description says "the stickman"): ${lHero()}\n\n`;
   let j = 0;
@@ -2966,18 +3033,61 @@ function lSheetPrompt(sh) {
 }
 const lSinglePrompt = id => lSheetPrompt({ ids: [id], cols: 1, rows: 1 });
 function lLang() { const s = S.script || ''; return /[ऀ-ॿ]/.test(s) ? 'Hindi in Devanagari (keep English words in English)' : /\b(hai|nahi|kya|aur|mein|tha|kar)\b/i.test(s) ? 'Hinglish' : 'English'; }
-function lPlanPrompt() {
-  const D = duration(), n = S.segments.length, target = clamp(Math.round(D / 4.5), 8, 60);
-  const scenes = S.segments.map((s, i) => `${i + 1} [${fmt(S.starts[i] || 0, 0)}]: ${plain(s.text)}`).join('\n');
-  return `You are the visual director of a YouTube explainer video in the "layered stickman doodle" style: a plain paper background, and simple cut-out drawings (the stickman in different poses, objects, a brain, a phone…) plus short bold keywords and icons that POP IN one by one exactly when the narrator says them. The screen is cleared every few seconds and a new "board" is built up.
+/* AI chats often stop early on a long plan (the last board then stays on screen for minutes). So a long video is planned
+   in parts of about 2½ minutes, and any part a reply left out is found and asked for again ("Copy next part"). */
+const L_PART_SEC = 150;
+function lSegIdx() { return new Map(S.segments.map((s, i) => [s.id, i])); }
+function lChunkEnd(i0, lim) {   // scenes from i0 for about 2½ minutes, ending with a full sentence (exclusive index)
+  const n = S.segments.length, D = duration(), st = i => i < n ? (S.starts[i] || 0) : D; lim = lim == null ? n : lim;
+  const t0 = st(i0), tEnd = st(lim); if (tEnd - t0 <= L_PART_SEC + 50) return lim;
+  for (const g of sentenceGroups()) { const e = g[g.length - 1] + 1; if (g[0] < i0 || e > lim) continue; if (st(e) - t0 >= L_PART_SEC) return tEnd - st(e) < 50 ? lim : e; }
+  return lim;
+}
+function lPlanNext() {   // the first stretch the plan does not really cover: { i0, i1, t0, t1 } (scene indexes, times) or null
+  const n = S.segments.length; if (!n) return null;
+  const B = S.layers.boards, D = duration(), st = i => i < n ? (S.starts[i] || 0) : D;
+  if (!B.length) { const i1 = lChunkEnd(0); return { i0: 0, i1, t0: 0, t1: D }; }
+  const idx = lSegIdx(), bs = B.map(b => idx.get(b.seg) ?? 0), groups = sentenceGroups();
+  for (let k = 0; k < B.length; k++) {
+    const e = k + 1 < B.length ? bs[k + 1] : n, tB = st(bs[k]), tE = st(e);
+    if (tE - tB <= 25) continue;   // a normal board
+    const li = Math.max(bs[k], ...B[k].items.map(it => idx.get(it.seg) ?? bs[k])), tail = Math.max(tB + 6, st(li) + 2.5);
+    let i0 = -1; for (const g of groups) if (g[0] > bs[k] && g[0] < e && st(g[0]) >= tail) { i0 = g[0]; break; }
+    if (i0 < 0) for (let i = li + 1; i < e; i++) if (st(i) >= tail) { i0 = i; break; }
+    if (i0 < 0 || tE - st(i0) < 12) continue;
+    return { i0, i1: lChunkEnd(i0, e), t0: st(i0), t1: tE };
+  }
+  return null;
+}
+function lPlanGapNote() {
+  const nx = S.layers.boards.length ? lPlanNext() : null; if (!nx) return '';
+  return ` · ⚠ NOT FINISHED: ${fmt(nx.t0, 0)}–${fmt(nx.t1, 0)} has no boards yet (one board would stay on screen ${fmt(nx.t1 - nx.t0, 0)} min). Press “Copy next part”, paste it into the same chat and apply that reply here too: it is added to this plan.`;
+}
+function lPlanUI() {
+  const b = $('#lNextPart'); if (!b) return;
+  const n = S.segments.length, nx = n && S.layers.boards.length ? lPlanNext() : null, r1 = n ? lChunkEnd(0) : 0;
+  b.hidden = !nx; if (nx) b.textContent = `⚠ Copy next part (scenes ${nx.i0 + 1}–${nx.i1}, from ${fmt(nx.t0, 0)})`;
+  $('#lCopyPlan').textContent = n && r1 < n ? `Copy plan prompt (part 1: scenes 1–${r1})` : 'Copy plan prompt';
+  const h = $('#lPartHint'); h.hidden = !(n && r1 < n) && !nx;
+  h.textContent = nx ? `The plan covers the video only up to ${fmt(nx.t0, 0)} of ${fmt(duration(), 0)}. Press “Copy next part”, paste it into the same chat, then paste the reply here and press Apply plan.`
+    : `Long video (${fmt(duration(), 0)}): the plan is made in parts of about 2½ minutes, because AI chats stop early on long plans. Apply part 1, then “Copy next part” appears for the rest.`;
+}
+function lPlanPrompt(r) {
+  const n = S.segments.length; r = r || { i0: 0, i1: lChunkEnd(0) };
+  const part = r.i0 > 0 || r.i1 < n, T0 = S.starts[r.i0] || 0, D = (r.i1 < n ? S.starts[r.i1] : duration()) - T0, target = clamp(Math.round(D / 4.5), 6, 60), nb = Math.max(1, Math.round(D / 7));
+  const scenes = S.segments.slice(r.i0, r.i1).map((s, j) => { const i = r.i0 + j; return `${i + 1} [${fmt(S.starts[i] || 0, 0)}]: ${plain(s.text)}`; }).join('\n');
+  const tn = a => isReal() ? (lIsStick(a) ? 'presenter' : a.type === 'char' ? 'person' : 'object') : a.type === 'char' ? 'character' : 'object';
+  const earlier = r.i0 > 0 ? S.layers.assets.slice(0, 80).map(a => `  - ${a.id} (${tn(a)}): ${a.prompt}`).join('\n') : '';
+  const R = isReal(), HW = 'the stickman';
+  return `You are the visual director of a YouTube explainer video in the ${R ? '"real photo cut-out collage" style: a clean background, real photo cut-outs (real people, real objects, brands, a brain, a phone, places…) and ONE drawn character, the stickman presenter, who explains, points at and reacts to the photos' : '"layered stickman doodle" style: a plain paper background, and simple cut-out drawings (the stickman in different poses, objects, a brain, a phone…)'} plus short bold keywords and icons that POP IN one by one exactly when the narrator says them. The screen is cleared every few seconds and a new "board" is built up.
 
-The narration is below, split into ${n} numbered scenes (short pieces of the voiceover, with their start time).
+The narration is below, split into ${part ? `numbered scenes. This request is ONE PART of a longer video: it has only scenes ${r.i0 + 1}–${r.i1} of ${n}` : `${n} numbered scenes`} (short pieces of the voiceover, with their start time).
 
 Return ONLY a JSON object (no explanation, no markdown fences) in exactly this shape:
 {
   "assets": [
-    {"id": "hero_explain", "type": "character", "prompt": "the stickman standing, smiling, explaining with one open hand"},
-    {"id": "brain", "type": "object", "prompt": "a human brain, simple sketch, side view"}
+    {"id": "hero_explain", "type": "${R ? 'presenter' : 'character'}", "prompt": "${HW} standing, smiling, explaining with one open hand"},
+    {"id": "brain", "type": "object", "prompt": "${R ? 'a realistic human brain model, side view' : 'a human brain, simple sketch, side view'}"}
   ],
   "boards": [
     {"scene": 1, "items": [
@@ -2989,10 +3099,11 @@ Return ONLY a JSON object (no explanation, no markdown fences) in exactly this s
 }
 
 RULES
-- "assets" = every picture that must be drawn. type "character" = the stickman or other people; type "object" = everything else (props, places, body parts, devices, symbols). "prompt" = a short visual description of ONE drawing (pose, expression, what it holds, what it looks like). Do NOT describe the art style, it is added later. ids: lowercase with underscores.
-- VARIETY: the viewer must keep seeing NEW pictures. Use about ${target} assets in total. Use each asset on at most 2 boards in the whole video, never on two boards in a row, and never twice on the same board. Make a new, specific picture for every new idea (not the same brain / the same group of friends again and again). The main stickman gets many different poses and situations as separate assets (explaining, thinking, shocked, happy, sad, walking, at a desk, on the phone, cooking…), each used at most twice.
-- "boards": a new board (screen clears) starts about every 5–9 seconds, normally at the start of a sentence or a new idea. The first board starts at scene 1, board "scene" numbers go up, and every scene belongs to some board.
-- Each board has 2–4 items, listed in the order they appear, and EVERY board has at least one picture ("show"). Never a board with only a title or only keywords. The FIRST item of every board is a picture with no "word", so it appears the moment the board starts.
+- "assets" = every picture that must be drawn. ${R ? 'type "presenter" = the stickman presenter, the ONLY drawing in the video; type "person" = any other person, always as a REAL photo (never a stickman);' : 'type "character" = the stickman or other people;'} type "object" = everything else (props, places, body parts, devices, symbols). "prompt" = a short visual description of ONE ${R ? 'picture' : 'drawing'} (pose, expression, what it holds, what it looks like). Do NOT describe the art style, it is added later. ids: lowercase with underscores.
+- VARIETY: the viewer must keep seeing NEW pictures. Use about ${target} assets in total. Use each asset on at most 2 boards in the whole video, never on two boards in a row, and never twice on the same board. Make a new, specific picture for every new idea (not the same brain / the same group of friends again and again). ${R ? 'The stickman presenter' : 'The main stickman'} gets many different poses and situations as separate assets (explaining, thinking, shocked, happy, sad, walking, at a desk, on the phone, cooking…), each used at most twice.
+- "boards": a new board (screen clears) starts about every 5–9 seconds, normally at the start of a sentence or a new idea. The first board starts at scene ${r.i0 + 1}, board "scene" numbers go up, and every scene belongs to some board.
+- COVER EVERY SCENE: the boards go on until scene ${r.i1}${r.i1 === n ? ' (the very end of the video)' : ''}. Never stop early and never leave more than about 10 seconds without a new board: expect about ${nb} boards. If the answer gets long, write fewer items per board, but keep going to scene ${r.i1}.
+${part ? `- PART: plan ONLY scenes ${r.i0 + 1}–${r.i1} and keep these scene numbers.${r.i0 ? ` Scenes 1–${r.i0} are already planned (do not plan them again): your first board starts at scene ${r.i0 + 1}.` : ''}${r.i1 < n ? ` The next part starts at scene ${r.i1 + 1}, so your last board covers the end of scene ${r.i1}.` : ''}\n` : ''}${earlier ? `- PICTURES ALREADY USED EARLIER IN THIS VIDEO: you may show a few of them again (same id and type, at most once each), but most pictures in this part must be new, with new ids:\n${earlier}\n` : ''}- Each board has 2–4 items, listed in the order they appear, and EVERY board has at least one picture ("show"). Never a board with only a title or only keywords. The FIRST item of every board is a picture with no "word", so it appears the moment the board starts.
 - Each item appears at its "scene"; if you also give "word", it appears exactly on that word (copy the word exactly as written in that scene).
 - At most 2 keywords ("text") per board.
 - Item kinds, exactly one of these keys per item:
@@ -3003,8 +3114,9 @@ RULES
   "strike": the id of an asset already on this board: a big red X is drawn over it ("no", "wrong", "stop doing this").
 - Optional on any item: "row": 1 or 2 (which row it goes in), "big": true (draw it large).
 - Optional on a board: "layout": "tree" (the title at the top with arrows down to the items below; for "3 steps", "2 types"…).
-- Good boards: the stickman on the left explaining + 1–3 pictures or keywords on the right; a keyword with ✗ or ✓; "A = B" with an equals icon; a before/after with an arrow; a title with a list of steps.
+- Good boards: ${HW} on the left explaining + 1–3 pictures or keywords on the right; a keyword with ✗ or ✓; "A = B" with an equals icon; a before/after with an arrow; a title with a list of steps.
 - Keywords and labels in ${lLang()}; short English keywords are fine too.
+- REAL NAMES: when the narration mentions a real brand, logo, company, app, website, product, vehicle, landmark, city or famous object, its asset prompt must name it exactly, e.g. "the real Instagram app logo", "an Apple iPhone 15, back view", "the Taj Mahal, front view", "a Coca-Cola glass bottle", "the Tata Nano car". Never a generic stand-in like "a phone", "a social media icon" or "a famous building". The id may carry the name too (instagram_logo, iphone_15).${R ? '\n- REAL PHOTOS: every "person" and "object" is a REAL photo: real people (doctors, kids, famous people…), real objects, brands, places. Only the "presenter" is a stickman drawing; no other stickmen or cartoons.\n- PRESENTER: the stickman presenter is on most boards (about 2 of every 3), at the side, explaining, pointing at or reacting to the real photos, in a pose that fits the words.\n- Every photo is ONE real subject that can be cut out cleanly (a person, an object, an animal, a building, a device). No full scenes with a background, no landscapes, no screenshots, no text-only pictures.' : ''}
 - Main character for reference: ${lHero()}
 ${libPromptList()}
 SCENES
@@ -3026,11 +3138,21 @@ function lApplyPlan(p) {
   const useAsset = (raw, type, prompt) => {
     const id = lId(raw); if (seen.has(id)) return id; seen.add(id);
     const g = given.get(id), o = old.get(id), ty = (g && g.type) || type || (o && (o.type === 'char' ? 'character' : 'object')) || '';
-    assets.push({ id, type: /char|person|people|human|stick|man|woman|boy|girl|hero|kid/i.test(ty) || /^(hero|stick|man|woman|boy|girl|person|kid)/.test(id) ? 'char' : 'object',
-      prompt: String((g && (g.prompt || g.description || g.desc)) || prompt || (o && o.prompt) || id.replace(/_/g, ' ')).trim(), cut: (o && o.cut) || 'auto', raw: (o && o.raw) || null, png: (o && o.png) || null });
+    const pr = String((g && (g.prompt || g.description || g.desc)) || prompt || (o && o.prompt) || id.replace(/_/g, ' ')).trim();
+    // real cut-out style: "presenter" (or a hero_… / stickman picture) is the stickman drawing; every other person and thing is a real photo
+    const stick = isReal() && (/present|stick|narrat|host/i.test(ty) || (!/person|people|human|photo|object|real/i.test(ty) && lStickLike(id, pr)));
+    const art = isReal() ? (stick ? 'stick' : 'photo') : '', keep = !!o && (!art || (o.art || 'photo') === art);   // a picture made as a photo is not kept for a stickman (and the other way round)
+    assets.push({ id, type: stick || /char|person|people|human|stick|man|woman|boy|girl|hero|kid/i.test(ty) || /^(hero|stick|man|woman|boy|girl|person|kid)/.test(id) ? 'char' : 'object',
+      ...(art ? { art } : {}), ...(merge ? { pt: keep ? (o.pt || 0) : newPt } : {}),
+      prompt: pr, cut: (o && o.cut) || 'auto', raw: (keep && o.raw) || null, png: (keep && o.png) || null });
     return id;
   };
   const sn = v => clamp(Math.round(+v || 1), 1, n);
+  const nx = S.layers.boards.length ? lPlanNext() : null, rb = p.boards.filter(Boolean);
+  const minS = Math.min(...rb.map(b => sn(b.scene ?? b.start ?? (b.items && b.items[0] && b.items[0].scene)))), maxS = Math.max(...rb.flatMap(b => [sn(b.scene ?? b.start ?? 1), ...(b.items || []).filter(Boolean).map(it => sn(it.scene ?? 1))]));
+  const merge = !!(nx && minS > 1 && minS - 1 >= nx.i0 - 8), idx0 = lSegIdx();
+  const keepB = merge ? S.layers.boards.filter(b => { const i = idx0.get(b.seg) ?? 0; return i < minS - 1 || i > maxS - 1; }) : [];
+  const newPt = merge ? 1 + Math.max(0, ...S.layers.assets.map(a => a.pt || 0)) : 0;   // a new part's pictures go on new sheets
   const boards = [];
   [...p.boards].filter(Boolean).sort((a, b) => sn(a.scene ?? a.start) - sn(b.scene ?? b.start)).forEach(b => {
     const bs = sn(b.scene ?? b.start ?? (b.items && b.items[0] && b.items[0].scene));
@@ -3053,11 +3175,18 @@ function lApplyPlan(p) {
     boards.push({ _s: bs, seg: S.segments[bs - 1].id, layout: b.layout === 'tree' ? 'tree' : 'auto', items });
   });
   if (!boards.length) throw new Error('The plan has no usable items');
+  if (merge) {
+    const nb = boards.splice(0); boards.push(...keepB, ...nb); boards.sort((a, b) => (idx0.get(a.seg) ?? 0) - (idx0.get(b.seg) ?? 0));
+    keepB.forEach(b => b.items.forEach(it => { if (it.kind === 'img' && !seen.has(it.asset) && old.has(it.asset)) { seen.add(it.asset); assets.push(old.get(it.asset)); } }));
+  }
   boards[0].seg = S.segments[0].id;
   boards.forEach(b => delete b._s);
   // keep the order the AI listed its assets in (so a sheet groups related pictures)
-  const order = [...given.keys()]; assets.sort((a, b) => { const x = order.indexOf(a.id), y = order.indexOf(b.id); return (x < 0 ? 1e4 : x) - (y < 0 ? 1e4 : y); });
+  const order = [...given.keys()], oldOrd = new Map(S.layers.assets.map((a, i) => [a.id, i]));
+  const okey = a => merge && (a.pt || 0) < newPt ? -1e5 + (oldOrd.get(a.id) ?? 0) : (order.indexOf(a.id) < 0 ? 1e4 : order.indexOf(a.id));   // earlier parts keep their sheets
+  assets.sort((a, b) => okey(a) - okey(b));
   for (const id of Object.keys(RL.img)) if (!assets.some(a => a.id === id && a.png)) delete RL.img[id];
+  if (!S.settings.lLock && !merge) { S.settings.lSeed = 1 + Math.floor(Math.random() * 99999); RLX.decks.clear(); lMixUI(); }
   S.layers.assets = assets; S.layers.boards = boards; lTarget = null; RL.ver++;
   lRender(); renderStatus(); drawPreview(); save();
   const nItems = boards.reduce((s, b) => s + b.items.length, 0), have = assets.filter(a => a.png).length;
@@ -3066,11 +3195,11 @@ function lApplyPlan(p) {
   boards.forEach((b, k) => { const ids = new Set(b.items.filter(x => x.kind === 'img').map(x => x.asset)); if (!ids.size) noPic++; ids.forEach(id => uses.set(id, (uses.get(id) || 0) + 1)); if (k && boards[k - 1].items.some(x => x.kind === 'img' && ids.has(x.asset))) backToBack++; });
   const often = [...uses].filter(([, n2]) => n2 > 2).sort((a, b) => b[1] - a[1]);
   const warn = [often.length ? `repeated a lot: ${often.slice(0, 5).map(([id, n2]) => `${id} ×${n2}`).join(', ')}` : '', backToBack ? `${backToBack} boards repeat a picture from the board before` : '', noPic ? `${noPic} boards have no picture` : ''].filter(Boolean);
-  return `${boards.length} boards, ${nItems} items, ${assets.length} pictures (${lSheets().length} sheet prompt${lSheets().length === 1 ? '' : 's'})${have ? ` · ${have} pictures kept from before` : ''}${warn.length ? ` · ⚠ ${warn.join('; ')}. For more variety ask the AI again or edit the plan.` : ''}`;
+  return `${merge ? `next part added (scenes ${minS}–${maxS}) · ` : ''}${boards.length} boards, ${nItems} items, ${assets.length} pictures (${lSheets().length} sheet prompt${lSheets().length === 1 ? '' : 's'})${have ? ` · ${have} pictures kept from before` : ''}${warn.length ? ` · ⚠ ${warn.join('; ')}. For more variety ask the AI again or edit the plan.` : ''}${lMixOn() ? ` · animation mix #${lSeed()}` : ''}`;
 }
 function lExportPlan() {
   const idx = new Map(S.segments.map((s, i) => [s.id, i + 1]));
-  return { assets: S.layers.assets.map(a => ({ id: a.id, type: a.type === 'char' ? 'character' : 'object', prompt: a.prompt })),
+  return { assets: S.layers.assets.map(a => ({ id: a.id, type: isReal() ? (lIsStick(a) ? 'presenter' : a.type === 'char' ? 'person' : 'object') : a.type === 'char' ? 'character' : 'object', prompt: a.prompt })),
     boards: S.layers.boards.map(b => ({ scene: idx.get(b.seg) || 1, ...(b.layout === 'tree' ? { layout: 'tree' } : {}), items: b.items.map(it => {
       const o = { scene: idx.get(it.seg) || idx.get(b.seg) || 1 };
       if (it.kind === 'img') { o.show = it.asset; if (it.label) o.label = it.label; }
@@ -3110,7 +3239,7 @@ function lQuickPlan() {
 }
 
 /* ---- timing: when each board and item appears ---- */
-function lKey() { let k = (S.starts.length * 7 + S.segments.length * 3 + RL.ver * 13) | 0; for (const x of S.starts) k = (Math.imul(k, 31) + Math.round(x * 1000)) | 0; return k + '|' + duration().toFixed(2) + '|' + S.layers.boards.length; }
+function lKey() { let k = (S.starts.length * 7 + S.segments.length * 3 + RL.ver * 13) | 0; for (const x of S.starts) k = (Math.imul(k, 31) + Math.round(x * 1000)) | 0; return k + '|' + duration().toFixed(2) + '|' + S.layers.boards.length + '|' + lSeed(); }
 const lNorm = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, '');
 function lWordTime(i, word) {
   const st = S.starts[i] || 0; if (!word) return st + 0.05;
@@ -3149,6 +3278,7 @@ function lResolve() {
   // never an empty page: the old board stays until the new board's first picture / keyword appears
   out.forEach((o, k) => { if (k > 0 && o.items.length) o.t0 = Math.max(o.t0, o.items[0].t - 0.03); });
   out.forEach((o, k) => { o.t1 = k < out.length - 1 ? out[k + 1].t0 : D; });
+  let acc = 0; out.forEach(o => { o.n0 = acc; acc += o.items.length; });
   RL.res = { key, boards: out }; RL.lay.clear(); return RL.res;
 }
 
@@ -3353,11 +3483,12 @@ function lFlow(L, items, js, R, W, H, tree) {
 
 /* ---- drawing ---- */
 function lBgCanvas(W, H) {
-  const kind = S.settings.lBg || 'parchment', key = `${kind}|${W}x${H}|${kind === 'custom' ? RL.bgVer : 0}`;
+  const kind = S.settings.lBg || 'parchment', key = `${kind}|${W}x${H}|${kind === 'custom' ? RL.bgVer : kind === 'mix' ? lSeed() : 0}`;
   if (RL.bg.has(key)) return RL.bg.get(key);
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), rnd = mulberry32(7), M = Math.max(W, H);
   const grain = (amt, step = 1) => { const id = x.getImageData(0, 0, W, H), d = id.data; for (let p = 0; p < d.length; p += 4 * step) { const n = (rnd() - 0.5) * amt; d[p] += n; d[p + 1] += n; d[p + 2] += n; } x.putImageData(id, 0, 0); };
   if (kind === 'custom' && RL.bgUser) drawCover(x, RL.bgUser, W, H, 1, 0.5, 0.5);
+  else if (kind === 'studio' || kind === 'dark' || kind === 'mix') lBgPhoto(x, W, H, kind, grain);
   else if (kind === 'white') { x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H); }
   else if (kind === 'paper' || kind === 'notebook' || kind === 'grid') {
     x.fillStyle = kind === 'paper' ? '#f6f2e8' : '#fbfaf5'; x.fillRect(0, 0, W, H);
@@ -3385,13 +3516,136 @@ function lBgCanvas(W, H) {
   if (RL.bg.size > 3) RL.bg.clear();
   RL.bg.set(key, c); return c;
 }
+/* ---- real cut-out style: photo backgrounds, photo background removal, prompts for real photos ---- */
+const MIX_BG = [['#fde2e4', '#e2ece9'], ['#dfe7fd', '#fdf0d5'], ['#e9f5db', '#cfe1b9'], ['#fff1e6', '#f0efeb'], ['#e0fbfc', '#c2dfe3'], ['#f8edeb', '#fcd5ce'], ['#ede7f6', '#d1c4e9'],
+  ['#fef9c3', '#fde68a'], ['#dbeafe', '#bfdbfe'], ['#fce7f3', '#fbcfe8'], ['#ecfccb', '#d9f99d'], ['#f5f5f4', '#e7e5e4'], ['#ffedd5', '#fed7aa'], ['#e0f2fe', '#ccfbf1']];
+function lBgPhoto(x, W, H, kind, grain) {
+  const M = Math.max(W, H);
+  if (kind === 'studio' || kind === 'dark') {
+    const g = x.createRadialGradient(W / 2, H * 0.42, M * 0.05, W / 2, H / 2, M * 0.75);
+    if (kind === 'studio') { g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#eceef1'); g.addColorStop(1, '#c9ced6'); }
+    else { g.addColorStop(0, '#454b55'); g.addColorStop(0.6, '#262a31'); g.addColorStop(1, '#0f1114'); }
+    x.fillStyle = g; x.fillRect(0, 0, W, H); grain(6, 1); return;
+  }
+  // mix: a soft colour gradient picked by the video's mix number, with big soft light spots
+  const r = mulberry32((lSeed() * 7919 + 13) >>> 0), [c1, c2] = MIX_BG[Math.floor(r() * MIX_BG.length)], ang = r() * Math.PI * 2;
+  const g = x.createLinearGradient(W / 2 - Math.cos(ang) * M / 2, H / 2 - Math.sin(ang) * M / 2, W / 2 + Math.cos(ang) * M / 2, H / 2 + Math.sin(ang) * M / 2);
+  g.addColorStop(0, c1); g.addColorStop(1, c2); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  for (let k = 0; k < 7; k++) {
+    const cx = r() * W, cy = r() * H, rr = M * (0.12 + r() * 0.25), gg = x.createRadialGradient(cx, cy, 0, cx, cy, rr);
+    gg.addColorStop(0, `rgba(255,255,255,${(0.18 + r() * 0.2).toFixed(3)})`); gg.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gg; x.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
+  }
+  grain(5, 1);
+}
+// photo on a plain (white or green) background → the subject alone, with soft clean edges
+function lCutPhoto(d, w, h, B) {
+  const N = w * h, dist = new Float32Array(N);
+  for (let p = 0; p < N; p++) { const o = p * 4, dr = d[o] - B.r, dg = d[o + 1] - B.g, db = d[o + 2] - B.b; dist[p] = Math.sqrt(dr * dr + dg * dg + db * db); }
+  const bd = B.bs.map(p => dist[p]).sort((a, b) => a - b), tol = clamp(bd[Math.floor(bd.length * 0.95)] + 14, 20, 70);
+  const bg = new Uint8Array(N), st = new Int32Array(N); let sp = 0;
+  const push = q => { if (!bg[q] && dist[q] < tol) { bg[q] = 1; st[sp++] = q; } };
+  for (const p of B.bs) push(p);
+  while (sp) { const p = st[--sp], px = p % w; if (px > 0) push(p - 1); if (px < w - 1) push(p + 1); if (p >= w) push(p - w); if (p < N - w) push(p + w); }
+  // closed gaps of background colour (between an arm and the body…) are background too, if they are big and flat
+  const hl = tol * (B.light ? 0.45 : 0.8), minHole = N * (B.light ? 0.003 : 0.0008), seen = new Uint8Array(N), comp = new Int32Array(N);
+  for (let p0 = 0; p0 < N; p0++) {
+    if (bg[p0] || seen[p0] || dist[p0] >= hl) continue;
+    let n = 0, s2 = 0; st[s2++] = p0; seen[p0] = 1;
+    while (s2) {
+      const p = st[--s2], px = p % w; comp[n++] = p;
+      if (px > 0 && !seen[p - 1] && !bg[p - 1] && dist[p - 1] < hl) { seen[p - 1] = 1; st[s2++] = p - 1; }
+      if (px < w - 1 && !seen[p + 1] && !bg[p + 1] && dist[p + 1] < hl) { seen[p + 1] = 1; st[s2++] = p + 1; }
+      if (p >= w && !seen[p - w] && !bg[p - w] && dist[p - w] < hl) { seen[p - w] = 1; st[s2++] = p - w; }
+      if (p < N - w && !seen[p + w] && !bg[p + w] && dist[p + w] < hl) { seen[p + w] = 1; st[s2++] = p + w; }
+    }
+    if (n >= minHole) for (let i = 0; i < n; i++) bg[comp[i]] = 1;
+  }
+  // the outer ring of the subject is partly see-through, by how close its colour is to the background
+  const A = new Float32Array(N);
+  for (let p = 0; p < N; p++) {
+    if (bg[p]) continue; const px = p % w;
+    A[p] = (px > 0 && bg[p - 1]) || (px < w - 1 && bg[p + 1]) || (p >= w && bg[p - w]) || (p < N - w && bg[p + w]) ? clamp((dist[p] - tol * 0.4) / (tol * (B.light ? 1.6 : 2.4)), 0.2, 1) : 1;
+  }
+  // soften the edge a little and pull it in by a hair (no light halo)
+  const A2 = Float32Array.from(A);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const p = y * w + x, a = A[p]; if (!a) continue; let mn = a, s = 0;
+    for (let yy = -1; yy <= 1; yy++) for (let xx = -1; xx <= 1; xx++) { const v = A[p + yy * w + xx]; s += v; if (v < mn) mn = v; }
+    if (mn < a) A2[p] = Math.min(a, s / 9 * 1.12);
+  }
+  // lonely specks far from the subject go away
+  const lab = new Int32Array(N), sizes = [0]; let best = 0;
+  for (let p0 = 0; p0 < N; p0++) {
+    if (lab[p0] || A2[p0] <= 0.5) continue; const id = sizes.length; let n = 0, s2 = 0; st[s2++] = p0; lab[p0] = id;
+    while (s2) {
+      const p = st[--s2], px = p % w; n++;
+      if (px > 0 && !lab[p - 1] && A2[p - 1] > 0.5) { lab[p - 1] = id; st[s2++] = p - 1; }
+      if (px < w - 1 && !lab[p + 1] && A2[p + 1] > 0.5) { lab[p + 1] = id; st[s2++] = p + 1; }
+      if (p >= w && !lab[p - w] && A2[p - w] > 0.5) { lab[p - w] = id; st[s2++] = p - w; }
+      if (p < N - w && !lab[p + w] && A2[p + w] > 0.5) { lab[p + w] = id; st[s2++] = p + w; }
+    }
+    sizes.push(n); if (n > best) best = n;
+  }
+  const keep = Math.max(24, best * 0.02), green = B.g - Math.max(B.r, B.b) > 50;
+  // green screen: the 3 pixels next to the edge lose their green tint
+  let band = null;
+  if (green) {
+    band = new Uint8Array(N); for (let p = 0; p < N; p++) if (A2[p] < 0.99) band[p] = 1;
+    for (let k = 0; k < 3; k++) { const nb = Uint8Array.from(band); for (let p = 0; p < N; p++) { if (band[p]) continue; const px = p % w; if ((px > 0 && band[p - 1]) || (px < w - 1 && band[p + 1]) || (p >= w && band[p - w]) || (p < N - w && band[p + w])) nb[p] = 1; } band = nb; }
+  }
+  for (let p = 0; p < N; p++) {
+    const o = p * 4; let a = A2[p]; if (lab[p] && sizes[lab[p]] < keep) a = 0;
+    if (a >= 0.35 && a < 1) { d[o] = clamp((d[o] - B.r * (1 - a)) / a, 0, 255); d[o + 1] = clamp((d[o + 1] - B.g * (1 - a)) / a, 0, 255); d[o + 2] = clamp((d[o + 2] - B.b * (1 - a)) / a, 0, 255); }
+    if (green && a > 0 && (band[p] || dist[p] < tol * 2.2)) { const m = Math.max(d[o], d[o + 2]); if (d[o + 1] > m) d[o + 1] = m; }   // no green fringe
+    d[o + 3] = Math.round(a * 255);
+  }
+}
+// real cut-out style: photos lose their plain background; the stickman keeps his white inside (a paper sticker that shows on any colour)
+function lCutMode(a) { const c = (a && a.cut) || 'auto'; return c === 'auto' ? (isReal() ? (lIsStick(a) ? 'outer' : 'photo') : 'auto') : c === 'line' ? 'auto' : c; }
+// a sheet holds only stickman drawings or only real photos (never both: they need different prompts)
+function lSheetStick(sh) { return sh.art ? sh.art === 'stick' : sh.ids.length > 0 && sh.ids.every(id => lIsStick(lAsset(id))); }
+function lSheetPromptReal(sh) {
+  const k = sh.ids.length, n = sh.cols * sh.rows, green = S.settings.rKey === 'green';
+  let t = sh.index != null ? `SHEET ${sh.index + 1} OF ${lSheets().length}: one new image with exactly these ${k} photo${k > 1 ? 's' : ''} (different from any earlier sheet).\n` : '';
+  t += k === 1 ? 'Create a square photorealistic image with ONE subject in the middle, fully inside the image, with wide empty background all around it.\n'
+    : `Create a ${sh.rows === 3 ? 'square image (1:1)' : 'landscape image (3:2)'} that is a photo cut-out sheet: ${k} separate photorealistic subjects in ${sh.rows} row${sh.rows > 1 ? 's' : ''} of ${sh.cols}${k < n ? ` (the last ${n - k > 1 ? n - k + ' places stay' : 'place stays'} empty)` : ''}. Every subject stands alone in the middle of its own area, fully inside it (nothing cut off by the edge), with wide empty background around it. The subjects must not touch or overlap. No frames, no grid lines, no numbers, no titles, no captions.\n`;
+  t += 'REAL THINGS: when a description names a real brand, logo, product, app, company, vehicle, building, landmark or place, show the REAL one exactly as it really looks (its real shape, colours, logo and design), like a real photo of it, not a generic look-alike and not a simple symbol. A logo alone is shown as the real logo itself: flat, clean, correct colours and proportions.\n';
+  t += 'No watermarks and no extra captions; only the text and logos that are really part of the named thing.\n';
+  t += `PHOTO STYLE (the same for every subject): ${lArt()}\n`;
+  t += green ? 'BACKGROUND: one flat, solid chroma-key green (#00B140) everywhere, evenly lit like a green-screen studio. No shadows, no reflections, no floor, no gradient, no vignette. Nothing green on the subjects (no green clothes or green objects) unless a description asks for it.\n'
+    : 'BACKGROUND: one flat, plain pure white (#FFFFFF) everywhere, like a product photo on a seamless white studio background. No shadow on the ground, no reflections, no floor, no gradient, no vignette, not transparent, no checkerboard. Avoid white clothes and white objects; if something must be white, light it so its edge stays clearly visible.\n';
+  t += 'NO stickmen, no cartoons, no drawings, no illustrations: every subject on this sheet is a real photo, and people are real people.\n\n';
+  let j = 0;
+  for (let r = 0; r < sh.rows; r++) {
+    const row = sh.ids.slice(r * sh.cols, r * sh.cols + sh.cols); if (!row.length) break;
+    if (k > 1) t += `Row ${r + 1}, left to right:\n`;
+    row.forEach(id => { j++; const a = lAsset(id); t += `${k > 1 ? j + '. ' : ''}${a ? lDesc(a) : id}\n`; });
+  }
+  return t.trim();
+}
+/* ---- keyword looks: plain ink, yellow marker, white box, red underline ---- */
+function lTextBack(ctx, look, x, y, w, fs) {
+  ctx.save();
+  if (look === 'box') {
+    const px = fs * 0.26, h = fs * 1.08; ctx.shadowColor = 'rgba(0,0,0,0.22)'; ctx.shadowBlur = fs * 0.22; ctx.shadowOffsetY = fs * 0.05; ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - px, y - h / 2, w + px * 2, h, fs * 0.16); else ctx.rect(x - px, y - h / 2, w + px * 2, h); ctx.fill();
+  } else if (look === 'marker') {
+    const x0 = x - fs * 0.14, x1 = x + w + fs * 0.14, yt = y - fs * 0.1, hh = fs * 0.56;
+    ctx.fillStyle = 'rgba(255,214,0,0.8)'; ctx.beginPath(); ctx.moveTo(x0, yt + fs * 0.04); ctx.lineTo(x1, yt - fs * 0.03); ctx.lineTo(x1 - fs * 0.05, yt + hh); ctx.lineTo(x0 + fs * 0.03, yt + hh + fs * 0.04); ctx.closePath(); ctx.fill();
+  } else if (look === 'underline') {
+    const yy = y + fs * 0.5; ctx.strokeStyle = L_RED; ctx.lineWidth = Math.max(2, fs * 0.09); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, yy + fs * 0.02); ctx.quadraticCurveTo(x + w / 2, yy + fs * 0.1, x + w, yy - fs * 0.02); ctx.stroke();
+  }
+  ctx.restore();
+}
 function lTextDraw(ctx, text, cx, cy, fs, allRed) {
-  const lines = lLines(text), lh = fs * 1.06; let y = cy - (lines.length - 1) * lh / 2;
+  const lines = lLines(text), lh = fs * 1.06, look = RLX.look || 'ink', ink = look === 'box' || look === 'marker' ? '#141414' : L_INK; let y = cy - (lines.length - 1) * lh / 2;
   ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
   for (const line of lines) {
     const runs = lRuns(line); let w = 0; for (const r of runs) { ctx.font = lFont(r.s, fs); w += ctx.measureText(r.s).width; }
     let x = cx - w / 2;
-    for (const r of runs) { ctx.font = lFont(r.s, fs); ctx.fillStyle = r.red || allRed ? L_RED : L_INK; ctx.fillText(r.s, x, y + fs * 0.03); x += ctx.measureText(r.s).width; }
+    if (look !== 'ink') lTextBack(ctx, look, x, y, w, fs);
+    for (const r of runs) { ctx.font = lFont(r.s, fs); ctx.fillStyle = r.red || allRed ? L_RED : ink; ctx.fillText(r.s, x, y + fs * 0.03); x += ctx.measureText(r.s).width; }
     y += lh;
   }
 }
@@ -3425,17 +3679,114 @@ function lPlaceholder(ctx, x, y, w, h, id) {
   const fs = Math.min(h * 0.1, w * 0.85 / Math.max(4, id.length * 0.55)); ctx.fillStyle = 'rgba(90,70,40,0.75)'; ctx.font = `600 ${fs}px "JetBrains Mono", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(id, x + w / 2, y + h / 2);
   ctx.restore();
 }
-function lAnimName(it) {
+/* ---- animation library ----
+   1,170 entrance animations (65 moves × 6 easings × 3 speeds), 16 board changes, 11 camera moves and 8 idle motions.
+   "Mix" deals them out with the video's own mix number: every video gets a different mix, no entrance comes twice in a
+   video before all of them were used, and the preview always matches the export. */
+const AE = {
+  springy: easeOutBack,
+  elastic: p => p <= 0 ? 0 : p >= 1 ? 1 : Math.pow(2, -10 * p) * Math.sin((p * 10 - 0.75) * (2 * Math.PI) / 3) + 1,
+  bouncy: p => { const n = 7.5625, d = 2.75; if (p < 1 / d) return n * p * p; if (p < 2 / d) { p -= 1.5 / d; return n * p * p + 0.75; } if (p < 2.5 / d) { p -= 2.25 / d; return n * p * p + 0.9375; } p -= 2.625 / d; return n * p * p + 0.984375; },
+  smooth: easeOutCubic,
+  snappy: p => p >= 1 ? 1 : 1 - Math.pow(2, -10 * p),
+  soft: p => Math.sin(p * Math.PI / 2) };
+const AD = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1], 'top-left': [-0.75, -0.75], 'top-right': [0.75, -0.75], 'bottom-left': [-0.75, 0.75], 'bottom-right': [0.75, 0.75] };
+const AD8 = Object.keys(AD), AD4 = ['left', 'right', 'top', 'bottom'], ACORNER = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
+// n: name, dirs: variants, dur: seconds at normal speed, f(e = eased 0→1, p = time 0→1, variant, direction vector) → changes
+const AF = [
+  { n: 'Pop', dur: 0.34, f: e => ({ s: 0.2 + 0.8 * e }) },
+  { n: 'Zoom down', dur: 0.36, f: e => ({ s: 1 + 1.3 * (1 - e) }) },
+  { n: 'Grow', dur: 0.4, f: e => ({ s: Math.max(0, e) }) },
+  { n: 'Slide in', dirs: AD8, dur: 0.42, f: (e, p, d, v) => ({ dx: v[0] * 0.6 * (1 - e), dy: v[1] * 0.6 * (1 - e) }) },
+  { n: 'Fly in', dirs: AD8, dur: 0.5, f: (e, p, d, v) => ({ dx: v[0] * 2.2 * (1 - e), dy: v[1] * 2.2 * (1 - e), rot: v[0] * 0.3 * (1 - e) }) },
+  { n: 'Drop', dur: 0.5, f: e => ({ dy: -1.5 * (1 - e) }) },
+  { n: 'Rise', dur: 0.42, f: e => ({ dy: 0.8 * (1 - e), s: 0.9 + 0.1 * e }) },
+  { n: 'Spin', dirs: ['clockwise', 'anticlockwise'], dur: 0.5, f: (e, p, d) => ({ rot: (d === 'clockwise' ? -1 : 1) * Math.PI * 2 * (1 - e), s: 0.3 + 0.7 * e }) },
+  { n: 'Half turn', dirs: ['clockwise', 'anticlockwise'], dur: 0.42, f: (e, p, d) => ({ rot: (d === 'clockwise' ? -1 : 1) * Math.PI * (1 - e), s: 0.5 + 0.5 * e }) },
+  { n: 'Flip', dirs: ['across', 'over'], dur: 0.4, f: (e, p, d) => d === 'across' ? { sx: Math.max(0.02, e) } : { sy: Math.max(0.02, e) } },
+  { n: 'Swing', dirs: ['left', 'right'], dur: 0.55, f: (e, p, d) => ({ rot: (d === 'left' ? 1 : -1) * 0.9 * (1 - e), pv: 'top' }) },
+  { n: 'Stretch', dirs: ['wide', 'tall'], dur: 0.45, f: (e, p, d) => d === 'wide' ? { sx: 1 + 0.9 * (1 - e), sy: 1 - 0.6 * (1 - e) } : { sx: 1 - 0.6 * (1 - e), sy: 1 + 0.9 * (1 - e) } },
+  { n: 'Wipe', dirs: AD4, dur: 0.45, clip: 1, f: (e, p, d) => ({ clip: e, shape: 'rect', cdir: d }) },
+  { n: 'Circle reveal', dur: 0.45, clip: 1, f: e => ({ clip: e, shape: 'iris' }) },
+  { n: 'Diagonal reveal', dirs: ACORNER, dur: 0.48, clip: 1, f: (e, p, d) => ({ clip: e, shape: 'diag', cdir: d }) },
+  { n: 'Blinds', dirs: ['across', 'down'], dur: 0.5, clip: 1, f: (e, p, d) => ({ clip: e, shape: d === 'across' ? 'vblinds' : 'hblinds' }) },
+  { n: 'Stamp', dur: 0.26, f: e => ({ s: 1.75 - 0.75 * e }) },
+  { n: 'Shake in', dur: 0.45, f: (e, p) => ({ dx: Math.sin(p * 42) * 0.07 * (1 - p) }) },
+  { n: 'Roll in', dirs: ['left', 'right'], dur: 0.55, f: (e, p, d) => { const g = d === 'left' ? -1 : 1; return { dx: g * 1.4 * (1 - e), rot: g * Math.PI * 2 * (1 - e) }; } },
+  { n: 'Tilt up', dirs: ['left', 'right'], dur: 0.42, f: (e, p, d) => ({ rot: (d === 'left' ? -1 : 1) * 0.5 * (1 - e), dy: 0.35 * (1 - e) }) },
+  { n: 'Unfold', dirs: ['top', 'bottom'], dur: 0.4, f: (e, p, d) => ({ sy: Math.max(0.02, e), pv: d }) },
+  { n: 'Glitch', dur: 0.42, f: (e, p) => ({ dx: p < 0.7 ? Math.sin(p * 97) * 0.06 : 0, a: p < 0.6 ? (Math.sin(p * 63) > -0.2 ? 1 : 0.25) : 1 }) },
+  { n: 'Focus', dur: 0.42, fade: 1, f: e => ({ s: 1.18 - 0.18 * e }) },
+  { n: 'Heartbeat', dur: 0.7, f: (e, p) => ({ s: (0.2 + 0.8 * e) * (1 + 0.09 * Math.sin(p * Math.PI * 4) * (1 - p)) }) },
+  { n: 'Step reveal', dirs: AD4, dur: 0.5, clip: 1, f: (e, p, d) => ({ clip: Math.ceil(clamp(e, 0, 1) * 7) / 7, shape: 'rect', cdir: d }) },
+  { n: 'Corner grow', dirs: ACORNER, dur: 0.42, f: (e, p, d) => ({ s: Math.max(0, e), pv: d }) },
+  { n: 'Zigzag', dirs: AD4, dur: 0.6, f: (e, p, d, v) => { const k = (1 - e) * Math.cos(p * Math.PI * 3); return { dx: v[0] * 0.7 * k, dy: v[1] * 0.7 * k }; } }];
+const ASPEED = [['fast', 0.75], ['normal', 1], ['slow', 1.4]];
+const ANIMS = [];
+AF.forEach(f => (f.dirs || [null]).forEach(d => Object.keys(AE).forEach(ek => ASPEED.forEach(([sn, sp]) => {
+  const id = ANIMS.length + 1;
+  ANIMS.push({ id, f, d, v: AD[d] || [0, 0], ek, dur: f.dur * sp, name: `#${id} ${f.n}${d ? ' (' + d + ')' : ''} · ${ek} · ${sn}` });
+}))));
+const ATRANS = ['cut', 'fade', 'slide-left', 'slide-right', 'slide-up', 'slide-down', 'zoom-through', 'shrink', 'circle', 'wipe-right', 'wipe-down', 'flip', 'spin-out', 'flash', 'whip', 'blinds'];
+const ACAM = [
+  { n: 'push in', f: e => ({ z: 1 + 0.045 * e }) },
+  { n: 'pull out', f: e => ({ z: 1.05 - 0.045 * e }) },
+  { n: 'pan left', f: e => ({ z: 1.05, x: 0.014 - 0.028 * e }) },
+  { n: 'pan right', f: e => ({ z: 1.05, x: -0.014 + 0.028 * e }) },
+  { n: 'tilt up', f: e => ({ z: 1.05, y: 0.012 - 0.024 * e }) },
+  { n: 'tilt down', f: e => ({ z: 1.05, y: -0.012 + 0.024 * e }) },
+  { n: 'drift up-right', f: e => ({ z: 1.02 + 0.03 * e, x: -0.008 + 0.016 * e, y: 0.008 - 0.016 * e }) },
+  { n: 'drift down-left', f: e => ({ z: 1.05 - 0.03 * e, x: 0.008 - 0.016 * e, y: -0.008 + 0.016 * e }) },
+  { n: 'slow turn', f: e => ({ z: 1.05, r: -0.012 + 0.024 * e }) },
+  { n: 'push + turn', f: e => ({ z: 1 + 0.05 * e, r: 0.01 * e }) },
+  { n: 'still', f: () => ({ z: 1 }) }];
+const AIDLE = [
+  { n: 'breathe', f: (t, ph) => ({ s: 1 + 0.012 * Math.sin(t * 2.3 + ph) }) },
+  { n: 'float', f: (t, ph) => ({ dy: 0.014 * Math.sin(t * 1.9 + ph) }) },
+  { n: 'sway', f: (t, ph) => ({ rot: 0.022 * Math.sin(t * 1.6 + ph) }) },
+  { n: 'bob', f: (t, ph) => ({ dy: -0.012 * Math.abs(Math.sin(t * 3.2 + ph)) }) },
+  { n: 'pulse', f: (t, ph) => ({ s: 1 + 0.02 * Math.pow(Math.max(0, Math.sin(t * 2.6 + ph)), 6) }) },
+  { n: 'drift', f: (t, ph) => ({ dx: 0.012 * Math.sin(t * 0.9 + ph), dy: 0.008 * Math.cos(t * 1.1 + ph) }) },
+  { n: 'wobble', f: (t, ph) => ({ sx: 1 + 0.012 * Math.sin(t * 2.8 + ph), sy: 1 - 0.012 * Math.sin(t * 2.8 + ph) }) },
+  { n: 'still', f: () => ({}) }];
+const LOOKS = ['ink', 'marker', 'box', 'underline'];
+const lMixOn = () => S.settings.lMix !== 'classic';
+const lSeed = () => S.settings.lSeed || 1;
+function lDeck(len, salt) {   // 0..len-1 in this video's own shuffled order
+  const key = len + '|' + salt + '|' + lSeed(); let a = RLX.decks.get(key); if (a) return a;
+  const r = mulberry32((lSeed() * 2654435761 + salt * 97) >>> 0); a = [...Array(len).keys()];
+  for (let i = len - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const tmp = a[i]; a[i] = a[j]; a[j] = tmp; }
+  if (RLX.decks.size > 24) RLX.decks.clear(); RLX.decks.set(key, a); return a;
+}
+function lKit(o) {   // the animations of one board in the mix
+  const sd = lSeed(); if (o.kit && o.kit.sd === sd) return o.kit;
+  const dA = lDeck(ANIMS.length, 1), dT = lDeck(ATRANS.length, 2), dC = lDeck(ACAM.length, 3), dI = lDeck(AIDLE.length, 4), n0 = o.n0 || 0, k = o.k || 0;
+  o.kit = { sd, items: o.items.map((it, j) => ANIMS[dA[(n0 + j) % dA.length]]), trans: ATRANS[dT[k % dT.length]], cam: ACAM[dC[k % dC.length]], idle: AIDLE[dI[k % dI.length]], idle2: AIDLE[dI[(k + 3) % dI.length]] };
+  return o.kit;
+}
+function lTextLook() {
+  const v = S.settings.lText || 'auto'; if (v !== 'auto') return v;
+  if (lMixOn()) return LOOKS[lDeck(LOOKS.length, 5)[0]];
+  return isReal() ? 'box' : 'ink';
+}
+function lAnimName(it, o, j) {
   if (it.kind === 'strike') return 'draw';
-  if (it.anim && it.anim !== 'auto') return it.anim;
+  if (it.anim && it.anim !== 'auto') { const m = String(it.anim).match(/^#?(\d{1,4})$/); return m && ANIMS[+m[1] - 1] ? ANIMS[+m[1] - 1] : it.anim; }
   if (it.kind === 'icon' && ['x', 'check', 'question', 'exclaim'].includes(it.icon)) return 'stamp';
+  if (lMixOn() && o) return lKit(o).items[j] || 'pop';
   const g = S.settings.lEnter; if (g && g !== 'auto') return g;
   if (it.kind === 'title') return 'wipe';
   if (it.kind === 'icon') return ['right', 'left', 'down', 'up'].includes(it.icon) ? 'wipe' : 'pop';
   if (lIsChar(it)) return 'slide';
   return 'pop';
 }
+function lAnimLabel(it, o, j) { const a = lAnimName(it, o, j); return typeof a === 'object' ? a.name : String(a); }
+const lAnimDur = a => typeof a === 'object' ? a.dur : a === 'stamp' ? 0.24 : 0.45;
 function lEnterFx(name, u) {
+  if (name && typeof name === 'object') {
+    const P = name, p = clamp(u / P.dur, 0, 1), e = AE[P.ek](p);
+    return { a: P.f.clip ? clamp(p / 0.08, 0, 1) : P.f.fade ? clamp(e, 0, 1) : clamp(p / 0.22, 0, 1), ...P.f.f(e, p, P.d, P.v) };
+  }
   if (name === 'slide') { const p = clamp(u / 0.42, 0, 1); return { s: 1, dy: (1 - easeOutCubic(p)) * 0.55, a: clamp(u / 0.14, 0, 1), clip: 1 }; }
   if (name === 'wipe' || name === 'draw') { const p = clamp(u / 0.45, 0, 1); return { s: 1, dy: 0, a: 1, clip: easeOutCubic(p) }; }
   if (name === 'fade') { const p = clamp(u / 0.35, 0, 1); return { s: 0.96 + 0.04 * p, dy: 0, a: p, clip: 1 }; }
@@ -3451,6 +3802,21 @@ function lClip(ctx, b, clip, dir) {
   else ctx.rect(b.x - 4, b.y - 4, (b.w + 8) * clip, b.h + 8);
   ctx.clip();
 }
+function lClipShape(ctx, b, fx) {   // reveal shapes of the animation library
+  const c = Math.max(0, fx.clip); if (c >= 1) return;
+  const m = Math.max(4, b.w * 0.06), x = b.x - m, y = b.y - m, w = b.w + 2 * m, h = b.h + 2 * m, dir = fx.cdir || 'left';
+  ctx.beginPath();
+  if (fx.shape === 'iris') ctx.arc(b.x + b.w / 2, b.y + b.h / 2, c * Math.hypot(w, h) / 2, 0, Math.PI * 2);
+  else if (fx.shape === 'diag') {
+    const L2 = 2 * c, left = dir.includes('left'), top = dir.includes('top'), cx = left ? x : x + w, cy = top ? y : y + h;
+    ctx.moveTo(cx, cy); ctx.lineTo(cx + (left ? 1 : -1) * w * L2, cy); ctx.lineTo(cx, cy + (top ? 1 : -1) * h * L2); ctx.closePath();
+  } else if (fx.shape === 'vblinds' || fx.shape === 'hblinds') { for (let i = 0; i < 6; i++) { if (fx.shape === 'vblinds') ctx.rect(x + w * i / 6, y, w / 6 * c, h); else ctx.rect(x, y + h * i / 6, w, h / 6 * c); } }
+  else if (dir === 'right') ctx.rect(x + w * (1 - c), y, w * c, h);
+  else if (dir === 'top') ctx.rect(x, y, w, h * c);
+  else if (dir === 'bottom') ctx.rect(x, y + h * (1 - c), w, h * c);
+  else ctx.rect(x, y, w * c, h);
+  ctx.clip();
+}
 function lStrike(ctx, b, p) {
   const e = b.w * 0.06, x0 = b.x - e, y0 = b.y - e, x1 = b.x + b.w + e, y1 = b.y + b.h + e;
   ctx.save(); ctx.strokeStyle = L_RED; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(4, Math.min(b.w, b.h) * 0.07);
@@ -3459,26 +3825,60 @@ function lStrike(ctx, b, p) {
   if (p2 > 0) { ctx.beginPath(); ctx.moveTo(x1, y0); ctx.lineTo(x1 + (x0 - x1) * p2, y0 + (y1 - y0) * p2); ctx.stroke(); }
   ctx.restore();
 }
+/* ---- cut-out edge: white sticker border and a soft shadow (made once per picture, kept for the boards on screen) ---- */
+function lOutlineMode() { const v = S.settings.lOutline || 'auto'; return v === 'auto' ? (isReal() ? 'sticker' : 'none') : v; }
+function lDeco(id, im) {
+  const mode = lOutlineMode(); if (mode === 'none') return null;
+  let d = RL.deco.get(id); if (d && d.im === im && d.mode === mode) { RL.deco.delete(id); RL.deco.set(id, d); return d; }
+  const q = Math.min(1, 800 / Math.max(im.width, im.height)), w = Math.max(1, Math.round(im.width * q)), h = Math.max(1, Math.round(im.height * q)), M = Math.max(w, h);
+  const r = mode === 'sticker' ? Math.max(2, Math.round(M * 0.02)) : 0, sb = Math.max(3, Math.round(M * 0.035)), pad = r + sb * 2;
+  const pic = lCanvas(w, h); pic.getContext('2d').drawImage(im, 0, 0, w, h);
+  let body = pic;
+  if (r) {
+    const wh = lCanvas(w, h), wx = wh.getContext('2d'); wx.drawImage(pic, 0, 0); wx.globalCompositeOperation = 'source-in'; wx.fillStyle = '#ffffff'; wx.fillRect(0, 0, w, h);
+    body = lCanvas(w + 2 * r, h + 2 * r); const bx = body.getContext('2d');
+    for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; bx.drawImage(wh, r + Math.cos(a) * r, r + Math.sin(a) * r); }
+    bx.drawImage(wh, r, r); bx.drawImage(pic, r, r);
+  }
+  const c = lCanvas(w + 2 * pad, h + 2 * pad), x = c.getContext('2d');
+  x.shadowColor = 'rgba(0,0,0,0.30)'; x.shadowBlur = sb; x.shadowOffsetY = Math.round(sb * 0.4);
+  x.drawImage(body, pad - r, pad - r);
+  d = { im, mode, c, pad, q }; RL.deco.set(id, d);
+  if (RL.deco.size > 16) RL.deco.delete(RL.deco.keys().next().value);
+  return d;
+}
+function lDrawPic(ctx, id, im, b) {
+  const dc = lDeco(id, im); if (!dc) { ctx.drawImage(im, b.x, b.y, b.w, b.h); return; }
+  const k = b.w / (im.width * dc.q); ctx.drawImage(dc.c, b.x - dc.pad * k, b.y - dc.pad * k, dc.c.width * k, dc.c.height * k);
+}
 function lDrawItem(ctx, o, it, j, L, u, t, H) {
   const Lj = L.items[j]; if (!Lj) return;
   if (it.kind === 'strike') { const tb = L.items[Lj.of]?.box; if (tb) lStrike(ctx, tb, clamp(u / 0.45, 0, 1)); return; }
-  const fx = lEnterFx(lAnimName(it), u), b = Lj.box;
-  let s = fx.s, dy = fx.dy * b.h;
-  if (S.settings.lIdle !== 'off' && u > 0.45 && it.kind === 'img') { const ph = j * 1.7 + o.k; if (lIsChar(it)) s *= 1 + 0.01 * Math.sin(t * 2.3 + ph); else dy += Math.sin(t * 1.9 + ph) * b.h * 0.012; }
-  ctx.save(); ctx.globalAlpha *= fx.a;
-  const px = b.x + b.w / 2, py = lIsChar(it) ? b.y + b.h : b.y + b.h / 2;   // characters grow from their feet
-  ctx.translate(px, py + dy); ctx.scale(s, s); ctx.translate(-px, -py);
+  const an = lAnimName(it, o, j), fx = { s: 1, sx: 1, sy: 1, dx: 0, dy: 0, rot: 0, a: 1, clip: 1, ...lEnterFx(an, u) }, b = Lj.box;
+  let s = fx.s, sx = fx.sx, sy = fx.sy, dx = fx.dx * b.w, dy = fx.dy * b.h, rot = fx.rot;
+  if (S.settings.lIdle !== 'off' && it.kind === 'img') {
+    const ph = j * 1.7 + o.k;
+    if (lMixOn()) {
+      const ramp = clamp((u - lAnimDur(an)) / 0.5, 0, 1);
+      if (ramp > 0) { const kit = lKit(o), m = (lIsChar(it) ? kit.idle : kit.idle2).f(t, ph); s *= 1 + ((m.s || 1) - 1) * ramp; sx *= 1 + ((m.sx || 1) - 1) * ramp; sy *= 1 + ((m.sy || 1) - 1) * ramp; dx += (m.dx || 0) * b.w * ramp; dy += (m.dy || 0) * b.h * ramp; rot += (m.rot || 0) * ramp; }
+    } else if (u > 0.45) { if (lIsChar(it)) s *= 1 + 0.01 * Math.sin(t * 2.3 + ph); else dy += Math.sin(t * 1.9 + ph) * b.h * 0.012; }
+  }
+  ctx.save(); ctx.globalAlpha *= clamp(fx.a, 0, 1);
+  let px = b.x + b.w / 2, py = lIsChar(it) ? b.y + b.h : b.y + b.h / 2;   // characters grow from their feet
+  if (fx.pv) { if (fx.pv.includes('left')) px = b.x; else if (fx.pv.includes('right')) px = b.x + b.w; if (fx.pv.includes('top')) py = b.y; else if (fx.pv.includes('bottom')) py = b.y + b.h; }
+  ctx.translate(px + dx, py + dy); if (rot) ctx.rotate(rot); ctx.scale(s * sx, s * sy); ctx.translate(-px, -py);
+  const clipTo = (box, dir) => { if (fx.shape) lClipShape(ctx, box, fx); else lClip(ctx, box, fx.clip, dir); };
   if (it.kind === 'img') {
     const full = Lj.label ? { x: b.x - b.w * 0.3, y: b.y, w: b.w * 1.6, h: (Lj.label.y + Lj.label.fs) - b.y } : b;
-    lClip(ctx, full, fx.clip);
+    clipTo(full);
     const im = RL.img[it.asset];
-    if (im) ctx.drawImage(im, b.x, b.y, b.w, b.h); else lPlaceholder(ctx, b.x, b.y, b.w, b.h, it.asset);
+    if (im) lDrawPic(ctx, it.asset, im, b); else lPlaceholder(ctx, b.x, b.y, b.w, b.h, it.asset);
     if (Lj.label) lTextDraw(ctx, it.label, b.x + b.w / 2, Lj.label.y, Lj.label.fs);
   } else if (it.kind === 'text' || it.kind === 'title') {
-    lClip(ctx, b, fx.clip);
+    clipTo(b);
     lTextDraw(ctx, Lj.text || it.text, Lj.cx, Lj.cy, Lj.fs);
   } else if (it.kind === 'icon') {
-    lClip(ctx, b, fx.clip, it.icon);
+    clipTo(b, it.icon);
     lIcon(ctx, it.icon, Lj.cx, Lj.cy, Lj.s);
   }
   ctx.restore();
@@ -3487,12 +3887,15 @@ function lDrawItem(ctx, o, it, j, L, u, t, H) {
   }
 }
 function lDrawBoard(ctx, o, t, W, H, opt = {}) {
-  const L = lLayout(o, W, H); ctx.save();
+  const L = lLayout(o, W, H); ctx.save(); RLX.look = lTextLook();
   if (opt.alpha != null) ctx.globalAlpha = clamp(opt.alpha, 0, 1);
-  if (opt.dx) ctx.translate(opt.dx, 0);
-  let z = 1; if (S.settings.lCam !== 'off') z = 1 + 0.035 * easeInOut(clamp((t - o.t0) / Math.max(0.5, o.t1 - o.t0), 0, 1));
+  if (opt.dx || opt.dy) ctx.translate(opt.dx || 0, opt.dy || 0);
+  const pr = easeInOut(clamp((t - o.t0) / Math.max(0.5, o.t1 - o.t0), 0, 1));
+  let z = 1, cx = 0, cy = 0, cr = 0;
+  if (S.settings.lCam !== 'off') { if (lMixOn()) { const c = lKit(o).cam.f(pr); z = c.z || 1; cx = (c.x || 0) * W; cy = (c.y || 0) * H; cr = c.r || 0; } else z = 1 + 0.035 * pr; }
   if (opt.shrink != null) z *= opt.shrink;
-  if (z !== 1) { ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2); }
+  const fx = opt.sx != null ? opt.sx : 1, rot = cr + (opt.rot || 0);
+  if (z !== 1 || fx !== 1 || rot || cx || cy) { ctx.translate(W / 2 + cx, H / 2 + cy); if (rot) ctx.rotate(rot); ctx.scale(z * fx, z); ctx.translate(-W / 2, -H / 2); }
   if (L.tree) {   // arrows from the title down to each item
     ctx.save(); ctx.strokeStyle = ctx.fillStyle = L_INK; ctx.lineWidth = Math.max(2, H * 0.005); ctx.lineCap = 'round';
     o.items.forEach((it, j) => {
@@ -3509,21 +3912,42 @@ function lDrawBoard(ctx, o, t, W, H, opt = {}) {
   o.items.forEach((it, j) => { const u = t - it.t; if (u >= 0) lDrawItem(ctx, o, it, j, L, u, t, H); });
   ctx.restore();
 }
+const L_TRANS_DUR = { fade: 0.3, slide: 0.45, 'slide-left': 0.45, 'slide-right': 0.45, 'slide-up': 0.45, 'slide-down': 0.45, pop: 0.2, shrink: 0.2, 'zoom-through': 0.4, circle: 0.45, 'wipe-right': 0.4, 'wipe-down': 0.4, flip: 0.36, 'spin-out': 0.4, flash: 0.35, whip: 0.28, blinds: 0.45 };
+function lTransition(ctx, bg, A, B, tr, u, t, W, H) {   // false = no change running, draw the board alone
+  const D = L_TRANS_DUR[tr]; if (!D || u >= D) return false;
+  const p = clamp(u / D, 0, 1), e = easeInOut(p);
+  const reveal = shape => { lDrawBoard(ctx, A, t, W, H); ctx.save(); ctx.beginPath(); shape(); ctx.clip(); ctx.drawImage(bg, 0, 0); lDrawBoard(ctx, B, t, W, H); ctx.restore(); };
+  if (tr === 'fade') { lDrawBoard(ctx, A, t, W, H, { alpha: 1 - p }); lDrawBoard(ctx, B, t, W, H, { alpha: p }); }
+  else if (tr === 'slide' || tr === 'slide-left') { lDrawBoard(ctx, A, t, W, H, { dx: -e * W }); lDrawBoard(ctx, B, t, W, H, { dx: (1 - e) * W }); }
+  else if (tr === 'slide-right') { lDrawBoard(ctx, A, t, W, H, { dx: e * W }); lDrawBoard(ctx, B, t, W, H, { dx: -(1 - e) * W }); }
+  else if (tr === 'slide-up') { lDrawBoard(ctx, A, t, W, H, { dy: -e * H }); lDrawBoard(ctx, B, t, W, H, { dy: (1 - e) * H }); }
+  else if (tr === 'slide-down') { lDrawBoard(ctx, A, t, W, H, { dy: e * H }); lDrawBoard(ctx, B, t, W, H, { dy: -(1 - e) * H }); }
+  else if (tr === 'pop' || tr === 'shrink') { lDrawBoard(ctx, A, t, W, H, { shrink: 1 - 0.6 * p, alpha: 1 - p }); lDrawBoard(ctx, B, t, W, H); }
+  else if (tr === 'zoom-through') { lDrawBoard(ctx, A, t, W, H, { shrink: 1 + 0.6 * e, alpha: 1 - p }); lDrawBoard(ctx, B, t, W, H, { shrink: 0.85 + 0.15 * e, alpha: p }); }
+  else if (tr === 'circle') reveal(() => ctx.arc(W / 2, H / 2, Math.max(0.5, e * Math.hypot(W, H) / 2), 0, Math.PI * 2));
+  else if (tr === 'wipe-right') reveal(() => ctx.rect(0, 0, e * W, H));
+  else if (tr === 'wipe-down') reveal(() => ctx.rect(0, 0, W, e * H));
+  else if (tr === 'blinds') reveal(() => { for (let i = 0; i < 8; i++) ctx.rect(0, H * i / 8, W, H / 8 * e); });
+  else if (tr === 'flip') { if (p < 0.5) lDrawBoard(ctx, A, t, W, H, { sx: Math.max(0.01, 1 - 2 * e) }); else lDrawBoard(ctx, B, t, W, H, { sx: Math.max(0.01, 2 * e - 1) }); }
+  else if (tr === 'spin-out') { lDrawBoard(ctx, B, t, W, H, { alpha: p }); lDrawBoard(ctx, A, t, W, H, { rot: e * 0.7, shrink: 1 - 0.75 * e, alpha: 1 - p }); }
+  else if (tr === 'flash') { lDrawBoard(ctx, B, t, W, H); ctx.save(); ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.85 * (1 - p); ctx.fillRect(0, 0, W, H); ctx.restore(); }
+  else if (tr === 'whip') { const f = AE.snappy(p); lDrawBoard(ctx, A, t, W, H, { dx: -f * W * 1.1, alpha: 1 - p }); for (let g = 2; g >= 0; g--) lDrawBoard(ctx, B, t, W, H, { dx: (1 - f) * W + g * W * 0.04 * (1 - p), alpha: g ? 0.22 * (1 - p) : 1 }); }
+  else return false;
+  return true;
+}
 function lDrawFrame(ctx, W, H, t) {
-  ctx.drawImage(lBgCanvas(W, H), 0, 0);
+  const bg = lBgCanvas(W, H); ctx.drawImage(bg, 0, 0);
+  L_INK = S.settings.lBg === 'dark' ? '#f3efe6' : '#141414';
   if (!S.segments.length) return;
   const B = lResolve().boards;
   if (!B.length) {
-    ctx.save(); ctx.fillStyle = 'rgba(90,65,35,0.8)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = `700 ${Math.round(H * 0.05)}px "Baloo 2", sans-serif`; ctx.fillText('Layered video', W / 2, H * 0.44);
+    ctx.save(); ctx.fillStyle = S.settings.lBg === 'dark' ? 'rgba(240,235,225,0.85)' : 'rgba(90,65,35,0.8)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `700 ${Math.round(H * 0.05)}px "Baloo 2", sans-serif`; ctx.fillText(isReal() ? 'Real cut-out video' : 'Layered video', W / 2, H * 0.44);
     ctx.font = `500 ${Math.round(H * 0.032)}px "Hind", sans-serif`; ctx.fillText('Make the plan in the Layers tab', W / 2, H * 0.53); ctx.restore();
   } else {
     let k = 0; for (let j = 0; j < B.length; j++) if (B[j].t0 <= t) k = j;
-    const o = B[k], u = t - o.t0, tr = S.settings.lTrans || 'cut';
-    if (k > 0 && tr === 'fade' && u < 0.3) { lDrawBoard(ctx, B[k - 1], t, W, H, { alpha: 1 - u / 0.3 }); lDrawBoard(ctx, o, t, W, H, { alpha: u / 0.3 }); }
-    else if (k > 0 && tr === 'slide' && u < 0.45) { const e = easeInOut(u / 0.45); lDrawBoard(ctx, B[k - 1], t, W, H, { dx: -e * W }); lDrawBoard(ctx, o, t, W, H, { dx: (1 - e) * W }); }
-    else if (k > 0 && tr === 'pop' && u < 0.2) { const e = u / 0.2; lDrawBoard(ctx, B[k - 1], t, W, H, { shrink: 1 - 0.6 * e, alpha: 1 - e }); lDrawBoard(ctx, o, t, W, H); }
-    else lDrawBoard(ctx, o, t, W, H);
+    const o = B[k], u = t - o.t0, tr = lMixOn() ? lKit(o).trans : (S.settings.lTrans || 'cut');
+    if (!(k > 0 && lTransition(ctx, bg, B[k - 1], o, tr, u, t, W, H))) lDrawBoard(ctx, o, t, W, H);
   }
   if (S.settings.lCaps === 'on') { const i = sceneAt(t); if (i >= 0) { const st = S.starts[i], cs = S.settings.captions; S.settings.captions = 'bottom'; try { drawCaption(ctx, W, H, S.segments[i].text, t - st, { band: 0, ph: H }, segEnd(i) - st); } finally { S.settings.captions = cs; } } }
 }
@@ -3540,7 +3964,9 @@ function lCutout(src, mode, maxSide = 900) {
   const k = Math.min(1, maxSide / Math.max(src.width, src.height)), w = Math.max(1, Math.round(src.width * k)), h = Math.max(1, Math.round(src.height * k));
   const c = lCanvas(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0, w, h);
   if (mode === 'none') return c;
+  { const a0 = x.getImageData(0, 0, w, h).data; let n = 0, clear = 0; for (let i = 0; i < w; i += 2) for (const j of [0, h - 1]) { n++; if (a0[(j * w + i) * 4 + 3] < 20) clear++; } for (let j = 0; j < h; j += 2) for (const i of [0, w - 1]) { n++; if (a0[(j * w + i) * 4 + 3] < 20) clear++; } if (clear > n * 0.5) mode = 'keep'; }   // already see-through: keep its own edges, only crop
   const id = x.getImageData(0, 0, w, h), d = id.data, N = w * h, B = lBorderStats(d, w, h);
+  if (mode === 'photo') lCutPhoto(d, w, h, B); else if (mode !== 'keep') {
   const thr = Math.max(165, Math.min(B.l, B.lo) - 16);
   const isBg = p => { const o = p * 4, r = d[o], g = d[o + 1], b = d[o + 2]; if (B.light) return Math.max(r, g, b) - Math.min(r, g, b) < 30 && (r + g + b) / 3 >= thr; const dr = r - B.r, dg = g - B.g, db = b - B.b; return dr * dr + dg * dg + db * db < 2300; };
   // flood fill the background from the border
@@ -3564,6 +3990,7 @@ function lCutout(src, mode, maxSide = 900) {
     } else a = c2a(o);   // line art: white and light grey become see-through, ink and colours stay
     if (a > 0 && a < 1 && B.light) { d[o] = clamp((d[o] - br * (1 - a)) / a, 0, 255); d[o + 1] = clamp((d[o + 1] - bgc * (1 - a)) / a, 0, 255); d[o + 2] = clamp((d[o + 2] - bb * (1 - a)) / a, 0, 255); }
     d[o + 3] = Math.round(a * 255);
+  }
   }
   x.putImageData(id, 0, 0);
   // crop to the drawing (ignore lonely specks)
@@ -3627,7 +4054,7 @@ function lSplit(bmp, cols, rows, k) {
 const lBlob = c => new Promise(res => c.toBlob(b => b ? res(b) : c.toBlob(res, 'image/png'), 'image/webp', 0.94));
 async function lProcess(a) {
   if (!a.raw) return; const bmp = await createImageBitmap(a.raw);
-  const c = lCutout(bmp, a.cut || 'auto'); try { bmp.close(); } catch (_) {}
+  const cm = lCutMode(a), c = lCutout(bmp, cm, cm === 'photo' ? 1100 : 900); try { bmp.close(); } catch (_) {}
   a.png = await lBlob(c); RL.img[a.id] = c; RL.ver++;
   libSave(a);
 }
@@ -3749,11 +4176,21 @@ function lBusy(on, info) { $('#lStop').hidden = !on; $('#lAutoPlan').disabled = 
 
 /* ---- UI ---- */
 function lApplyMode() {
-  const L = isLayers(); document.documentElement.classList.toggle('mode-layers', L);
-  $$('input[name=vmode]').forEach(r => r.checked = r.value === (L ? 'layers' : 'grid'));
+  const L = isLayers(); document.documentElement.classList.toggle('mode-layers', L); document.documentElement.classList.toggle('mode-real', isReal());
+  $$('input[name=vmode]').forEach(r => r.checked = r.value === (L ? (isReal() ? 'real' : 'layers') : 'grid'));
   const order = L ? ['script', 'layers', 'sync', 'video', 'yt'] : ['script', 'prompts', 'grids', 'sync', 'video', 'yt'];
   $$('nav.tabs button').forEach(b => { const k = order.indexOf(b.dataset.tab); b.hidden = k < 0; const n = b.querySelector('.n'); if (n && k >= 0) n.textContent = k + 1; });
   $('#lBgRow').hidden = S.settings.lBg !== 'custom';
+  lHeroUI(); lMixUI();
+}
+function lHeroUI() {   // the main character and art style fields belong to the style in use
+  const R = isReal(); $('#lHero').value = S.layers.hero || ''; $('#lArt').value = (R ? S.layers.rart : S.layers.art) || '';
+  $('#lHero').placeholder = L_HERO; $('#lArt').placeholder = R ? L_ART_REAL : L_ART;
+}
+function lMixUI() {
+  if (!$('#lMixRow')) return; const on = lMixOn();
+  $('#lMixRow').hidden = !on; $('#lEnterLbl').hidden = on; $('#lTransLbl').hidden = on; $('#lLock').checked = !!S.settings.lLock;
+  $('#lMixInfo').textContent = `Mix #${lSeed()} · ${ANIMS.length.toLocaleString('en-IN')} entrance animations · ${ATRANS.length} board changes · ${ACAM.length} camera moves · ${AIDLE.length} idle motions · ${S.settings.lLock ? 'this mix is kept' : 'a new mix comes with every new plan'}`;
 }
 function lThumb(cv, id) {
   const x = cv.getContext('2d'), W = cv.width, H = cv.height; x.drawImage(lBgCanvas(W, H), 0, 0);
@@ -3769,19 +4206,20 @@ function lItemLabel(it) {
   return { x: '✗', check: '✓', right: '→', left: '←', down: '↓', up: '↑', equals: '=', plus: '+', vs: 'VS', question: '?', exclaim: '!' }[it.icon] || esc(it.icon);
 }
 function lRender() {
+  lPlanUI();
   if (!$('#lSheets')) return;
-  $('#lHero').placeholder = L_HERO; $('#lArt').placeholder = L_ART;
+  $('#lHero').placeholder = L_HERO; $('#lArt').placeholder = isReal() ? L_ART_REAL : L_ART;
   const A = S.layers.assets, done = A.filter(a => a.png).length, sh = lSheets();
   $('#lCount').textContent = `${done} / ${A.length} pictures`; $('#lBar').style.width = A.length ? (100 * done / A.length) + '%' : '0';
   const el = $('#lSheets'), fromLib = A.filter(a => a.lib);
   const libCard = !fromLib.length ? '' : `<div class="batch"><div class="batch-h"><h3>From your library · ${fromLib.length} picture${fromLib.length > 1 ? 's' : ''}</h3><span class="chip ok">no need to draw</span></div>
-    <div class="ltiles">${fromLib.map(a => `<div class="ltile has" data-ltile="${esc(a.id)}"><canvas data-lthumb="${esc(a.id)}" width="240" height="160"></canvas><div class="nm">${esc(a.id)} <small>${a.type === 'char' ? 'character' : 'object'} · from library</small></div><div class="hint" style="margin:0">${esc(a.prompt)}</div><div class="acts"><button class="btn small" data-lnew="${esc(a.id)}" title="Leave the library picture and draw a new one on a sheet">Draw a new one</button></div></div>`).join('')}</div></div>`;
+    <div class="ltiles">${fromLib.map(a => `<div class="ltile has" data-ltile="${esc(a.id)}"><canvas data-lthumb="${esc(a.id)}" width="240" height="160"></canvas><div class="nm">${esc(a.id)} <small>${lKindName(a)} · from library</small></div><div class="hint" style="margin:0">${esc(a.prompt)}</div><div class="acts"><button class="btn small" data-lnew="${esc(a.id)}" title="Leave the library picture and draw a new one on a sheet">Draw a new one</button></div></div>`).join('')}</div></div>`;
   el.innerHTML = libCard + (!sh.length && fromLib.length ? '<div class="panel"><p class="hint" style="margin:0">Every picture of this plan came from your library: nothing to draw.</p></div>' : '') + (!sh.length && fromLib.length ? '' : !sh.length ? '<div class="panel"><p class="hint" style="margin:0">No pictures yet: make the plan first (step 1). Each sheet prompt then asks for up to 9 (or 6) pictures in one image.</p></div>'
     : sh.map(s => {
       const ok = lSheetDone(s), cur = lTarget && lTarget.sheet === s.index;
-      return `<div class="batch${cur ? ' current' : ''}" data-lcard="${s.index}" id="lsheet-${s.index}"><div class="batch-h"><h3>Sheet ${s.index + 1} · ${s.ids.length} picture${s.ids.length > 1 ? 's' : ''}</h3><span class="chip ${ok ? 'ok' : 'wait'}">${ok ? 'done' : 'waiting'}</span><span class="chip sel sel-only">Selected · ${PK} goes here</span>
+      return `<div class="batch${cur ? ' current' : ''}" data-lcard="${s.index}" id="lsheet-${s.index}"><div class="batch-h"><h3>Sheet ${s.index + 1} · ${s.ids.length} picture${s.ids.length > 1 ? 's' : ''}${isReal() ? (lSheetStick(s) ? ' · ✏ stickman drawings' : ' · 📷 real photos') : ''}</h3><span class="chip ${ok ? 'ok' : 'wait'}">${ok ? 'done' : 'waiting'}</span><span class="chip sel sel-only">Selected · ${PK} goes here</span>
         <button class="btn small primary" data-lcopy="${s.index}">Copy prompt</button><button class="btn small" data-lpaste="${s.index}">Paste image</button><button class="btn small" data-lpick="${s.index}">Choose file…</button></div>
-        <div class="ltiles">${s.ids.map(id => { const a = lAsset(id), tc = lTarget && lTarget.asset === id; return `<div class="ltile${a.png ? ' has' : ''}${tc ? ' current' : ''}" data-ltile="${esc(id)}"><canvas data-lthumb="${esc(id)}" width="240" height="160"></canvas><div class="nm">${esc(id)} <small>${a.type === 'char' ? 'character' : 'object'}${tc ? ` · ${PK} replaces it` : ''}</small></div><textarea rows="2" data-lprompt="${esc(id)}" aria-label="Picture description">${esc(a.prompt)}</textarea><div class="acts"><select data-lcut="${esc(id)}" title="Background removal" aria-label="Background removal"><option value="auto">Remove white (line art)</option><option value="outer">Remove only the outside</option><option value="none">Keep as it is</option></select><button class="btn small" data-lone="${esc(id)}">Single prompt</button><button class="btn small" data-lrep="${esc(id)}">Replace…</button>${a.png ? `<button class="btn small danger" data-ldel="${esc(id)}">Remove</button>` : ''}</div></div>`; }).join('')}</div>
+        <div class="ltiles">${s.ids.map(id => { const a = lAsset(id), tc = lTarget && lTarget.asset === id; return `<div class="ltile${a.png ? ' has' : ''}${tc ? ' current' : ''}" data-ltile="${esc(id)}"><canvas data-lthumb="${esc(id)}" width="240" height="160"></canvas><div class="nm">${esc(id)} <small>${lKindName(a)}${tc ? ` · ${PK} replaces it` : ''}</small></div><textarea rows="2" data-lprompt="${esc(id)}" aria-label="Picture description">${esc(a.prompt)}</textarea><div class="acts"><select data-lcut="${esc(id)}" title="Background removal" aria-label="Background removal"><option value="auto">Auto (${isReal() ? (lIsStick(a) ? 'stickman sticker' : 'photo') : 'line art'})</option><option value="photo">Remove background (photo)</option><option value="line">Remove white (line art)</option><option value="outer">Remove only the outside</option><option value="none">Keep as it is</option></select><button class="btn small" data-lone="${esc(id)}">Single prompt</button><button class="btn small" data-lrep="${esc(id)}">Replace…</button>${a.png ? `<button class="btn small danger" data-ldel="${esc(id)}">Remove</button>` : ''}</div></div>`; }).join('')}</div>
         <details class="ptext"><summary>Show the prompt</summary><pre class="prompt">${esc(lSheetPrompt(s))}</pre></details></div>`;
     }).join(''));
   el.querySelectorAll('[data-lcut]').forEach(s => { s.value = lAsset(s.dataset.lcut)?.cut || 'auto'; });
@@ -3790,7 +4228,7 @@ function lRender() {
   const res = lResolve(), bl = $('#lBoards');
   bl.innerHTML = !res.boards.length ? '<p class="hint" style="margin:0">No boards yet.</p>' : res.boards.map((o, k) => {
     const i1 = k < res.boards.length - 1 ? res.boards[k + 1].i0 : S.segments.length;
-    return `<div class="lboard"><div class="lb-h"><b>Board ${k + 1}</b><span class="tc">${fmt(o.t0)} – ${fmt(o.t1)}</span><button class="btn small" data-lplay="${k}">▶ Preview</button></div><div class="lb-txt">${esc(S.segments.slice(o.i0, i1).map(s => plain(s.text)).join(' '))}</div><div class="lb-items">${o.items.map((it, j) => `<span class="litem">${lItemLabel(it)} <span class="tc">${fmt(it.t)}</span><button class="x" data-lidel="${k}:${j}" title="Remove this item" aria-label="Remove">×</button></span>`).join('')}</div></div>`;
+    return `<div class="lboard"><div class="lb-h"><b>Board ${k + 1}</b><span class="tc">${fmt(o.t0)} – ${fmt(o.t1)}</span>${lMixOn() ? `<span class="hint" style="font-size:12px">${k ? esc(lKit(o).trans) + ' · ' : ''}camera: ${esc(lKit(o).cam.n)}</span>` : ''}${o.t1 - o.t0 > 25 ? `<span class="chip bad" title="One board stays on screen this long: the plan stops here. Use “Copy next part” (step 1).">⚠ ${fmt(o.t1 - o.t0, 0)} on one board</span>` : ''}<button class="btn small" data-lplay="${k}">▶ Preview</button></div><div class="lb-txt">${esc(S.segments.slice(o.i0, i1).map(s => plain(s.text)).join(' '))}</div><div class="lb-items">${o.items.map((it, j) => `<span class="litem" title="${esc(lAnimLabel(it, o, j))}">${lItemLabel(it)} <span class="tc">${fmt(it.t)}</span><button class="x" data-lidel="${k}:${j}" title="Remove this item" aria-label="Remove">×</button></span>`).join('')}</div></div>`;
   }).join('');
   lUpdateTarget();
 }
@@ -3809,7 +4247,7 @@ async function lRestore(pl) {
   RL.img = {}; RL.res = null; RL.lay.clear(); RL.bgUser = null; RL.bgVer++; RL.ver++; lTarget = null;
   for (const a of S.layers.assets) if (a.png) { try { const b = await createImageBitmap(a.png); const c = lCanvas(b.width, b.height); c.getContext('2d').drawImage(b, 0, 0); RL.img[a.id] = c; b.close && b.close(); } catch (_) {} }
   if (S.layers.bgBlob) { try { RL.bgUser = await createImageBitmap(S.layers.bgBlob); } catch (_) {} }
-  $('#lHero').value = S.layers.hero || ''; $('#lArt').value = S.layers.art || '';
+  lHeroUI();
   $('#lBgInfo').textContent = S.layers.bgBlob ? 'Own picture in use' : '';
 }
 async function lPack(L, conv) {   // project file: blobs <-> data URLs
@@ -3818,9 +4256,13 @@ async function lPack(L, conv) {   // project file: blobs <-> data URLs
 }
 
 $$('input[name=vmode]').forEach(r => r.addEventListener('change', () => {
-  if (!r.checked) return; S.settings.mode = r.value; lApplyMode(); RL.res = null;
+  if (!r.checked) return; S.settings.mode = r.value;
+  // each style starts with its own kind of background (photos look best on clean colour, drawings on paper)
+  if (r.value === 'real' && ['parchment', 'paper', 'notebook', 'grid'].includes(S.settings.lBg)) { S.settings.lBg = 'mix'; $('#lBg').value = 'mix'; }
+  if (r.value === 'layers' && ['mix', 'studio', 'dark'].includes(S.settings.lBg)) { S.settings.lBg = 'parchment'; $('#lBg').value = 'parchment'; }
+  RL.lay.clear(); RL.deco.clear(); lApplyMode(); RL.res = null; lTarget = null; lRender(); libRender();
   renderStatus(); drawPreview(); save();
-  toast(isLayers() ? 'Layered explainer: next, open the Layers tab' : 'Grid images: next, open the Image Prompts tab');
+  toast(isReal() ? 'Real cut-out explainer: next, open the Layers tab' : isLayers() ? 'Layered explainer: next, open the Layers tab' : 'Grid images: next, open the Image Prompts tab');
 }));
 ['lBg', 'lTrans', 'lEnter', 'lIdle', 'lCam', 'lCaps', 'sfx', 'sfxVol'].forEach(k => { const el = $('#' + k); el && el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
   RL.lay.clear(); if (k === 'lBg') { $('#lBgRow').hidden = S.settings.lBg !== 'custom'; if (S.settings.lBg === 'custom' && !RL.bgUser) $('#lBgPick').click(); if (curTab === 'layers') lRender(); }
@@ -3828,7 +4270,9 @@ $$('input[name=vmode]').forEach(r => r.addEventListener('change', () => {
 }); });
 $('#lBgPick').onclick = async () => { const [f] = await pickFile($('#lBgFile')); if (!f) return; try { RL.bgUser = await createImageBitmap(f); S.layers.bgBlob = f; RL.bgVer++; $('#lBgInfo').textContent = f.name; drawPreview(); if (curTab === 'layers') lRender(); save(); } catch (_) { toast('Could not open this image'); } };
 $('#lHero').addEventListener('input', e => { S.layers.hero = e.target.value; save(); });
-$('#lArt').addEventListener('input', e => { S.layers.art = e.target.value; save(); });
+$('#lArt').addEventListener('input', e => { S.layers[isReal() ? 'rart' : 'art'] = e.target.value; save(); });
+$('#lReshuffle').onclick = () => { S.settings.lSeed = 1 + Math.floor(Math.random() * 99999); RLX.decks.clear(); RL.ver++; RL.res = null; lMixUI(); if (curTab === 'layers') lRender(); drawPreview(); save(); toast(`New animation mix #${S.settings.lSeed}`); };
+$('#lLock').addEventListener('change', e => { S.settings.lLock = e.target.checked; lMixUI(); save(); });
 $('#lHero').addEventListener('change', () => lRender()); $('#lArt').addEventListener('change', () => lRender());
 $('#lGemKey').addEventListener('input', e => { VP.gemKey = e.target.value.trim(); saveVP(); RL.models = null; });
 document.addEventListener('click', async e => {
@@ -3862,7 +4306,16 @@ $('#libFile').addEventListener('change', async e => {
   } catch (err) { toast('Could not restore: ' + err.message); }
 });
 $('#libSearch').addEventListener('input', libRender);
-$('#lCopyPlan').onclick = () => { if (!S.segments.length) return toast('Create scenes first (step 1)'); copyText(lPlanPrompt()); $('#lPlanInfo').textContent = 'Plan prompt copied. Paste it into ChatGPT / Claude / Gemini, then paste the reply above and press Apply plan.'; };
+$('#lCopyPlan').onclick = () => {
+  if (!S.segments.length) return toast('Create scenes first (step 1)');
+  const i1 = lChunkEnd(0); copyText(lPlanPrompt({ i0: 0, i1 }));
+  $('#lPlanInfo').textContent = i1 < S.segments.length ? `Part 1 copied (scenes 1–${i1} of ${S.segments.length}). Paste it into ChatGPT / Claude / Gemini, paste the reply above and press Apply plan. Then press “Copy next part” for the rest.` : 'Plan prompt copied. Paste it into ChatGPT / Claude / Gemini, then paste the reply above and press Apply plan.';
+};
+$('#lNextPart').onclick = () => {
+  const nx = lPlanNext(); if (!nx) { lPlanUI(); return toast('The plan already covers the whole video'); }
+  copyText(lPlanPrompt(nx)); $('#lPlanReply').value = '';
+  $('#lPlanInfo').textContent = `Next part copied (scenes ${nx.i0 + 1}–${nx.i1}, ${fmt(nx.t0, 0)} onwards). Paste it into the same chat, paste the reply above and press Apply plan: it is added to the plan, the boards before stay as they are.`;
+};
 $('#lApplyPlan').onclick = async () => { try { $('#lPlanInfo').textContent = 'Plan applied: ' + await lApplyPlanLib(lParseJSON($('#lPlanReply').value)); } catch (e) { $('#lPlanInfo').textContent = 'Could not use this reply: ' + e.message; } };
 $('#lQuickPlan').onclick = async () => { try { const p = lQuickPlan(); $('#lPlanReply').value = JSON.stringify(p, null, 1); $('#lPlanInfo').textContent = 'Quick plan: ' + await lApplyPlanLib(p) + '. For richer boards use Gemini or the plan prompt.'; } catch (e) { $('#lPlanInfo').textContent = e.message; } };
 $('#lAutoPlan').onclick = async () => {
@@ -3872,9 +4325,16 @@ $('#lAutoPlan').onclick = async () => {
   try {
     info.textContent = 'Finding a Gemini model…'; const m = await lGemModel('text');
     info.textContent = `Gemini (${m}) is planning ${S.segments.length} scenes… (about 20–90 s)`;
-    const j = await gemFetch(`/models/${m}:generateContent`, { contents: [{ role: 'user', parts: [{ text: lPlanPrompt() }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.6 } }, 300);
-    const txt = lGemText(j); $('#lPlanReply').value = txt;
-    info.textContent = `Plan by ${m}: ` + await lApplyPlanLib(lParseJSON(txt));
+    // a long video: one request per part of about 2½ minutes, then again for any stretch an answer left out
+    let r = null, msg = '', k = 0, last = -1, same = 0;
+    do {
+      if (r) info.textContent = `Gemini (${m}) is planning scenes ${r.i0 + 1}–${r.i1} of ${S.segments.length}… (part ${k + 1})`;
+      const j = await gemFetch(`/models/${m}:generateContent`, { contents: [{ role: 'user', parts: [{ text: lPlanPrompt(r || undefined) }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.6 } }, 300);
+      const txt = lGemText(j); $('#lPlanReply').value = txt;
+      msg = await lApplyPlanLib(lParseJSON(txt)); k++;
+      r = lPlanNext(); if (r && r.i0 === last) same++; last = r ? r.i0 : -1;
+    } while (r && k < 15 && same < 2 && !gemStop);
+    info.textContent = `Plan by ${m}${k > 1 ? ` (${k} parts)` : ''}: ` + msg;
   } catch (e) { info.textContent = 'Gemini: ' + e.message + ' → you can still use "Copy plan prompt".'; }
   lBusy(false);
 };
@@ -3991,6 +4451,7 @@ window.receiveSharedEnd = async (id, name, mime) => {
   const parts = (incoming[id] || []).map(b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0))); delete incoming[id];
   const blob = new Blob(parts, { type: mime });
   if (mime.startsWith('image/')) {
+    if (curTab === 'yt') return ttLoad(blob);
     if (!S.segments.length) return toast('Create scenes first, then share the image again');
     if (isLayers()) { if (curTab !== 'layers') showTab('layers'); return lPasteBlob(blob); }
     const gi = pasteTarget != null && pasteTarget < batches().length ? pasteTarget : nextPending();
@@ -4045,9 +4506,19 @@ function ytLangName() {
   if (/\b(hai|nahi|kya|aur|mein|tha|kar|hota|liye|ki|ka)\b/i.test(s)) return 'Hinglish (Hindi written in Roman letters, like the script)';
   return 'English';
 }
-function ytStyle() {
-  if (isLayers()) return `the same look as the video: ${lArt()} The main character is ${lHero()}`;
-  return 'the same look as the video: ' + ((S.settings.styleText || '').trim() || STYLES.stickman.text) + ((S.settings.characters || '').trim() ? ' Characters: ' + S.settings.characters.trim().replace(/\n+/g, '; ') : '');
+const YT_REAL = 'PHOTOREALISTIC: like a real high-end photo or a cinematic film still, real objects, real places and real textures, dramatic directional light, rich saturated colours, sharp focus on the subject, shallow depth of field. Not a drawing, not a cartoon, not an illustration, no 3D-render look.';
+const YT_VOX = 'VOX-STYLE EXPLAINER COLLAGE: real photo cut-outs (the key one in colour, the others in black-and-white) with thin white outlines, layered on a flat bold colour background, halftone dot texture, torn paper and newspaper-clipping pieces, bold red marker circles and arrows, clean modern editorial design. Real photos only, no drawn characters.';
+const YT_NOPEOPLE = 'No presenter, no host, no stickman, no cartoon character, no mascot, no reaction face, nobody looking into the camera; a real person only when the story is about that specific person, then as a real photo.';
+function ytThumbStyle(i) { const m = S.settings.ytThumb || 'mix'; return m === 'real' ? 'real' : m === 'vox' ? 'vox' : i === 2 ? 'vox' : 'real'; }
+const ytStyleText = k => k === 'vox' ? YT_VOX : YT_REAL;
+function ytWordsRule(text) {
+  return S.settings.ytWords === 'app' ? `NO text, no letters and no words anywhere in the picture: keep the ${S.settings.aspect === '9:16' ? 'top third' : 'left third'} calm and simple, the big words are added later`
+    : `the words "${text}" written once, in huge, heavy, clean sans-serif capital letters (bright yellow or white with a thick black outline), perfectly spelled, on the free side of the picture, no other text`;
+}
+function ytLookRule() {
+  const m = S.settings.ytThumb || 'mix';
+  return m === 'real' ? `all three in the PHOTOREALISTIC style. PHOTOREALISTIC style = ${YT_REAL}` : m === 'vox' ? `all three in the VOX style. VOX style = ${YT_VOX}`
+    : `(1) and (2) in the PHOTOREALISTIC style, (3) in the VOX style. PHOTOREALISTIC style = ${YT_REAL} VOX style = ${YT_VOX}`;
 }
 const ytShape = () => S.settings.aspect === '9:16' ? 'vertical 9:16 YouTube Shorts cover (1080×1920)' : '16:9 YouTube thumbnail (1280×720)';
 const ytChannel = () => (S.settings.ytChannel || '').trim();
@@ -4062,7 +4533,7 @@ function ytScriptLines() {
 /* ---- the request for ChatGPT / Gemini / Claude ---- */
 function ytPrompt() {
   const D = duration(), ch = ytChannel(), L = ytLangName();
-  return `You are a YouTube growth expert for a narrated stickman animation / explainer channel${ch ? ` called "${ch}"` : ''}. Read the video script below (with start times) and write the YouTube package for it.
+  return `You are a YouTube growth expert for a narrated explainer / story channel${ch ? ` called "${ch}"` : ''}. Read the video script below (with start times) and write the YouTube package for it.
 
 Return ONLY a JSON object (no explanation, no markdown fences) in exactly this shape:
 {"titles": ["...", "...", "...", "...", "..."],
@@ -4078,7 +4549,12 @@ Return ONLY a JSON object (no explanation, no markdown fences) in exactly this s
 
 RULES
 - titles: 5 options, at most 70 characters each, curiosity + clarity, honest (no false claims), main keyword near the start, in ${L}.
-- thumbnails: 3 clearly DIFFERENT concepts — (1) the stickman character close-up with one strong emotion (shock, fear, joy) and the key object of the story, (2) a contrast / before-after / split composition, (3) a mystery: one key object or place with a red arrow or red circle. "text" = the big thumbnail words (2–4 words, UPPERCASE, in ${L === 'English' ? 'English' : 'English or short Hinglish'}; never repeat the title). "prompt" = an English prompt for an AI image generator: ${ytShape()}, one clear focal point, high contrast, bold and readable at small size, ${ytStyle()}, the words "<text>" written in huge bold clean letters with a thick outline in the free side of the picture, no other text, no logos, no watermark.
+- thumbnails: 3 clearly DIFFERENT concepts that show the real THINGS of the story. NO presenter, no host, no stickman, no cartoon or drawn character and no mascot in any of them.
+  (1) THE KEY THING: the single most surprising real object, place or moment of the story, huge and close, with a bold red circle or a red arrow on the key detail.
+  (2) CONTRAST: a split / before-after / A-vs-B composition with two real halves and a strong difference in colour and light.
+  (3) STORY COLLAGE: 3–4 real elements of the story (the key object, the place, a document or newspaper headline, a map, money…) layered as photo cut-outs.
+  Looks: ${ytLookRule()}
+  "text" = the big thumbnail words (2–4 words, UPPERCASE, in ${L === 'English' ? 'English' : 'English or short Hinglish'}; never repeat the title). "prompt" = a complete English prompt for an AI image generator (ChatGPT / Gemini), written out in full for each thumbnail: ${ytShape()}; the scene; its whole style text (copy it in); one clear focal point, high contrast, bold and readable at phone size; nothing important in the bottom-right corner (YouTube shows the video length there); ${ytWordsRule('<text>')}; real brand logos only when the story is about that brand; no watermark; ${YT_NOPEOPLE}
 - description: 1200–2500 characters, ALWAYS in clear, simple ENGLISH (even though the script is in another language; translate the meaning, do not transliterate): first two lines = a strong hook with the main keywords (they show in search); then a short summary of what the viewer learns; then "Chapters" with timestamps taken from the script times (first one 0:00, 5–10 chapters, each at least 10 seconds long, short chapter names)${S.settings.aspect === '9:16' ? ' — skip the chapters for a Short' : ''}; then one line asking to like and subscribe${ch ? ` to ${ch}` : ''}; then the hashtags on the last line.
 - tags: 25–35 search tags people really type, a MIX of three kinds, about one third each and mixed together in the list: English ("${'why we procrastinate'}"), Hinglish in Roman letters ("${'aalas kaise khatam kare'}") and Hindi in Devanagari ("${'आलस कैसे दूर करें'}"). Short and long phrases, the main topic first. No "#", together under 480 characters.
 - hashtags: 3–5, ALL LOWERCASE, one word each with no spaces (e.g. #motivation #hindikahani), the first one is the main topic${S.settings.aspect === '9:16' ? ', include #shorts' : ''}. Use the same lowercase hashtags on the last line of the description.
@@ -4095,6 +4571,7 @@ function ytApply(p) {
   if (!p || typeof p !== 'object') throw new Error('No JSON found in the reply');
   const str = v => v == null ? '' : String(v).trim();
   const thumbs = (p.thumbnails || p.thumbs || []).slice(0, 3).map(t => typeof t === 'string' ? { idea: '', text: '', prompt: t } : { idea: str(t.idea || t.concept), text: str(t.text || t.title), prompt: str(t.prompt) }).filter(t => t.prompt);
+  thumbs.forEach(t => { if (!/no (presenter|stickman|host)/i.test(t.prompt)) t.prompt = t.prompt.replace(/[\s.]*$/, '. ') + YT_NOPEOPLE; });   // never a presenter, even when the AI forgets
   let tags = p.tags || []; if (typeof tags === 'string') tags = tags.split(',');
   let hs = p.hashtags || []; if (typeof hs === 'string') hs = hs.split(/\s+/);
   const hashtags = [...new Set(hs.map(ytHash).filter(Boolean))].slice(0, 15);
@@ -4144,11 +4621,15 @@ function ytQuick() {
   const kws = ytKeywords(), main = cap(kws[0] || S.settings.title || 'Kahani'), second = cap(kws[1] || ''), ch = ytChannel(), shorts = S.settings.aspect === '9:16';
   const sents = (S.segments.map(s => plain(s.text)).join(' ').match(/[^.!?।]+[.!?।]+["'”’)]*|[^.!?।]+$/g) || []).map(x => x.trim()).filter(Boolean), title = S.settings.title || `${main}${second ? ' aur ' + second : ''}: Poori Kahani`;
   const up = s => ytDeva(s) ? s : s.toUpperCase(), last = main.split(' ').slice(-1)[0];
-  const tail = `${ytShape()}, one clear focal point, high contrast, bold and readable at small size, ${ytStyle()}`;
+  const topic0 = second ? `${main} and ${second}` : main;
+  const tail = i => `${ytShape()}. Style: ${ytStyleText(ytThumbStyle(i))} One clear focal point, high contrast, bold and readable at phone size, nothing important in the bottom-right corner. ${YT_NOPEOPLE}`;
+  const bgOf = i => ytThumbStyle(i) === 'vox' ? 'cut out and placed on a flat bold colour background with halftone dots' : 'in front of a dark, moody, blurred background so it pops';
+  const w1 = up(`${main.split(' ').length <= 2 && main.length <= 16 ? main : last}?`).slice(0, 22), w2 = up(second ? 'BEFORE / AFTER' : 'WHAT CHANGED?'), w3 = 'THE TRUTH';
+  const wr = w => { const s = ytWordsRule(w); return s.charAt(0).toUpperCase() + s.slice(1); };
   const thumbs = [
-    { idea: `The stickman close-up, shocked, with ${main}`, text: up(`${last}?`).slice(0, 22), prompt: `A close-up of the stickman character with a big shocked expression, looking at ${main}${second ? ' and ' + second : ''}, one single focal subject, ${tail}, the words "${up(last)}?" in huge bold clean letters with a thick outline on the free side, no other text, no logos, no watermark.` },
-    { idea: `Contrast: ${main} vs ${second || 'what came after'}`, text: up(second ? 'BEFORE / AFTER' : 'WHAT CHANGED?'), prompt: `A split composition: on the left the stickman with ${main}, on the right ${second ? 'the stickman with ' + second : 'the same stickman after everything changed'}, a torn paper line in the middle, strong contrast between the two halves, ${tail}, the words "${up(second ? 'BEFORE / AFTER' : 'WHAT CHANGED?')}" in huge bold clean letters with a thick outline, no other text, no logos, no watermark.` },
-    { idea: 'Mystery: one key object with a red circle', text: 'THE TRUTH', prompt: `One mysterious key object from the story of ${main}, a hand-drawn red circle and a red arrow pointing at it, the stickman peeking from the side, ${tail}, the words "THE TRUTH" in huge bold clean letters with a thick outline, no other text, no logos, no watermark.` }
+    { idea: `The key thing: ${main}, huge, with a red circle`, text: w1, prompt: `A dramatic close-up of ${main}, the key thing of this story, filling most of the frame, ${bgOf(0)}, a thick bold red circle around its most important detail and a red arrow pointing at it. ${tail(0)} ${wr(w1)}, no watermark.` },
+    { idea: `Contrast: ${main} vs ${second || 'what came after'}`, text: w2, prompt: `A split composition: the left half shows ${main}, the right half shows ${second || 'the same thing after everything changed'}, a bold jagged white line in the middle, cold blue light on one half and warm orange light on the other, a strong difference between the two halves. ${tail(1)} ${wr(w2)}, no watermark.` },
+    { idea: `Story collage about ${topic0}`, text: w3, prompt: `A layered collage about ${topic0}: 3–4 real photo cut-outs from the story (the key object, the place, a document or newspaper headline, a map) with thin white outlines, ${ytThumbStyle(2) === 'vox' ? 'on a flat bold yellow background with halftone dots and torn paper pieces' : 'arranged in a dramatic, cinematic composition with depth'}, a red marker circle around the key one and red arrows connecting them. ${tail(2)} ${wr(w3)}, no watermark.` }
   ];
   const full = sents.filter(s => /[.!?।]["'”’)]*$/.test(s) && wordCount(s) >= 6), pool = full.length >= 4 ? full : sents;
   const pick = [...new Set([0.2, 0.4, 0.6, 0.8].map(f => pool[Math.min(pool.length - 1, Math.floor(pool.length * f))]))];
@@ -4179,10 +4660,10 @@ function ytRender() {
   const opn = '<button class="btn small" data-ytopen="gemini">Gemini</button><button class="btn small" data-ytopen="chatgpt">ChatGPT</button>';
   box.innerHTML = `
     <div class="panel"><h3>🖼 Thumbnail prompts (pick the best one)</h3>
-      <p class="hint" style="margin:0">Copy one into Gemini / ChatGPT. Make all three and keep the one that looks best.</p>
+      <p class="hint" style="margin:0">Copy one into Gemini / ChatGPT. Make all three and keep the one that looks best (realistic / Vox style, no presenter). To add or fix the big words yourself, use the <b>thumbnail maker</b> at the bottom.</p>
       <div class="yt-thumbs">${(y.thumbs || []).map((t, i) => `<div class="yt-thumb"><b>${i + 1}. ${esc(t.idea || 'Thumbnail idea')}</b>${t.text ? `<span class="yt-text">${esc(t.text)}</span>` : ''}
         <textarea data-yedit="thumb:${i}" rows="6">${esc(t.prompt)}</textarea>
-        <div class="row">${cpy('thumb:' + i, 'Copy prompt')}${opn}</div></div>`).join('')}</div></div>
+        <div class="row">${cpy('thumb:' + i, 'Copy prompt')}${opn}${t.text ? `<button class="btn small" data-ytwords="${i}" title="Put these words on your picture in the thumbnail maker">✍ Use the words</button>` : ''}</div></div>`).join('')}</div></div>
     <div class="panel"><h3>✏ Titles</h3><p class="hint" style="margin:0">Under 70 characters shows in full in search; 100 is YouTube's limit.</p>${(y.titles || []).map((t, i) => `<div class="yt-title"><input type="text" data-yedit="title:${i}" value="${esc(t)}"><span class="chip ${ytLenCls(t.length, 70, 100)}" data-ytn="${i}">${t.length}</span>${cpy('title:' + i)}</div>`).join('')}</div>
     <div class="panel"><h3>📝 Description</h3><textarea data-yedit="description" rows="14">${esc(y.description)}</textarea>
       <div class="row">${cpy('description', 'Copy description')}<span class="chip ${ytLenCls(y.description.length, 4500, 5000)}" id="ytDescN">${y.description.length} / 5000</span></div></div>
@@ -4199,7 +4680,7 @@ function ytAll() {
   const y = S.yt; if (!y) return '';
   return `TITLE\n${(y.titles || [])[0] || ''}\n\nOTHER TITLES\n${(y.titles || []).slice(1).join('\n')}\n\nDESCRIPTION\n${y.description}\n\nTAGS\n${(y.tags || []).join(', ')}\n\nHASHTAGS\n${(y.hashtags || []).join(' ')}\n\nPINNED COMMENT\n${y.pinned || ''}\n\nTHUMBNAIL PROMPTS\n${(y.thumbs || []).map((t, i) => `${i + 1}. ${t.idea}${t.text ? ' [' + t.text + ']' : ''}\n${t.prompt}`).join('\n\n')}\n`;
 }
-function ytShow() { $('#ytLang').value = S.settings.ytLang || 'auto'; $('#ytChannel').value = S.settings.ytChannel || ''; ytRender(); }
+function ytShow() { $('#ytLang').value = S.settings.ytLang || 'auto'; $('#ytChannel').value = S.settings.ytChannel || ''; $('#ytThumb').value = S.settings.ytThumb || 'mix'; $('#ytWords').value = S.settings.ytWords || 'ai'; ytRender(); ttUI(); }
 function ytValue(id) {
   const y = S.yt, [k, i] = id.split(':');
   if (k === 'thumb') return y.thumbs[+i].prompt; if (k === 'title') return y.titles[+i];
@@ -4211,6 +4692,8 @@ function ytOpen(which) {
   window.open(YT_SITES[which], '_blank', 'noopener');
 }
 $('#ytLang').onchange = e => { S.settings.ytLang = e.target.value; save(); };
+$('#ytThumb').onchange = e => { S.settings.ytThumb = e.target.value; save(); if (S.yt) toast('Make the kit again (A, B or C) to get thumbnails in this style'); };
+$('#ytWords').onchange = e => { S.settings.ytWords = e.target.value; save(); if (S.yt) toast('Make the kit again (A, B or C) to use this'); };
 $('#ytChannel').addEventListener('input', e => { S.settings.ytChannel = e.target.value; save(); });
 $('#ytGemKey').addEventListener('input', e => { VP.gemKey = e.target.value.trim(); saveVP(); RL.models = null; $('#lGemKey').value = VP.gemKey; });
 $('#lGemKey').addEventListener('input', e => { $('#ytGemKey').value = e.target.value.trim(); });
@@ -4237,6 +4720,7 @@ $('#ytGem').onclick = async () => {
 document.addEventListener('click', e => { const b = e.target.closest('[data-ytopen]'); if (b) ytOpen(b.dataset.ytopen); });
 $('#ytOut').addEventListener('click', e => {
   if (e.target.closest('#ytDl') && S.yt) return download(new Blob([ytAll()], { type: 'text/plain;charset=utf-8' }), `${safeName()}-youtube-kit.txt`);
+  const w = e.target.closest('[data-ytwords]'); if (w && S.yt) { const t = S.yt.thumbs[+w.dataset.ytwords]; $('#ttText').value = t.text || ''; ttSet('text', t.text || ''); $('#ttPanel').scrollIntoView({ block: 'start', behavior: 'smooth' }); return toast(TT.img ? 'Words added to the thumbnail' : 'Words added: now choose or paste the picture'); }
   const b = e.target.closest('[data-ycopy]'); if (b && S.yt) copyText(ytValue(b.dataset.ycopy));
 });
 // when a field is left: hashtags become lowercase one-word tags, tags are cleaned (the typing itself is never disturbed)
@@ -4257,6 +4741,193 @@ $('#ytOut').addEventListener('input', e => {
   else { S.yt.description = v; $('#ytDescN').textContent = v.length + ' / 5000'; $('#ytDescN').className = 'chip ' + ytLenCls(v.length, 4500, 5000); }
   save();
 });
+
+/* ---- thumbnail maker: big words on a picture (or on a Vox-style collage of the video's own cut-outs), all offline ---- */
+const TT = { img: null, seed: 0 };
+const ttDims = () => S.settings.aspect === '9:16' ? [1080, 1920] : [1280, 720];
+const ttOpt = () => ({ text: '', pos: 'left', look: 'yellow', size: 100, shade: true, ...(S.settings.tt || {}) });
+function ttSet(k, v) { S.settings.tt = { ...ttOpt(), [k]: v }; save(); ttDraw(); }
+function ttUI() {
+  const o = ttOpt(); $('#ttText').value = o.text; $('#ttPos').value = o.pos; $('#ttLook').value = o.look; $('#ttSize').value = o.size; $('#ttShade').checked = !!o.shade;
+  ttDraw(); try { document.fonts.load('400 80px Anton').then(() => ttDraw(), () => {}); } catch (_) {}
+}
+async function ttLoad(blob) {
+  try { const b = await createImageBitmap(blob), c = lCanvas(b.width, b.height); c.getContext('2d').drawImage(b, 0, 0); if (b.close) b.close(); TT.img = c; }
+  catch (_) { return toast('Could not open this picture'); }
+  if (curTab !== 'yt') showTab('yt');
+  ttDraw(); $('#ttPanel').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  toast(ttOpt().text.trim() ? 'Picture added to the thumbnail maker' : 'Picture added: now type the big words');
+}
+function ttWords(t) {   // the words, with *stars* marking the coloured ones and line breaks kept; "glue" = no space before it (e.g. *GAYA*?)
+  const out = []; let hi = false, glue = false;
+  for (const part of String(t || '').split(/(\*|\n)/)) {
+    if (part === '*') { hi = !hi; continue; }
+    if (part === '\n') { out.push({ br: true }); glue = false; continue; }
+    for (const s of part.split(/([ \t]+)/)) {
+      if (!s) continue; if (/^[ \t]+$/.test(s)) { glue = false; continue; }
+      out.push({ w: s, hi, glue: glue && out.length > 0 && !out[out.length - 1].br }); glue = true;
+    }
+  }
+  return out;
+}
+const ttAnton = () => { try { return [...document.fonts].some(f => /anton/i.test(f.family) && f.status === 'loaded'); } catch (_) { return false; } };
+const ttFont = (w, fs) => /[ऀ-ॿ]/.test(w) ? `800 ${fs}px "Baloo 2", "Noto Sans Devanagari", sans-serif` : ttAnton() ? `400 ${fs}px Anton, Impact, sans-serif` : `900 ${fs}px Impact, "Arial Black", sans-serif`;
+const TT_LOOKS = { yellow: { fill: '#ffd400', hi: '#ffffff' }, white: { fill: '#ffffff', hi: '#ffd400' }, redbox: { box: '#e0161e', fill: '#ffffff', hi: '#ffd400' }, voxbar: { box: '#ffd400', fill: '#111111', hi: '#d9161c' } };
+function ttBox(pos, W, H) {   // where the words may go; the bottom-right corner stays free (YouTube shows the video length there)
+  const m = Math.round(Math.min(W, H) * 0.05), v = H > W;
+  if (pos === 'right') return { x: W * (v ? 0.3 : 0.48), y: m, w: W * (v ? 0.7 : 0.52) - m, h: H * 0.8 - m, al: 'right', va: 'mid' };
+  if (pos === 'top') return { x: m, y: m, w: W - 2 * m, h: H * (v ? 0.28 : 0.4), al: 'center', va: 'top' };
+  if (pos === 'bottom') return { x: m, y: H * (v ? 0.66 : 0.56), w: W * 0.82 - m, h: H * (v ? 0.22 : 0.36) - m, al: 'center', va: 'bottom' };
+  if (pos === 'center') return { x: W * 0.08, y: H * 0.25, w: W * 0.84, h: H * 0.5, al: 'center', va: 'mid' };
+  return { x: m, y: m, w: W * (v ? 0.7 : 0.52) - m, h: H - 2 * m, al: 'left', va: 'mid' };
+}
+function ttLayout(x, ws, B, boxed) {
+  // measure every word at 100 px, then try 1–3 lines (or the user's own line breaks) and keep the biggest letters
+  const sp = (x.font = ttFont('a', 100), x.measureText(' ').width), LH = boxed ? 1.3 : 1.08;
+  const words = ws.map(t => t.br ? t : { ...t, mw: (x.font = ttFont(t.w, 100), x.measureText(t.w).width) });
+  const width = L => L.reduce((s, t, i) => s + t.mw + (i && !t.glue ? sp : 0), 0), ex = boxed ? 44 : 0;   // boxes need room for their padding
+  const score = lines => Math.min(B.w * 100 / (Math.max(1, ...lines.map(width)) + ex), B.h / (lines.length * LH));
+  const flat = words.filter(t => !t.br); let best = null;
+  if (words.some(t => t.br)) { const L = [[]]; words.forEach(t => t.br ? L.push([]) : L[L.length - 1].push(t)); best = L.filter(l => l.length); }
+  else {
+    const n = flat.length, opts = [[flat]];
+    for (let i = 1; i < n; i++) { opts.push([flat.slice(0, i), flat.slice(i)]); for (let j = i + 1; j < n; j++) opts.push([flat.slice(0, i), flat.slice(i, j), flat.slice(j)]); }
+    let bs = -1; for (const L of opts.slice(0, 400)) { if (L.some((l, i) => i && l[0].glue)) continue; const s = score(L) * (L.length === 1 ? 1.04 : 1); if (s > bs) { bs = s; best = L; } }
+  }
+  return { lines: best, fs: score(best), width, sp, LH, ex };
+}
+function ttWordsDraw(x, ws, o, W, H) {
+  const look = TT_LOOKS[o.look] || TT_LOOKS.yellow, boxed = !!look.box, B = ttBox(o.pos, W, H), m = Math.min(W, H) * 0.04;
+  const Lt = ttLayout(x, ws, B, boxed); if (!Lt.lines || !Lt.lines.length) return;
+  let fs = Lt.fs * clamp(+o.size || 100, 60, 140) / 100;
+  fs = Math.min(fs, (W - 2 * m) * 100 / (Math.max(1, ...Lt.lines.map(Lt.width)) + Lt.ex), (H - 2 * m) / (Lt.lines.length * Lt.LH));
+  const k = fs / 100, lh = fs * Lt.LH, blockH = lh * Lt.lines.length;
+  let y0 = B.va === 'top' ? B.y : B.va === 'bottom' ? B.y + B.h - blockH : B.y + (B.h - blockH) / 2;
+  y0 = clamp(y0, m * 0.5, H - blockH - m * 0.5);
+  x.save();
+  if (o.look === 'redbox') { const cx = B.x + B.w / 2, cy = y0 + blockH / 2; x.translate(cx, cy); x.rotate(-0.035); x.translate(-cx, -cy); }
+  x.textBaseline = 'alphabetic'; x.textAlign = 'left'; x.lineJoin = 'round'; x.miterLimit = 2;
+  Lt.lines.forEach((L, i) => {
+    const lw = Lt.width(L) * k, cy = y0 + lh * i + lh / 2;
+    const pb = boxed ? fs * 0.22 : 0;   // a box sticks out of the words by its padding
+    let lx = B.al === 'right' ? B.x + B.w - lw - pb : B.al === 'center' ? B.x + (B.w - lw) / 2 : B.x + pb; lx = clamp(lx, m * 0.5 + pb, Math.max(m * 0.5 + pb, W - lw - m * 0.5 - pb));
+    let asc = 0, desc = 0; L.forEach(t => { x.font = ttFont(t.w, fs); const q = x.measureText(t.w); asc = Math.max(asc, q.actualBoundingBoxAscent || fs * 0.72); desc = Math.max(desc, q.actualBoundingBoxDescent || 0); });
+    const base = cy + (asc - desc) / 2;
+    if (boxed) {
+      const px = fs * 0.2, py = fs * 0.12, bx = lx - px, by = base - asc - py, bw = lw + px * 2, bh = asc + desc + py * 2;
+      if (o.look === 'voxbar') { x.fillStyle = '#111111'; x.fillRect(bx + fs * 0.07, by + fs * 0.07, bw, bh); }
+      else { x.shadowColor = 'rgba(0,0,0,0.35)'; x.shadowBlur = fs * 0.15; x.shadowOffsetY = fs * 0.05; }
+      x.fillStyle = look.box; x.fillRect(bx, by, bw, bh); x.shadowColor = 'transparent';
+    }
+    // outline every word of the line first, then fill them (so a glued "?" never covers the letter before it)
+    for (const pass of boxed ? ['fill'] : ['stroke', 'fill']) {
+      let cx = lx;
+      L.forEach((t, j) => {
+        if (j && !t.glue) cx += Lt.sp * k;
+        x.font = ttFont(t.w, fs); const tw = x.measureText(t.w).width;
+        if (pass === 'stroke') { x.save(); x.shadowColor = 'rgba(0,0,0,0.55)'; x.shadowBlur = fs * 0.14; x.shadowOffsetY = fs * 0.05; x.strokeStyle = '#000000'; x.lineWidth = fs * 0.17; x.strokeText(t.w, cx, base); x.restore(); }
+        else { x.fillStyle = t.hi ? look.hi : look.fill; x.fillText(t.w, cx, base); }
+        cx += tw;
+      });
+    }
+  });
+  x.restore();
+}
+function ttShade(x, pos, W, H) {
+  const g = pos === 'left' ? x.createLinearGradient(0, 0, W * 0.75, 0) : pos === 'right' ? x.createLinearGradient(W, 0, W * 0.25, 0)
+    : pos === 'top' ? x.createLinearGradient(0, 0, 0, H * 0.6) : pos === 'bottom' ? x.createLinearGradient(0, H, 0, H * 0.4) : null;
+  if (g) { g.addColorStop(0, 'rgba(0,0,0,0.62)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; } else x.fillStyle = 'rgba(0,0,0,0.3)';
+  x.fillRect(0, 0, W, H);
+}
+function ttPaint(c) {
+  const [W, H] = ttDims(); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  const x = c.getContext('2d'), o = ttOpt(); x.clearRect(0, 0, W, H);
+  if (TT.img) { const im = TT.img, k = Math.max(W / im.width, H / im.height); x.imageSmoothingQuality = 'high'; x.drawImage(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k); }
+  else {
+    const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#2a2f3a'); g.addColorStop(1, '#151820'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.fillStyle = 'rgba(255,255,255,0.5)'; x.font = `600 ${Math.round(Math.min(W, H) * 0.045)}px "Hind", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('Choose or paste a picture (or make a collage)', W / 2, H * 0.9);
+  }
+  const ws = ttWords(o.text); if (!ws.some(t => !t.br)) return;
+  if (o.shade && TT.img) ttShade(x, o.pos, W, H);
+  ttWordsDraw(x, ws, o, W, H);
+}
+function ttDraw() {
+  const c = $('#ttCv'); if (!c) return; ttPaint(c);
+  const mini = $('#ttMini'), [W, H] = ttDims(), mw = H > W ? 108 : 336, mh = Math.round(mw * H / W);
+  if (mini.width !== mw || mini.height !== mh) { mini.width = mw; mini.height = mh; }
+  mini.style.width = (mw / 2) + 'px'; mini.style.height = (mh / 2) + 'px';   // shown at the real size of a phone thumbnail
+  const mx = mini.getContext('2d'); mx.imageSmoothingQuality = 'high'; mx.drawImage(c, 0, 0, mw, mh);
+  if (H < W && S.segments.length) {   // YouTube's video-length badge, to see what it covers
+    const t = ytTime(duration()); mx.font = '600 16px "Hind", sans-serif'; const tw = mx.measureText(t).width;
+    mx.fillStyle = 'rgba(0,0,0,0.82)'; mx.fillRect(mw - tw - 16, mh - 28, tw + 10, 22); mx.fillStyle = '#fff'; mx.textBaseline = 'middle'; mx.fillText(t, mw - tw - 11, mh - 17);
+  }
+  $('#ttSave').disabled = !TT.img;
+}
+function ttSticker(im, w, h, gray) {   // a cut-out with a white border and a soft shadow (black-and-white for the side pictures)
+  w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
+  const r = Math.max(3, Math.round(Math.max(w, h) * 0.022)), sb = Math.round(r * 2.5), pad = r + sb;
+  const pic = lCanvas(w, h), px = pic.getContext('2d'); if (gray) px.filter = 'grayscale(1) contrast(1.15)'; px.drawImage(im, 0, 0, w, h); px.filter = 'none';
+  const wh = lCanvas(w, h), wx = wh.getContext('2d'); wx.drawImage(pic, 0, 0); wx.globalCompositeOperation = 'source-in'; wx.fillStyle = '#ffffff'; wx.fillRect(0, 0, w, h);
+  const body = lCanvas(w + 2 * r, h + 2 * r), bx = body.getContext('2d');
+  for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; bx.drawImage(wh, r + Math.cos(a) * r, r + Math.sin(a) * r); }
+  bx.drawImage(pic, r, r);
+  const c = lCanvas(w + 2 * pad, h + 2 * pad), x = c.getContext('2d');
+  x.shadowColor = 'rgba(0,0,0,0.35)'; x.shadowBlur = sb; x.shadowOffsetY = Math.round(sb * 0.35); x.drawImage(body, pad - r, pad - r);
+  return { c, pad };
+}
+function ttCollage() {
+  // real photos only: no stickman (the presenter never goes on the thumbnail), no drawn characters
+  const A = S.layers.assets.filter(a => RL.img[a.id] && (isReal() ? !lIsStick(a) : a.type !== 'char'));
+  if (!A.length) return toast(isReal() ? 'No real photo cut-outs yet: paste the photo sheets in the Layers tab first' : 'The collage uses the real photo cut-outs of the "Real cut-out explainer" style: paste its sheets first');
+  TT.seed++; const r = mulberry32((Date.now() ^ (TT.seed * 7919)) >>> 0), o = ttOpt(), [W, H] = ttDims(), c = lCanvas(W, H), x = c.getContext('2d'), v = H > W;
+  // one bold flat colour (never the colour of the words), halftone dots growing toward a corner
+  const pal = ['#ffd400', '#1d4ed8', '#e0161e', '#0f766e', '#f97316', '#111827', '#efe6d2', '#7c3aed'].filter(col => !((o.look === 'yellow' || o.look === 'voxbar') && col === '#ffd400') && !(o.look === 'redbox' && col === '#e0161e') && !(o.look === 'white' && col === '#efe6d2'));
+  const bg = pal[Math.floor(r() * pal.length)], dark = !['#ffd400', '#efe6d2', '#f97316'].includes(bg);
+  x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  const st = Math.round(Math.min(W, H) * 0.022), cx0 = r() < 0.5 ? 0 : W, cy0 = r() < 0.5 ? 0 : H, M = Math.hypot(W, H);
+  x.fillStyle = dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.13)';
+  for (let yy = st / 2; yy < H; yy += st) for (let xx = st / 2; xx < W; xx += st) {
+    const f = 1 - Math.hypot(xx - cx0, yy - cy0) / M, rr = st * 0.45 * Math.max(0, f * 1.5 - 0.4);
+    if (rr > 0.6) { x.beginPath(); x.arc(xx, yy, rr, 0, Math.PI * 2); x.fill(); }
+  }
+  // the pictures go on the side away from the words
+  const p = o.pos, R = p === 'left' ? { x: W * 0.42, y: 0, w: W * 0.58, h: H } : p === 'right' ? { x: 0, y: 0, w: W * 0.58, h: H }
+    : p === 'top' ? { x: 0, y: H * (v ? 0.3 : 0.38), w: W, h: H * (v ? 0.7 : 0.62) } : p === 'bottom' ? { x: 0, y: 0, w: W, h: H * (v ? 0.66 : 0.56) } : { x: 0, y: 0, w: W, h: H };
+  // a torn paper strip behind them
+  x.save(); x.translate(R.x + R.w / 2, R.y + R.h / 2); x.rotate((r() - 0.5) * 0.25);
+  const pw = R.w * 0.9, ph = R.h * 0.5; x.fillStyle = '#f6f1e4'; x.shadowColor = 'rgba(0,0,0,0.25)'; x.shadowBlur = 18; x.beginPath();
+  for (let i = 0; i <= 24; i++) x.lineTo(-pw / 2 + pw * i / 24, -ph / 2 + (r() - 0.5) * ph * 0.07);
+  for (let i = 24; i >= 0; i--) x.lineTo(-pw / 2 + pw * i / 24, ph / 2 + (r() - 0.5) * ph * 0.07);
+  x.closePath(); x.fill(); x.restore();
+  const pics = [...A]; for (let i = pics.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pics[i], pics[j]] = [pics[j], pics[i]]; }
+  const place = (im, cx, cy, mw, mh, rot, gray) => {
+    const k = Math.min(mw / im.width, mh / im.height), w = im.width * k, h = im.height * k, s = ttSticker(im, w, h, gray);
+    x.save(); x.translate(cx, cy); x.rotate(rot); x.drawImage(s.c, -w / 2 - s.pad, -h / 2 - s.pad); x.restore();
+    return { cx, cy, w, h };
+  };
+  const slots = [[0.2, 0.26], [0.8, 0.28], [0.22, 0.76], [0.8, 0.78]];
+  pics.slice(1, 4).forEach((a, i) => { const [fx, fy] = slots[i]; place(RL.img[a.id], R.x + R.w * fx, R.y + R.h * fy, R.w * 0.36, R.h * 0.4, (r() - 0.5) * 0.2, true); });
+  const mn = place(RL.img[pics[0].id], R.x + R.w * 0.52, R.y + R.h * 0.53, R.w * 0.62, R.h * 0.78, (r() - 0.5) * 0.08, false);
+  // a hand-drawn red marker circle around the main picture
+  x.save(); x.strokeStyle = '#e0161e'; x.lineWidth = Math.max(5, Math.min(W, H) * 0.012); x.lineCap = 'round';
+  for (let k = 0; k < 2; k++) { x.beginPath(); x.ellipse(mn.cx + k * 4, mn.cy - k * 3, mn.w * 0.62, mn.h * 0.6, -0.08 + k * 0.06, 0.2 + k * 0.15, Math.PI * 2 - 0.1 + k * 0.25); x.stroke(); }
+  x.restore();
+  TT.img = c; ttDraw(); toast(`Collage made from ${Math.min(4, pics.length)} of the video's pictures. Click again for another one.`);
+}
+$('#ttPick').onclick = async () => { const f = await pickFile($('#ttFile')); if (f.length) ttLoad(f[0]); };
+$('#ttPaste').onclick = async () => { const b = await lClipImage(); if (b) ttLoad(b); };
+$('#ttCollage').onclick = () => ttCollage();
+setupDrop($('#ttCv'), f => ttLoad(f[0]), $('#ttFile'), false, true);
+$('#ttText').addEventListener('input', e => ttSet('text', e.target.value));
+$('#ttPos').onchange = e => ttSet('pos', e.target.value);
+$('#ttLook').onchange = e => ttSet('look', e.target.value);
+$('#ttSize').addEventListener('input', e => ttSet('size', +e.target.value));
+$('#ttShade').addEventListener('change', e => ttSet('shade', e.target.checked));
+$('#ttSave').onclick = () => {
+  if (!TT.img) return toast('Add a picture first');
+  ttDraw(); $('#ttCv').toBlob(b => { if (b) download(b, `${safeName()}-thumbnail.png`); else toast('Could not make the PNG'); }, 'image/png');
+};
 
 /* ============ auto background music: made in the app from the script's mood, offline, copyright-free ============
    The script is cut into parts of about 20 s, each part gets a mood from its words (English, Hinglish, Hindi),
