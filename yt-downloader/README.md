@@ -14,7 +14,8 @@ Andar [yt-dlp](https://github.com/yt-dlp/yt-dlp) chalta hai (library: `youtubedl
   (YouTube hamesha exact size nahi batata, isliye ye estimate hai; MP3 ka size length se nikala jaata hai)
 - Progress bar + Cancel
 - File save hoti hai: `Download/YTDownloader/`
-- **"yt-dlp update karein"** button — jab YouTube kuch badalta hai aur download fail hone lage, ise dabayein
+- yt-dlp **apne aap update** hota hai (app khulte hi, din mein ek baar). YouTube download rok de (HTTP 403 jaisi error) to app khud nightly version laakar ek baar dobara try karti hai
+- **"yt-dlp update karein"** button bhi hai, haath se update karne ke liye
 
 ## APK kaise milega
 1. GitHub par repo kholo → **Actions** tab → **Build YT Downloader APK** → latest run.

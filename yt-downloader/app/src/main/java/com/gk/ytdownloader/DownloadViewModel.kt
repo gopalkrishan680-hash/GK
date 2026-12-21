@@ -12,10 +12,12 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 sealed interface InfoState {
@@ -92,19 +94,47 @@ class DownloadViewModel(app: Application) : AndroidViewModel(app) {
                 _state.value = UiState.Error("Engine start nahi hua: ${ready.exceptionOrNull()?.message}")
                 return@launch
             }
+            // Make sure the start-up yt-dlp update has finished (max ~45 s) before downloading.
+            _state.value = UiState.Working("yt-dlp check ho raha hai…", null)
+            withTimeoutOrNull(45_000) { getApplication<App>().autoUpdate.await() }
+
             _state.value = UiState.Working("Download shuru…", 0)
             try {
-                val saved = withContext(Dispatchers.IO) { runDownload(url, quality) }
+                val saved = try {
+                    withContext(Dispatchers.IO) { runDownload(url, quality) }
+                } catch (e: Exception) {
+                    if (e is YoutubeDL.CanceledException || e is CancellationException) throw e
+                    if (!looksLikeYoutubeBlock(e)) throw e
+                    // YouTube changed something: get the newest yt-dlp (nightly) and try once more.
+                    _state.value = UiState.Working("YouTube ne roka — yt-dlp ka naya version la rahe hain…", null)
+                    withContext(Dispatchers.IO) { Updater.update(getApplication(), Updater.Channel.NIGHTLY) }
+                    _state.value = UiState.Working("Dobara try kar rahe hain…", 0)
+                    withContext(Dispatchers.IO) { runDownload(url, quality) }
+                }
                 _state.value = UiState.Done("Ho gaya ✅\nSaved: $saved")
             } catch (e: YoutubeDL.CanceledException) {
                 _state.value = UiState.Error("Download cancel kar diya gaya.")
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                val version = runCatching { Updater.version(getApplication()) }.getOrDefault("?")
                 _state.value = UiState.Error(
-                    "Download fail hua.\n${e.message?.take(600)}\n\n" +
-                        "Tip: “yt-dlp update karein” dabakar phir try karein."
+                    "Download fail hua.\n${errorLines(e)}\n\n(yt-dlp $version)"
                 )
             }
         }
+    }
+
+    private fun looksLikeYoutubeBlock(e: Exception): Boolean {
+        val m = e.message.orEmpty()
+        return listOf("403", "Forbidden", "Sign in to confirm", "Requested format is not available",
+            "nsig", "Precondition", "SABR", "Unable to extract", "player").any { m.contains(it, true) }
+    }
+
+    /** Only the "ERROR:" lines from yt-dlp, without the noisy warnings. */
+    private fun errorLines(e: Exception): String {
+        val lines = e.message.orEmpty().lines().filter { it.startsWith("ERROR") }
+        return (if (lines.isNotEmpty()) lines.joinToString("\n") else e.message.orEmpty()).take(600)
     }
 
     private fun runDownload(url: String, quality: Quality): String {
@@ -202,15 +232,12 @@ class DownloadViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = UiState.Working("yt-dlp update ho raha hai…", null)
             try {
                 getApplication<App>().engineReady.await().getOrThrow()
-                val status = withContext(Dispatchers.IO) {
-                    YoutubeDL.getInstance().updateYoutubeDL(getApplication(), YoutubeDL.UpdateChannel._STABLE)
+                val updated = withContext(Dispatchers.IO) {
+                    Updater.update(getApplication(), Updater.channel(getApplication()))
                 }
-                val version = withContext(Dispatchers.IO) {
-                    YoutubeDL.getInstance().version(getApplication())
-                }
+                val version = withContext(Dispatchers.IO) { Updater.version(getApplication()) }
                 _state.value = UiState.Done(
-                    if (status == YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE) "yt-dlp pehle se latest hai ($version)"
-                    else "yt-dlp update ho gaya ($version)"
+                    if (updated) "yt-dlp update ho gaya ($version)" else "yt-dlp pehle se latest hai ($version)"
                 )
             } catch (e: Exception) {
                 _state.value = UiState.Error("Update fail: ${e.message}")
