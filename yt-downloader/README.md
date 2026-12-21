@@ -10,6 +10,8 @@ Andar [yt-dlp](https://github.com/yt-dlp/yt-dlp) chalta hai (library: `youtubedl
 - Link paste box + **Paste** button
 - YouTube app se **Share → YT Downloader** karke seedha link aa jaata hai
 - Quality: Best MP4 / 720p / 480p / sirf audio (MP3)
+- Link paste karte hi video ka naam, length aur **har quality ka andaazan size (MB)** dikhta hai
+  (YouTube hamesha exact size nahi batata, isliye ye estimate hai; MP3 ka size length se nikala jaata hai)
 - Progress bar + Cancel
 - File save hoti hai: `Download/YTDownloader/`
 - **"yt-dlp update karein"** button — jab YouTube kuch badalta hai aur download fail hone lage, ise dabayein
@@ -38,3 +40,4 @@ cd yt-downloader
 - `MainActivity.kt` — UI, paste/share handling
 - `DownloadViewModel.kt` — download chalana, progress, Downloads folder mein save
 - `Quality.kt` — har quality ke yt-dlp options
+- `SizeEstimator.kt` — har quality ka size estimate (test: `./gradlew testReleaseUnitTest`)

@@ -6,18 +6,25 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.widget.doAfterTextChanged
 import com.gk.ytdownloader.databinding.ActivityMainBinding
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private val vm: DownloadViewModel by viewModels()
+    private val handler = Handler(Looper.getMainLooper())
+    private val lookup = Runnable {
+        vm.fetchInfo(extractUrl(binding.urlInput.text?.toString().orEmpty()))
+    }
 
     private val storagePermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -49,10 +56,59 @@ class MainActivity : AppCompatActivity() {
                 startDownload()
             }
         }
+        // Wait until typing/pasting settles, then check the video's sizes.
+        binding.urlInput.doAfterTextChanged {
+            handler.removeCallbacks(lookup)
+            handler.postDelayed(lookup, 700)
+        }
+
         binding.cancelButton.setOnClickListener { vm.cancel() }
         binding.updateButton.setOnClickListener { vm.updateEngine() }
 
         vm.state.observe(this) { render(it) }
+        vm.info.observe(this) { renderInfo(it) }
+    }
+
+    private fun renderInfo(info: InfoState) {
+        val labels = mapOf(
+            Quality.BEST to binding.qBest to getString(R.string.q_best),
+            Quality.P720 to binding.q720 to getString(R.string.q_720),
+            Quality.P480 to binding.q480 to getString(R.string.q_480),
+            Quality.MP3 to binding.qMp3 to getString(R.string.q_mp3),
+        )
+        binding.infoProgress.visibility = if (info is InfoState.Loading) View.VISIBLE else View.GONE
+        when (info) {
+            InfoState.None -> {
+                binding.infoText.visibility = View.GONE
+                labels.forEach { (pair, base) -> pair.second.text = base }
+            }
+            InfoState.Loading -> {
+                binding.infoText.visibility = View.VISIBLE
+                binding.infoText.text = "Video ka size check ho raha hai…"
+                labels.forEach { (pair, base) -> pair.second.text = base }
+            }
+            is InfoState.Failed -> {
+                binding.infoText.visibility = View.VISIBLE
+                binding.infoText.text = "Size nahi mila: ${info.message}"
+                labels.forEach { (pair, base) -> pair.second.text = base }
+            }
+            is InfoState.Ready -> {
+                binding.infoText.visibility = View.VISIBLE
+                binding.infoText.text = "🎬 ${info.title}\n⏱ ${formatDuration(info.durationSec)}"
+                labels.forEach { (pair, base) ->
+                    val (quality, button) = pair
+                    val est = info.sizes[quality]
+                    val res = est?.height?.let { h -> if (quality == Quality.BEST) " · ${h}p" else "" } ?: ""
+                    button.text = "$base$res — ~${SizeEstimator.formatBytes(est?.bytes)}"
+                }
+            }
+        }
+    }
+
+    private fun formatDuration(sec: Int): String {
+        if (sec <= 0) return "—"
+        val h = sec / 3600; val m = (sec % 3600) / 60; val s = sec % 60
+        return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
     }
 
     override fun onNewIntent(intent: Intent) {

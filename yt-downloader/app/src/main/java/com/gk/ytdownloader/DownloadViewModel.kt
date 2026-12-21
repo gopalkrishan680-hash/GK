@@ -18,6 +18,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+sealed interface InfoState {
+    data object None : InfoState
+    data object Loading : InfoState
+    data class Ready(
+        val title: String,
+        val durationSec: Int,
+        val sizes: Map<Quality, SizeEstimate>,
+    ) : InfoState
+    data class Failed(val message: String) : InfoState
+}
+
 sealed interface UiState {
     data object Idle : UiState
     data class Working(val message: String, val percent: Int?) : UiState
@@ -29,6 +40,43 @@ class DownloadViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _state = MutableLiveData<UiState>(UiState.Idle)
     val state: LiveData<UiState> = _state
+
+    private val _info = MutableLiveData<InfoState>(InfoState.None)
+    val info: LiveData<InfoState> = _info
+    private var infoJob: Job? = null
+    private var infoUrl: String? = null
+
+    /** Looks up the video (title, length, size of each quality) as soon as a link is entered. */
+    fun fetchInfo(url: String?) {
+        if (url == infoUrl) return
+        infoUrl = url
+        infoJob?.cancel()
+        if (url == null) {
+            _info.value = InfoState.None
+            return
+        }
+        _info.value = InfoState.Loading
+        infoJob = viewModelScope.launch {
+            val result = runCatching {
+                getApplication<App>().engineReady.await().getOrThrow()
+                withContext(Dispatchers.IO) {
+                    val req = YoutubeDLRequest(url).apply { addOption("--no-playlist") }
+                    YoutubeDL.getInstance().getInfo(req)
+                }
+            }
+            if (url != infoUrl) return@launch // a newer link was entered meanwhile
+            _info.value = result.fold(
+                onSuccess = { info ->
+                    InfoState.Ready(
+                        title = info.title ?: info.fulltitle ?: "Video",
+                        durationSec = info.duration,
+                        sizes = SizeEstimator.fromInfo(info),
+                    )
+                },
+                onFailure = { InfoState.Failed(it.message?.lineSequence()?.firstOrNull { l -> l.contains("ERROR") } ?: "Video ki jaankari nahi mili") }
+            )
+        }
+    }
 
     private var job: Job? = null
     private val processId = "yt-download"
