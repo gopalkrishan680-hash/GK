@@ -248,7 +248,7 @@ html:not(.mode-real) .real-only { display: none !important; }
     <div class="top-row">
       <div class="brand" aria-label="Stickman Studio">
         <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="13" cy="6" r="3.6"/><path d="M13 10v8M13 12.5l-5 3.5M13 12.5l5-3M13 18l-4 6M13 18l4 6"/></svg>
-        Stickman Studio <small class="ver" id="appVer">v1.0.66</small>
+        Stickman Studio <small class="ver" id="appVer">v1.0.67</small>
       </div>
       <div class="grow"><input type="text" id="projTitle" placeholder="Video title" aria-label="Project title"></div>
       <div class="status" id="status"></div>
@@ -377,7 +377,7 @@ html:not(.mode-real) .real-only { display: none !important; }
     <div class="panel">
       <h3>Look and sound</h3>
       <div class="row">
-        <label class="f">Animation style <select id="lMix"><option value="shuffle">Mix (1,170 animations)</option><option value="classic">Classic (choose below)</option></select></label>
+        <label class="f">Animation style <select id="lMix"><option value="smooth">Smooth mix (calm and clean, new every video)</option><option value="shuffle">Wild mix (all 1,170 animations)</option><option value="classic">Classic (choose below)</option></select></label>
         <label class="f">Keyword look <select id="lText"><option value="auto">Auto (with the mix)</option><option value="ink">Plain bold ink</option><option value="marker">Yellow marker</option><option value="box">White box</option><option value="underline">Red underline</option></select></label>
       </div>
       <div class="row" id="lMixRow"><button class="btn small" id="lReshuffle" title="Deal a new mix of animations, board changes, camera moves and colours">🔀 New mix</button><label class="row" style="gap:6px;margin:0"><input type="checkbox" id="lLock"> Keep this mix for the next plans</label><span class="hint mixinfo" id="lMixInfo"></span></div>
@@ -408,7 +408,7 @@ html:not(.mode-real) .real-only { display: none !important; }
     <div class="row"><h3 style="margin-right:auto">2 · Pictures</h3><span class="chip" id="lCount">0 / 0 pictures</span></div>
     <div class="bar"><i id="lBar"></i></div>
     <ol class="hint">
-      <li>Press <b>Copy next prompt</b> and paste it into ChatGPT or Gemini. One prompt = one sticker sheet with up to 9 pictures on white (or 6, see <b>Pictures per sheet</b>). <b>Send only one sheet prompt per message</b>: if you paste all of them at once, ChatGPT keeps drawing sheet 1.</li>
+      <li>Press <b>Copy next prompt</b> and paste it into ChatGPT or Gemini. One prompt = one sticker sheet with up to 9 pictures on white (a 3×3, 3×2 or 2×2 grid, see <b>Pictures per sheet</b>). <b>Send only one sheet prompt per message</b>: if you paste all of them at once, ChatGPT keeps drawing sheet 1.</li>
       <li class="app-only">When the image is ready, open it and tap <b>Share → Stickman Studio</b>, or copy it and tap <b>Paste image</b>.</li>
       <li class="touch-only web-only">Copy the image (long-press → Copy), tap its sheet (it turns yellow), then tap <b>Paste image</b>. Or save it and use <b>Choose file…</b>.</li>
       <li class="kb-only">Copy the image (right-click → Copy image), click its sheet (it turns yellow) and press <kbd>Ctrl</kbd>+<kbd>V</kbd>.</li>
@@ -427,7 +427,7 @@ html:not(.mode-real) .real-only { display: none !important; }
     </div>
     <div class="row">
       <label class="f real-only">Photo background in the prompts <select id="rKey"><option value="white">Plain white</option><option value="green">Green screen (best for white clothes and objects)</option></select></label>
-      <label class="f">Pictures per sheet <select id="lPer"><option value="9">9 (3×3) – fewer prompts, faster</option><option value="6">6 (3×2) – each picture sharper</option></select></label>
+      <label class="f">Pictures per sheet <select id="lPer"><option value="mix">Mix: 3×3, 3×2 and 2×2 in turn</option><option value="9">9 (3×3) – fewer prompts, faster</option><option value="6">6 (3×2) – each picture sharper</option><option value="4">4 (2×2) – sharpest pictures</option></select></label>
     </div>
     <div class="drop" id="lDrop" tabindex="0" role="button"><strong>Drop several sheet images here at once</strong>They fill the empty sheets in file-name order</div>
     <input type="file" id="lFiles" accept="image/*" multiple hidden>
@@ -807,8 +807,8 @@ const isOldSample = p => /^It was Rohan's result day\./.test(String(p.script || 
 
 /* ============ state ============ */
 const DEFAULTS = { title: '', aspect: '16:9', grid: 3, style: 'stickman', styleText: STYLES.stickman.text, characters: '', gutter: 'auto',
-  splitLevel: 'all', minWords: 2, maxWords: 14, captions: 'bar', fit: 'auto', enhance: 'on', v: 3, capSize: 1, motion: 6, transition: 'fade', transDur: 0.15, res: 1080, fps: 30, musicVol: 0.12, anim: 'on', animAmt: 1, capWords: 'on', pics: 'images', skStyle: 'chibi', lPer: 9, lLib: 'on',
-  gemMark: 'auto', fx: 'on', fxAmt: 1, fxDoodle: 'on', fxSfx: 'on', fxVol: 0.6, gridAuto: true, mode: 'layers', lBg: 'parchment', lEnter: 'auto', lTrans: 'cut', lIdle: 'subtle', lCam: 'on', lCaps: 'off', sfx: 'on', sfxVol: 0.5, duck: 'on', dirPer: 100, lMix: 'shuffle', lSeed: 0, lLock: false, lText: 'auto', lOutline: 'auto', rKey: 'white', ytThumb: 'mix', ytWords: 'ai' };
+  splitLevel: 'all', minWords: 2, maxWords: 14, captions: 'bar', fit: 'auto', enhance: 'on', v: 3, capSize: 1, motion: 6, transition: 'fade', transDur: 0.15, res: 1080, fps: 30, musicVol: 0.12, anim: 'on', animAmt: 1, capWords: 'on', pics: 'images', skStyle: 'chibi', lPer: 'mix', lLib: 'on',
+  gemMark: 'auto', fx: 'on', fxAmt: 1, fxDoodle: 'on', fxSfx: 'on', fxVol: 0.6, gridAuto: true, mode: 'layers', lBg: 'parchment', lEnter: 'auto', lTrans: 'cut', lIdle: 'subtle', lCam: 'on', lCaps: 'off', sfx: 'on', sfxVol: 0.5, duck: 'on', dirPer: 100, lMix: 'smooth', lSeed: 0, lLock: false, lText: 'auto', lOutline: 'auto', rKey: 'white', ytThumb: 'mix', ytWords: 'ai' };
 try { if (matchMedia('(pointer: coarse)').matches) DEFAULTS.res = 720; } catch (_) {}   // phones: smaller, faster export
 const S = { settings: { ...DEFAULTS }, script: '', segments: [], starts: [], grids: [], overrides: {}, audioBlob: null, audioName: '', musicBlob: null, musicName: '' };
 let uid = 1;
@@ -2657,7 +2657,7 @@ $('#loadChars').onclick = () => { const ta = $('#characters'); ta.value = (ta.va
 /* ============ settings binding ============ */
 const BIND = ['gemMark', 'fx', 'fxAmt', 'fxDoodle', 'fxSfx', 'fxVol', 'aspect', 'grid', 'style', 'styleText', 'characters', 'gutter', 'splitLevel', 'minWords', 'maxWords', 'captions', 'fit', 'enhance', 'capSize', 'motion', 'transition', 'transDur', 'res', 'fps', 'musicVol', 'anim', 'animAmt', 'capWords', 'pics', 'skStyle',
   'lBg', 'lEnter', 'lTrans', 'lIdle', 'lCam', 'lCaps', 'sfx', 'sfxVol', 'duck', 'lPer', 'lLib', 'lMix', 'lText', 'lOutline', 'rKey'];
-const NUM = new Set(['grid', 'minWords', 'maxWords', 'capSize', 'motion', 'transDur', 'res', 'fps', 'musicVol', 'animAmt', 'sfxVol', 'lPer', 'fxAmt', 'fxVol']);
+const NUM = new Set(['grid', 'minWords', 'maxWords', 'capSize', 'motion', 'transDur', 'res', 'fps', 'musicVol', 'animAmt', 'sfxVol', 'fxAmt', 'fxVol']);
 function applySettingsToUI() { BIND.forEach(k => { const el = $('#' + k); if (el) el.value = S.settings[k]; }); $('#projTitle').value = S.settings.title || ''; lApplyMode(); }
 BIND.forEach(k => { const el = $('#' + k); if (!el) return; el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
   S.settings[k] = NUM.has(k) ? +el.value : el.value;
@@ -3000,10 +3000,13 @@ function libRender() {
 /* ---- sheets & prompts ---- */
 function lSheets() {
   // pictures taken from the library are not drawn again, so they are not on any sheet
-  const A = S.layers.assets.filter(a => !a.lib), out = [], per = +S.settings.lPer === 6 ? 6 : 9;
+  // pictures per sheet: 9 (3×3), 6 (3×2), 4 (2×2), or "mix" = 3×3, 3×2, 2×2 in turn
+  const A = S.layers.assets.filter(a => !a.lib), out = [], pv = String(S.settings.lPer || 9), MIXP = [9, 6, 4];
+  let ps = 0; const nextPer = () => pv === 'mix' ? MIXP[ps++ % 3] : pv === '6' ? 6 : pv === '4' ? 4 : 9;
   // real cut-out style: the stickman poses get their own sheets (a drawing prompt), all the rest are photo sheets
   const groups = isReal() ? [['stick', A.filter(lIsStick)], ['photo', A.filter(a => !lIsStick(a))]] : [['', A]];
-  for (const [art, G0] of groups) for (const q of [...new Set(G0.map(a => a.pt || 0))].sort((a, b) => a - b)) { const G = G0.filter(a => (a.pt || 0) === q); for (let s = 0; s < G.length; s += per) {
+  for (const [art, G0] of groups) for (const q of [...new Set(G0.map(a => a.pt || 0))].sort((a, b) => a - b)) { const G = G0.filter(a => (a.pt || 0) === q); for (let s = 0, per = nextPer(); s < G.length; s += per, per = nextPer()) {
+    const left = G.length - s; if (left > per && left - per <= 2) per = left <= 9 ? left : left - 4;   // no lonely 1–2 pictures on a last sheet (they make a 2×2 instead)
     const ids = G.slice(s, s + per).map(a => a.id), k = ids.length;
     const [cols, rows] = k === 1 ? [1, 1] : k === 2 ? [2, 1] : k === 3 ? [3, 1] : k === 4 ? [2, 2] : k <= 6 ? [3, 2] : [3, 3];
     out.push({ index: out.length, ids, cols, rows, ...(art ? { art } : {}) });
@@ -3018,7 +3021,7 @@ function lSheetPrompt(sh) {
   const k = sh.ids.length, n = sh.cols * sh.rows;
   let t = sh.index != null ? `SHEET ${sh.index + 1} OF ${lSheets().length}: one new image with exactly these ${k} drawing${k > 1 ? 's' : ''} (different from any earlier sheet).\n` : '';
   t += k === 1 ? 'Draw a square image with ONE drawing in the middle and wide empty white space all around it.\n'
-    : `Draw a ${sh.rows === 3 ? 'square image (1:1)' : 'landscape image (3:2)'} that is a sticker sheet of ${k} separate drawings in ${sh.rows} row${sh.rows > 1 ? 's' : ''} of ${sh.cols}${k < n ? ` (the last ${n - k > 1 ? n - k + ' places stay' : 'place stays'} empty)` : ''}. Every drawing stands alone in the middle of its own area, with wide empty white space around it. The drawings must not touch or overlap. No frames, no grid lines, no numbers, no titles, no captions.\n`;
+    : `Draw a ${sh.rows === sh.cols ? 'square image (1:1)' : 'landscape image (3:2)'} that is a sticker sheet of ${k} separate drawings in a ${sh.cols}×${sh.rows} grid: ${sh.rows} row${sh.rows > 1 ? 's' : ''} of ${sh.cols}${k < n ? ` (the last ${n - k > 1 ? n - k + ' places stay' : 'place stays'} empty)` : ''}. Every drawing stands alone in the middle of its own area, with wide empty white space around it. The drawings must not touch or overlap. No frames, no grid lines, no numbers, no titles, no captions.\n`;
   t += 'No text or letters inside a drawing unless its description asks for them. When a description names a real logo, brand, product or landmark, draw that real one so it is easy to recognise (its real shape, colours and logo), not a made-up symbol.\n';
   t += `ART STYLE (the same for every drawing): ${lStickArt()}\n`;
   t += 'BACKGROUND: plain pure white (#FFFFFF) everywhere. No shadow on the ground, no floor line, no paper texture, no frame, not transparent, no checkerboard.\n';
@@ -3103,18 +3106,22 @@ RULES
 - VARIETY: the viewer must keep seeing NEW pictures. Use about ${target} assets in total. Use each asset on at most 2 boards in the whole video, never on two boards in a row, and never twice on the same board. Make a new, specific picture for every new idea (not the same brain / the same group of friends again and again). ${R ? 'The stickman presenter' : 'The main stickman'} gets many different poses and situations as separate assets (explaining, thinking, shocked, happy, sad, walking, at a desk, on the phone, cooking…), each used at most twice.
 - "boards": a new board (screen clears) starts about every 5–9 seconds, normally at the start of a sentence or a new idea. The first board starts at scene ${r.i0 + 1}, board "scene" numbers go up, and every scene belongs to some board.
 - COVER EVERY SCENE: the boards go on until scene ${r.i1}${r.i1 === n ? ' (the very end of the video)' : ''}. Never stop early and never leave more than about 10 seconds without a new board: expect about ${nb} boards. If the answer gets long, write fewer items per board, but keep going to scene ${r.i1}.
-${part ? `- PART: plan ONLY scenes ${r.i0 + 1}–${r.i1} and keep these scene numbers.${r.i0 ? ` Scenes 1–${r.i0} are already planned (do not plan them again): your first board starts at scene ${r.i0 + 1}.` : ''}${r.i1 < n ? ` The next part starts at scene ${r.i1 + 1}, so your last board covers the end of scene ${r.i1}.` : ''}\n` : ''}${earlier ? `- PICTURES ALREADY USED EARLIER IN THIS VIDEO: you may show a few of them again (same id and type, at most once each), but most pictures in this part must be new, with new ids:\n${earlier}\n` : ''}- Each board has 2–4 items, listed in the order they appear, and EVERY board has at least one picture ("show"). Never a board with only a title or only keywords. The FIRST item of every board is a picture with no "word", so it appears the moment the board starts.
+${part ? `- PART: plan ONLY scenes ${r.i0 + 1}–${r.i1} and keep these scene numbers.${r.i0 ? ` Scenes 1–${r.i0} are already planned (do not plan them again): your first board starts at scene ${r.i0 + 1}.` : ''}${r.i1 < n ? ` The next part starts at scene ${r.i1 + 1}, so your last board covers the end of scene ${r.i1}.` : ''}\n` : ''}${earlier ? `- PICTURES ALREADY USED EARLIER IN THIS VIDEO: you may show a few of them again (same id and type, at most once each), but most pictures in this part must be new, with new ids:\n${earlier}\n` : ''}- Each board has 2–4 items (a LIST board may have more), listed in the order they appear, and EVERY board has at least one picture ("show"). Never a board with only a title or only keywords. The FIRST item of every board is a picture with no "word", so it appears the moment the board starts.
 - Each item appears at its "scene"; if you also give "word", it appears exactly on that word (copy the word exactly as written in that scene).
-- At most 2 keywords ("text") per board.
+- At most 2 keywords ("text") per board, except a LIST board (below): up to 5 points.
 - Item kinds, exactly one of these keys per item:
   "show": an asset id. Optional "label": a 1–2 word caption under the picture.
   "text": a SHORT keyword, 1–2 words, at most 14 letters, in big bold letters (no sentences, no questions). Put *stars* around a word to make it red, e.g. "*DOPAMINE* TRAP". Optional "icon": "x" or "check" shown after the text.
   "title": a heading at the top of the board, e.g. "PHASE 2:".
   "icon": one of x, check, right, left, down, up, equals, plus, vs, question, exclaim.
   "strike": the id of an asset already on this board: a big red X is drawn over it ("no", "wrong", "stop doing this").
+  "say": a short speech bubble from a character on this board, max 6 words, in the narration's language and script, e.g. "Uska *naam* kya tha…?". Optional "by": the asset id of the speaker (else the nearest character). Use it on about 1 board in 6, when someone in the story talks or thinks out loud.
+  "highlight": the exact text of a keyword or title already on this board: a yellow highlighter is pulled across it (the earlier highlight on the board goes away), so it can move down a list while the narrator talks about each line.
+- Optional on a "text" item: "mark": true = a yellow highlighter is pulled across it as it appears (for the one word that matters most; about 1 board in 4).
+- LISTS like the reference: when the narration counts points ("trick 1… trick 2…", "3 reasons"), make one board with a title and the points as keywords one under the other, then use "highlight" items to move the yellow highlighter to each point on the word where the narrator starts talking about it.
 - Optional on any item: "row": 1 or 2 (which row it goes in), "big": true (draw it large).
 - Optional on a board: "layout": "tree" (the title at the top with arrows down to the items below; for "3 steps", "2 types"…).
-- Good boards: ${HW} on the left explaining + 1–3 pictures or keywords on the right; a keyword with ✗ or ✓; "A = B" with an equals icon; a before/after with an arrow; a title with a list of steps.
+- Good boards: ${HW} on the left explaining + 1–3 pictures or keywords on the right; a keyword with ✗ or ✓; "A = B" with an equals icon; a before/after with an arrow; a title with a list of steps; a character with a speech bubble; two people side by side compared with "SAME …" keywords. Change the kind of board often, so no two boards in a row look alike.
 - Keywords and labels in ${lLang()}; short English keywords are fine too.
 - REAL NAMES: when the narration mentions a real brand, logo, company, app, website, product, vehicle, landmark, city or famous object, its asset prompt must name it exactly, e.g. "the real Instagram app logo", "an Apple iPhone 15, back view", "the Taj Mahal, front view", "a Coca-Cola glass bottle", "the Tata Nano car". Never a generic stand-in like "a phone", "a social media icon" or "a famous building". The id may carry the name too (instagram_logo, iphone_15).${R ? '\n- REAL PHOTOS: every "person" and "object" is a REAL photo: real people (doctors, kids, famous people…), real objects, brands, places. Only the "presenter" is a stickman drawing; no other stickmen or cartoons.\n- PRESENTER: the stickman presenter is on most boards (about 2 of every 3), at the side, explaining, pointing at or reacting to the real photos, in a pose that fits the words.\n- Every photo is ONE real subject that can be cut out cleanly (a person, an object, an animal, a building, a device). No full scenes with a background, no landscapes, no screenshots, no text-only pictures.' : ''}
 - Main character for reference: ${lHero()}
@@ -3165,11 +3172,15 @@ function lApplyPlan(p) {
       const show = it.show || it.asset || it.image || it.picture;
       if (show) { const id = lId(show); if (items.some(x => x.kind === 'img' && x.asset === id)) return; items.push({ ...base, kind: 'img', asset: useAsset(show, it.type, it.prompt), label: String(it.label || '').trim() }); }
       else if (it.title) items.push({ ...base, kind: 'title', text: String(it.title).trim() });
-      else if (it.text) items.push({ ...base, kind: 'text', text: String(it.text).trim(), icon: lIconName(it.icon) === 'x' || lIconName(it.icon) === 'check' ? lIconName(it.icon) : '' });
+      else if (it.say || it.speech || it.bubble) items.push({ ...base, kind: 'say', text: String(it.say || it.speech || it.bubble).trim(), ...(it.by ? { by: lId(it.by) } : {}) });
+      else if (it.text) items.push({ ...base, kind: 'text', text: String(it.text).trim(), icon: lIconName(it.icon) === 'x' || lIconName(it.icon) === 'check' ? lIconName(it.icon) : '', ...(it.mark || it.highlight === true ? { mark: true } : {}) });
+      else if (it.highlight || it.marker) items.push({ ...base, kind: 'highlight', target: String(it.highlight || it.marker).replace(/\*/g, '').trim() });
       else if (it.strike) items.push({ ...base, kind: 'strike', target: lId(it.strike) });
       else if (lIconName(it.icon)) items.push({ ...base, kind: 'icon', icon: lIconName(it.icon) });
     });
     if (!items.length) return;
+    // keep the items in spoken order even when the AI lists them grouped (all list points first, then their highlights)
+    const segI = new Map(S.segments.map((sg, i) => [sg.id, i])); items.sort((a, b) => segI.get(a.seg) - segI.get(b.seg));
     const prev = boards[boards.length - 1];
     if (prev && prev._s === bs) { prev.items.push(...items); return; }
     boards.push({ _s: bs, seg: S.segments[bs - 1].id, layout: b.layout === 'tree' ? 'tree' : 'auto', items });
@@ -3203,8 +3214,9 @@ function lExportPlan() {
     boards: S.layers.boards.map(b => ({ scene: idx.get(b.seg) || 1, ...(b.layout === 'tree' ? { layout: 'tree' } : {}), items: b.items.map(it => {
       const o = { scene: idx.get(it.seg) || idx.get(b.seg) || 1 };
       if (it.kind === 'img') { o.show = it.asset; if (it.label) o.label = it.label; }
-      else if (it.kind === 'title') o.title = it.text; else if (it.kind === 'text') { o.text = it.text; if (it.icon) o.icon = it.icon; }
+      else if (it.kind === 'title') o.title = it.text; else if (it.kind === 'text') { o.text = it.text; if (it.icon) o.icon = it.icon; if (it.mark) o.mark = true; }
       else if (it.kind === 'strike') o.strike = it.target; else if (it.kind === 'icon') o.icon = it.icon;
+      else if (it.kind === 'highlight') o.highlight = it.target; else if (it.kind === 'say') { o.say = it.text; if (it.by) o.by = it.by; }
       if (it.word) o.word = it.word; if (it.row) o.row = it.row; if (it.big) o.big = true; if (it.anim) o.anim = it.anim;
       return o; }) })) };
 }
@@ -3231,7 +3243,7 @@ function lQuickPlan() {
       if (items.length >= 3) break;
       const t = S.segments[i].text, star = [...t.matchAll(/\*([^*]+)\*/g)].map(m => m[1].trim());
       const cands = star.length ? star : plain(t).split(/\s+/).map(w => w.replace(/[^\p{L}\p{N}\p{M}]/gu, '')).filter(w => [...w].length >= 4 && !L_STOP.has(w.toLowerCase())).sort((a, b) => b.length - a.length).slice(0, 1);
-      for (const c of cands) { if (items.length >= 3 || used.has(c.toLowerCase())) continue; used.add(c.toLowerCase()); items.push({ scene: i + 1, text: /[ऀ-ॿ]/.test(c) ? c : c.toUpperCase(), word: c.split(/\s+/)[0] }); }
+      for (const c of cands) { if (items.length >= 3 || used.has(c.toLowerCase())) continue; used.add(c.toLowerCase()); items.push({ scene: i + 1, text: /[ऀ-ॿ]/.test(c) ? c : c.toUpperCase(), word: c.split(/\s+/)[0], ...(k % 3 === 1 && items.length === 1 ? { mark: true } : {}) }); }
     }
     boards.push({ scene: g[0] + 1, items });
   });
@@ -3289,6 +3301,7 @@ function lFont(s, fs) { return lDeva(s) ? `800 ${fs}px "Baloo 2", "Hind", sans-s
 function lRuns(line) {
   const t = String(line);
   if (t.includes('*')) return t.split(/(\*[^*]+\*)/).filter(Boolean).map(p => /^\*[^*]+\*$/.test(p) ? { s: p.slice(1, -1), red: true } : { s: p.replace(/\*/g, ''), red: false });
+  if (RLX.starOnly) return [{ s: t, red: false }];
   const m = t.match(/^\s*[\p{L}\p{N}]/u);
   if (!m || lDeva(m[0])) return [{ s: t, red: false }];   // never split Devanagari letters (it would break their shapes)
   if (/^\s*\d/.test(t)) { const n = t.match(/^\s*[\d.,:%+-]+/)[0]; return [{ s: n, red: true }, { s: t.slice(n.length), red: false }]; }
@@ -3305,8 +3318,10 @@ function lWeight(it) {
   if (it.kind === 'img') return (it.big ? 1.6 : 1) * 1.5 * clamp(Math.pow(lAspect(it), 0.75), 0.55, 1.7);   // pictures lead, keywords wrap if needed
   if (it.kind === 'text') { const w = lMeasure(it.text, 100) / 100 + (it.icon ? 1.2 : 0); return clamp(w * 0.28, 1, 2.4) * (it.big ? 1.4 : 1); }
   if (it.kind === 'icon') return it.icon === 'vs' ? 0.55 : 0.45;
+  if (it.kind === 'say') return clamp(lMeasure(lSayWrap(it.text), 100) / 100 * 0.3 + 0.35, 0.9, 2.2);
   return 1;
 }
+const lLayBit = b => lMixOn() ? (lSeed() >> b) & 1 : 0;   // the mix number also flips the layout recipe
 function lLayout(o, W, H) {
   const ck = o.k + '|' + W + 'x' + H; if (RL.lay.has(ck)) return RL.lay.get(ck);
   const items = o.items, L = { items: new Array(items.length), tree: null }, port = H > W * 1.1;
@@ -3320,7 +3335,7 @@ function lLayout(o, W, H) {
     L.items[j] = { cx: W / 2, cy: area.y + th / 2, fs, box: { x: area.x, y: area.y, w: area.w, h: th } };
     area.y += th + H * 0.02; area.h -= th + H * 0.02;
   });
-  const flow = items.map((it, j) => j).filter(j => ['img', 'text', 'icon'].includes(items[j].kind));
+  const flow = items.map((it, j) => j).filter(j => ['img', 'text', 'icon', 'say'].includes(items[j].kind));
   const tree = o.b.layout === 'tree', explicitRows = flow.some(j => items[j].row);
   // boards that compare things ("A = B", "A → B", "A vs B") keep everything in one reading order
   const relational = items.some((it, j) => it.kind === 'icon' && ['equals', 'plus', 'vs', 'right', 'left'].includes(it.icon) && (items[j - 1]?.kind === 'img' || items[j + 1]?.kind === 'img'));
@@ -3332,7 +3347,7 @@ function lLayout(o, W, H) {
   if (hero != null) {
     const it = items[hero];
     if (!port) {
-      const cw = clamp(area.h * 0.96 * lAspect(it), area.w * 0.2, area.w * 0.34), left = o.k % 2 === 0, gap = W * 0.025;
+      const cw = clamp(area.h * 0.96 * lAspect(it), area.w * 0.2, area.w * 0.34), left = (o.k + lLayBit(0)) % 2 === 0, gap = W * 0.025;
       lPlaceImg(L, it, hero, { x: left ? area.x : area.x + area.w - cw, y: area.y, w: cw, h: area.h }, true, H);
       R = { x: left ? area.x + cw + gap : area.x, y: area.y, w: area.w - cw - gap, h: area.h };
     } else {
@@ -3343,6 +3358,27 @@ function lLayout(o, W, H) {
   const rest = flow.filter(j => j !== hero);
   if (tree || relational || explicitRows) lFlow(L, items, rest, R, W, H, tree);
   else lCompose(L, items, rest, R, W, H, port, o.k);
+  // a highlight goes on the last matching keyword before it (or the last keyword at all)
+  items.forEach((it, j) => {
+    if (it.kind !== 'highlight') return;
+    const tg = lId(it.target);
+    for (let m = j - 1; m >= 0; m--) { const x = items[m]; if ((x.kind === 'text' || x.kind === 'title') && (lId(x.text.replace(/\*/g, '')) === tg || lId(x.text.replace(/\*/g, '')).includes(tg))) { L.items[j] = { of: m }; return; } }
+    for (let m = j - 1; m >= 0; m--) if (items[m].kind === 'text' || items[m].kind === 'title') { L.items[j] = { of: m }; return; }
+  });
+  // a speech bubble points at its speaker: the "by" picture, else the nearest character on the board
+  items.forEach((it, j) => {
+    if (it.kind !== 'say' || !L.items[j]) return; let to = -1;
+    if (it.by) to = items.findIndex(x => x.kind === 'img' && x.asset === it.by);
+    if (to < 0) for (let m = j - 1; m >= 0 && to < 0; m--) if (lIsChar(items[m])) to = m;
+    if (to < 0) to = items.findIndex(x => lIsChar(x));
+    if (to < 0 || !L.items[to]?.box) return;
+    const S2 = L.items[j], b = S2.box, tb = L.items[to].box; S2.to = to;
+    // move the bubble up next to the speaker's head, if that spot is free
+    const gap = S2.fs * 1.1, left = b.x + b.w / 2 < tb.x + tb.w / 2;
+    const nx = clamp(left ? tb.x - b.w - gap * 0.3 : tb.x + tb.w + gap * 0.3, W * 0.03, W * 0.97 - b.w), ny = clamp(tb.y - b.h * 0.35, H * 0.05, H * 0.9 - b.h);
+    const nb = { x: nx, y: ny, w: b.w, h: b.h }, hit = r => r && nb.x < r.x + r.w && r.x < nb.x + nb.w && nb.y < r.y + r.h && r.y < nb.y + nb.h;
+    if (!L.items.some((q, m) => m !== j && q && q.box && hit(q.box))) { S2.box = nb; S2.cx = nx + b.w / 2; S2.cy = ny + b.h / 2; }
+  });
   // strikes sit on the last matching picture / keyword before them
   items.forEach((it, j) => {
     if (it.kind !== 'strike') return;
@@ -3384,8 +3420,8 @@ function lCompose(L, items, js, R, W, H, port, k) {
   if (!words.length) return lFlow(L, items, pics, R, W, H, false);
   if (!port && pics.length === 1 && words.length <= 3) {   // one picture big on one side, keywords stacked beside it
     // the keyword column is as wide as its words need at a good size; the picture takes the rest
-    const need = Math.max(...words.map(j => items[j].kind === 'text' ? lMeasure(items[j].text, H * 0.085) + (items[j].icon ? H * 0.1 : 0) : H * 0.12)) * 1.08;
-    const picLeft = k % 2 === 1, pw = clamp(R.w - need - gap, R.w * 0.36, R.w * 0.6);
+    const need = Math.max(...words.map(j => items[j].kind === 'text' ? lMeasure(items[j].text, H * 0.085) + (items[j].icon ? H * 0.1 : 0) : items[j].kind === 'say' ? lMeasure(lSayWrap(items[j].text), H * 0.05) + H * 0.06 : H * 0.12)) * 1.08;
+    const picLeft = (k + lLayBit(1)) % 2 === 1, pw = clamp(R.w - need - gap, R.w * 0.36, R.w * 0.6);
     lPlaceImg(L, items[pics[0]], pics[0], { x: picLeft ? R.x : R.x + R.w - pw, y: R.y, w: pw, h: R.h }, false, H);
     lWordsStack(L, items, words, { x: picLeft ? R.x + pw + gap : R.x, y: R.y, w: R.w - pw - gap, h: R.h }, H);
     return;
@@ -3395,13 +3431,55 @@ function lCompose(L, items, js, R, W, H, port, k) {
     lWordsStack(L, items, words, { x: R.x, y: R.y, w: R.w, h: wh }, H);
     return lFlow(L, items, pics, { x: R.x, y: R.y + wh + gap, w: R.w, h: R.h - wh - gap }, W, H, false);
   }
-  const wh = Math.min(R.h * 0.3, H * (words.length > 3 ? 0.26 : 0.19)), top = Math.floor(k / 2) % 2 === 0;
+  const wh = Math.min(R.h * 0.3, H * (words.length > 3 ? 0.26 : 0.19)), top = Math.floor((k + lLayBit(2) * 2 + lLayBit(3)) / 2) % 2 === 0;
   lFlow(L, items, pics, { x: R.x, y: top ? R.y + wh + gap : R.y, w: R.w, h: R.h - wh - gap }, W, H, false);
   lWordsRow(L, items, words, { x: R.x, y: top ? R.y : R.y + R.h - wh, w: R.w, h: wh }, H);
+}
+function lSayWrap(text) {   // a bubble line holds about 16 letters; *red words* stay whole
+  const t = String(text || '').trim(); if (t.includes('|') || t.length <= 16) return t;
+  const w = t.split(/\s+/), lines = []; let cur = '';
+  for (const x of w) { if (cur && (cur + ' ' + x).replace(/\*/g, '').length > 16 && (cur.split('*').length - 1) % 2 === 0) { lines.push(cur); cur = x; } else cur = cur ? cur + ' ' + x : x; }
+  if (cur) lines.push(cur); return lines.slice(0, 3).join('|');
+}
+function lPlaceSay(L, it, j, cell, H) {
+  const text = lSayWrap(it.text), ln = lLines(text).length;
+  const fs = Math.max(H * 0.03, Math.min(H * 0.052, 100 * cell.w * 0.78 / Math.max(1, lMeasure(text, 100)), cell.h * 0.62 / (ln * 1.1)));
+  const pad = fs * 0.55, bw = lMeasure(text, fs) + pad * 2, bh = ln * fs * 1.08 + pad * 1.6;
+  const bx = cell.x + (cell.w - bw) / 2, by = cell.y + (cell.h - bh) / 2;
+  L.items[j] = { text, cx: bx + bw / 2, cy: by + bh / 2, fs, box: { x: bx, y: by, w: bw, h: bh } };
+}
+function lDrawSay(ctx, Lj, L) {
+  const b = Lj.box, fs = Lj.fs, r = Math.min(fs * 0.7, b.h / 2), lw = Math.max(2, fs * 0.09);
+  const tb = Lj.to != null ? L.items[Lj.to]?.box : null;
+  const body = () => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(b.x, b.y, b.w, b.h, r); else ctx.rect(b.x, b.y, b.w, b.h); };
+  let tail = null;
+  if (tb) {   // the tail points at the speaker's head
+    const hx = tb.x + tb.w / 2, hy = tb.y + tb.h * 0.12, cx = b.x + b.w / 2, cy = b.y + b.h / 2, tw = Math.min(fs * 0.55, b.w * 0.2);
+    let ax, ay, bx2, by2;
+    if (Math.abs(hx - cx) > b.w / 2) { const sx = hx < cx ? b.x + lw : b.x + b.w - lw, yy = clamp(hy, b.y + r + tw, b.y + b.h - r - tw); ax = sx; ay = yy - tw; bx2 = sx; by2 = yy + tw; }
+    else { const sy = hy > cy ? b.y + b.h - lw : b.y + lw, xx = clamp(hx, b.x + r + tw, b.x + b.w - r - tw); ax = xx - tw; ay = sy; bx2 = xx + tw; by2 = sy; }
+    const mx = (ax + bx2) / 2, my = (ay + by2) / 2, d = Math.hypot(hx - mx, hy - my) || 1, len = Math.min(d * 0.6, fs * 1.6);
+    tail = [ax, ay, mx + (hx - mx) / d * len, my + (hy - my) / d * len, bx2, by2];
+  }
+  const tailPath = () => { ctx.beginPath(); ctx.moveTo(tail[0], tail[1]); ctx.lineTo(tail[2], tail[3]); ctx.lineTo(tail[4], tail[5]); ctx.closePath(); };
+  // stroke both shapes first, then fill both: the fills hide the line where the tail joins the bubble
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineWidth = lw * 2; ctx.strokeStyle = '#141414'; ctx.fillStyle = '#ffffff';
+  body(); ctx.stroke(); if (tail) { tailPath(); ctx.stroke(); }
+  body(); ctx.fill(); if (tail) { tailPath(); ctx.fill(); }
+  const look = RLX.look; RLX.look = 'bubble'; RLX.starOnly = true;
+  try { lTextDraw(ctx, Lj.text, Lj.cx, Lj.cy, fs); } finally { RLX.look = look; RLX.starOnly = false; }
+  ctx.restore();
+}
+function lMarkSweep(ctx, b, p, fade) {   // a yellow highlighter pulled across a keyword, left to right
+  if (p <= 0) return; const e = easeOutCubic(clamp(p, 0, 1)), m = b.h * 0.12, x0 = b.x - m, x1 = x0 + (b.w + m * 2) * e, y0 = b.y + b.h * 0.06, y1 = b.y + b.h * 0.96;
+  ctx.save(); ctx.globalAlpha *= clamp(fade, 0, 1); ctx.fillStyle = 'rgba(255,228,0,0.92)';
+  ctx.beginPath(); ctx.moveTo(x0, y0 + b.h * 0.03); ctx.lineTo(x1, y0); ctx.lineTo(x1 - b.h * 0.04, y1); ctx.lineTo(x0 + b.h * 0.03, y1 + b.h * 0.02); ctx.closePath(); ctx.fill();
+  ctx.restore();
 }
 function lPlaceWord(L, items, j, cell, H) {
   const it = items[j];
   if (it.kind === 'text') return lPlaceText(L, it, j, cell, H);
+  if (it.kind === 'say') return lPlaceSay(L, it, j, cell, H);
   const s = Math.min(cell.w * 0.8, cell.h * 0.7, H * 0.13);
   L.items[j] = { cx: cell.x + cell.w / 2, cy: cell.y + cell.h / 2, s, box: { x: cell.x + cell.w / 2 - s / 2, y: cell.y + cell.h / 2 - s / 2, w: s, h: s } };
 }
@@ -3432,7 +3510,7 @@ function lUnits(items, js, tree) {
   return out;
 }
 const lUnitW = (items, u) => u.stack ? Math.max(...u.js.map(j => lWeight(items[j]))) : lWeight(items[u.js[0]]);
-const lUnitH = (items, u) => u.stack ? Math.min(1, 0.42 * u.js.length + 0.15) : items[u.js[0]].kind === 'img' ? 1 : 0.5;
+const lUnitH = (items, u) => u.stack ? Math.min(1, 0.42 * u.js.length + 0.15) : items[u.js[0]].kind === 'img' ? 1 : items[u.js[0]].kind === 'say' ? 0.6 : 0.5;
 function lFlow(L, items, js, R, W, H, tree) {
   if (!js.length) return;
   let rows;
@@ -3472,6 +3550,7 @@ function lFlow(L, items, js, R, W, H, tree) {
       if (u.stack) { const lh = cell.h / u.js.length; u.js.forEach((j, q) => lPlaceText(L, items[j], j, { x: cell.x, y: cell.y + q * lh, w: cell.w, h: lh }, H)); return; }
       const j = u.js[0], it = items[j];
       if (it.kind === 'img') lPlaceImg(L, it, j, cell, false, H);
+      else if (it.kind === 'say') lPlaceSay(L, it, j, cell, H);
       else if (it.kind === 'icon') {
         const s = Math.min(cell.w * 0.8, cell.h * 0.55, H * 0.17);
         L.items[j] = { cx: cell.x + cell.w / 2, cy: cell.y + cell.h / 2, s, box: { x: cell.x + cell.w / 2 - s / 2, y: cell.y + cell.h / 2 - s / 2, w: s, h: s } };
@@ -3608,7 +3687,7 @@ function lSheetPromptReal(sh) {
   const k = sh.ids.length, n = sh.cols * sh.rows, green = S.settings.rKey === 'green';
   let t = sh.index != null ? `SHEET ${sh.index + 1} OF ${lSheets().length}: one new image with exactly these ${k} photo${k > 1 ? 's' : ''} (different from any earlier sheet).\n` : '';
   t += k === 1 ? 'Create a square photorealistic image with ONE subject in the middle, fully inside the image, with wide empty background all around it.\n'
-    : `Create a ${sh.rows === 3 ? 'square image (1:1)' : 'landscape image (3:2)'} that is a photo cut-out sheet: ${k} separate photorealistic subjects in ${sh.rows} row${sh.rows > 1 ? 's' : ''} of ${sh.cols}${k < n ? ` (the last ${n - k > 1 ? n - k + ' places stay' : 'place stays'} empty)` : ''}. Every subject stands alone in the middle of its own area, fully inside it (nothing cut off by the edge), with wide empty background around it. The subjects must not touch or overlap. No frames, no grid lines, no numbers, no titles, no captions.\n`;
+    : `Create a ${sh.rows === sh.cols ? 'square image (1:1)' : 'landscape image (3:2)'} that is a photo cut-out sheet: ${k} separate photorealistic subjects in ${sh.rows} row${sh.rows > 1 ? 's' : ''} of ${sh.cols}${k < n ? ` (the last ${n - k > 1 ? n - k + ' places stay' : 'place stays'} empty)` : ''}. Every subject stands alone in the middle of its own area, fully inside it (nothing cut off by the edge), with wide empty background around it. The subjects must not touch or overlap. No frames, no grid lines, no numbers, no titles, no captions.\n`;
   t += 'REAL THINGS: when a description names a real brand, logo, product, app, company, vehicle, building, landmark or place, show the REAL one exactly as it really looks (its real shape, colours, logo and design), like a real photo of it, not a generic look-alike and not a simple symbol. A logo alone is shown as the real logo itself: flat, clean, correct colours and proportions.\n';
   t += 'No watermarks and no extra captions; only the text and logos that are really part of the named thing.\n';
   t += `PHOTO STYLE (the same for every subject): ${lArt()}\n`;
@@ -3639,12 +3718,12 @@ function lTextBack(ctx, look, x, y, w, fs) {
   ctx.restore();
 }
 function lTextDraw(ctx, text, cx, cy, fs, allRed) {
-  const lines = lLines(text), lh = fs * 1.06, look = RLX.look || 'ink', ink = look === 'box' || look === 'marker' ? '#141414' : L_INK; let y = cy - (lines.length - 1) * lh / 2;
+  const lines = lLines(text), lh = fs * 1.06, look = RLX.look || 'ink', ink = look === 'box' || look === 'marker' || look === 'bubble' ? '#141414' : L_INK; let y = cy - (lines.length - 1) * lh / 2;
   ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
   for (const line of lines) {
     const runs = lRuns(line); let w = 0; for (const r of runs) { ctx.font = lFont(r.s, fs); w += ctx.measureText(r.s).width; }
     let x = cx - w / 2;
-    if (look !== 'ink') lTextBack(ctx, look, x, y, w, fs);
+    if (look !== 'ink' && look !== 'bubble') lTextBack(ctx, look, x, y, w, fs);
     for (const r of runs) { ctx.font = lFont(r.s, fs); ctx.fillStyle = r.red || allRed ? L_RED : ink; ctx.fillText(r.s, x, y + fs * 0.03); x += ctx.measureText(r.s).width; }
     y += lh;
   }
@@ -3751,6 +3830,17 @@ const AIDLE = [
   { n: 'still', f: () => ({}) }];
 const LOOKS = ['ink', 'marker', 'box', 'underline'];
 const lMixOn = () => S.settings.lMix !== 'classic';
+const lSmooth = () => S.settings.lMix === 'smooth';
+/* Smooth mix: only calm moves (no spin, glitch, shake, zigzag, roll, whip, flash), soft easings, a steady camera and
+   mostly clean cuts between boards. The video's mix number still deals them out differently in every video. */
+const SM_PIC_MOVES = new Set(['Pop', 'Grow', 'Slide in', 'Rise', 'Wipe', 'Circle reveal', 'Diagonal reveal', 'Focus', 'Unfold', 'Corner grow', 'Zoom down']);
+const SM_TEXT_MOVES = new Set(['Wipe', 'Pop', 'Rise', 'Focus', 'Slide in']);
+const SM_EASE = new Set(['smooth', 'snappy', 'soft', 'springy']);
+const smOk = (a, moves) => moves.has(a.f.n) && SM_EASE.has(a.ek) && !/ · slow$/.test(a.name) && (a.f.n !== 'Slide in' || AD4.includes(a.d)) && (a.f.n !== 'Wipe' || a.d !== 'bottom');
+const SM_PIC = ANIMS.filter(a => smOk(a, SM_PIC_MOVES)), SM_TEXT = ANIMS.filter(a => smOk(a, SM_TEXT_MOVES) && (a.f.n !== 'Wipe' || a.d === 'left'));
+const SM_TRANS = ['cut', 'cut', 'cut', 'cut', 'fade', 'slide-left', 'wipe-right', 'shrink'];
+const SM_CAM = ACAM.filter(c => ['still', 'push in', 'pull out', 'pan left', 'pan right'].includes(c.n)).concat(ACAM.filter(c => c.n === 'still'));
+const SM_IDLE = AIDLE.filter(i => ['breathe', 'float', 'still'].includes(i.n));
 const lSeed = () => S.settings.lSeed || 1;
 function lDeck(len, salt) {   // 0..len-1 in this video's own shuffled order
   const key = len + '|' + salt + '|' + lSeed(); let a = RLX.decks.get(key); if (a) return a;
@@ -3761,11 +3851,18 @@ function lDeck(len, salt) {   // 0..len-1 in this video's own shuffled order
 function lKit(o) {   // the animations of one board in the mix
   const sd = lSeed(); if (o.kit && o.kit.sd === sd) return o.kit;
   const dA = lDeck(ANIMS.length, 1), dT = lDeck(ATRANS.length, 2), dC = lDeck(ACAM.length, 3), dI = lDeck(AIDLE.length, 4), n0 = o.n0 || 0, k = o.k || 0;
+  if (lSmooth()) {   // calm pools; keywords mostly write in from the left like a marker
+    const sP = lDeck(SM_PIC.length, 11), sX = lDeck(SM_TEXT.length, 12), sT = lDeck(SM_TRANS.length, 13), sC = lDeck(SM_CAM.length, 14), sI = lDeck(SM_IDLE.length, 15);
+    o.kit = { sd, items: o.items.map((it, j) => it.kind === 'text' || it.kind === 'title' || it.kind === 'say' ? SM_TEXT[sX[(n0 + j) % sX.length]] : SM_PIC[sP[(n0 + j) % sP.length]]),
+      trans: SM_TRANS[sT[k % sT.length]], cam: SM_CAM[sC[k % sC.length]], idle: SM_IDLE[sI[k % sI.length]], idle2: SM_IDLE[sI[(k + 1) % sI.length]] };
+    return o.kit;
+  }
   o.kit = { sd, items: o.items.map((it, j) => ANIMS[dA[(n0 + j) % dA.length]]), trans: ATRANS[dT[k % dT.length]], cam: ACAM[dC[k % dC.length]], idle: AIDLE[dI[k % dI.length]], idle2: AIDLE[dI[(k + 3) % dI.length]] };
   return o.kit;
 }
 function lTextLook() {
   const v = S.settings.lText || 'auto'; if (v !== 'auto') return v;
+  if (lSmooth()) { const L2 = ['ink', 'ink', 'marker', 'underline']; return L2[lDeck(L2.length, 5)[0]]; }
   if (lMixOn()) return LOOKS[lDeck(LOOKS.length, 5)[0]];
   return isReal() ? 'box' : 'ink';
 }
@@ -3854,6 +3951,7 @@ function lDrawPic(ctx, id, im, b) {
 function lDrawItem(ctx, o, it, j, L, u, t, H) {
   const Lj = L.items[j]; if (!Lj) return;
   if (it.kind === 'strike') { const tb = L.items[Lj.of]?.box; if (tb) lStrike(ctx, tb, clamp(u / 0.45, 0, 1)); return; }
+  if (it.kind === 'highlight') return;   // drawn under the keywords by lDrawBoard
   const an = lAnimName(it, o, j), fx = { s: 1, sx: 1, sy: 1, dx: 0, dy: 0, rot: 0, a: 1, clip: 1, ...lEnterFx(an, u) }, b = Lj.box;
   let s = fx.s, sx = fx.sx, sy = fx.sy, dx = fx.dx * b.w, dy = fx.dy * b.h, rot = fx.rot;
   if (S.settings.lIdle !== 'off' && it.kind === 'img') {
@@ -3880,6 +3978,9 @@ function lDrawItem(ctx, o, it, j, L, u, t, H) {
   } else if (it.kind === 'icon') {
     clipTo(b, it.icon);
     lIcon(ctx, it.icon, Lj.cx, Lj.cy, Lj.s);
+  } else if (it.kind === 'say') {
+    clipTo({ x: b.x - b.w * 0.3, y: b.y - b.h * 0.6, w: b.w * 1.6, h: b.h * 2.2 });
+    lDrawSay(ctx, Lj, L);
   }
   ctx.restore();
   if (it.kind === 'text' && Lj.icon && u > 0.18) {   // the ✗ / ✓ after a keyword stamps in a moment later
@@ -3888,6 +3989,7 @@ function lDrawItem(ctx, o, it, j, L, u, t, H) {
 }
 function lDrawBoard(ctx, o, t, W, H, opt = {}) {
   const L = lLayout(o, W, H); ctx.save(); RLX.look = lTextLook();
+  if (RLX.look === 'marker' && o.items.some(it => it.kind === 'highlight' || it.mark)) RLX.look = 'ink';   // the moving highlighter must stand out
   if (opt.alpha != null) ctx.globalAlpha = clamp(opt.alpha, 0, 1);
   if (opt.dx || opt.dy) ctx.translate(opt.dx || 0, opt.dy || 0);
   const pr = easeInOut(clamp((t - o.t0) / Math.max(0.5, o.t1 - o.t0), 0, 1));
@@ -3909,6 +4011,10 @@ function lDrawBoard(ctx, o, t, W, H, opt = {}) {
     });
     ctx.restore();
   }
+  // the highlighter: only the newest one on the board shows, so it seems to move down a list ("TRICK NO 1, 2, 3…")
+  let hl = null;
+  o.items.forEach((it, j) => { if (t < it.t) return; if (it.kind === 'text' && it.mark) hl = { j, t0: it.t + 0.12 }; else if (it.kind === 'highlight' && L.items[j]?.of != null) hl = { j: L.items[j].of, t0: it.t }; });
+  if (hl && L.items[hl.j]?.box) lMarkSweep(ctx, L.items[hl.j].box, (t - hl.t0) / 0.38, 1);
   o.items.forEach((it, j) => { const u = t - it.t; if (u >= 0) lDrawItem(ctx, o, it, j, L, u, t, H); });
   ctx.restore();
 }
@@ -4126,6 +4232,8 @@ function lSfxEvents() {
       if (it.kind === 'text' || it.kind === 'title') { s = 'swish'; v = 0.65; }
       else if (it.kind === 'icon') { s = it.icon === 'check' ? 'ding' : it.icon === 'x' ? 'wrong' : ['right', 'left', 'down', 'up'].includes(it.icon) ? 'whoosh' : 'tick'; v = 0.7; }
       else if (it.kind === 'strike') { s = 'wrong'; v = 0.8; }
+      else if (it.kind === 'highlight') { s = 'swish'; v = 0.45; }
+      else if (it.kind === 'say') { s = 'pop'; v = 0.55; }
       else if (lIsChar(it)) { s = 'whoosh'; v = 0.5; }
       ev.push({ t: it.t, s, v });
       if (it.kind === 'text' && it.icon) ev.push({ t: it.t + 0.18, s: it.icon === 'check' ? 'ding' : 'wrong', v: 0.6 });
@@ -4190,7 +4298,7 @@ function lHeroUI() {   // the main character and art style fields belong to the 
 function lMixUI() {
   if (!$('#lMixRow')) return; const on = lMixOn();
   $('#lMixRow').hidden = !on; $('#lEnterLbl').hidden = on; $('#lTransLbl').hidden = on; $('#lLock').checked = !!S.settings.lLock;
-  $('#lMixInfo').textContent = `Mix #${lSeed()} · ${ANIMS.length.toLocaleString('en-IN')} entrance animations · ${ATRANS.length} board changes · ${ACAM.length} camera moves · ${AIDLE.length} idle motions · ${S.settings.lLock ? 'this mix is kept' : 'a new mix comes with every new plan'}`;
+  $('#lMixInfo').textContent = lSmooth() ? `Smooth mix #${lSeed()} · ${SM_PIC.length + SM_TEXT.length} calm entrances (pop, wipe, slide, reveal), mostly clean cuts, a steady camera · layout and keyword look change with the mix · ${S.settings.lLock ? 'this mix is kept' : 'a new mix comes with every new plan'}` : `Mix #${lSeed()} · ${ANIMS.length.toLocaleString('en-IN')} entrance animations · ${ATRANS.length} board changes · ${ACAM.length} camera moves · ${AIDLE.length} idle motions · ${S.settings.lLock ? 'this mix is kept' : 'a new mix comes with every new plan'}`;
 }
 function lThumb(cv, id) {
   const x = cv.getContext('2d'), W = cv.width, H = cv.height; x.drawImage(lBgCanvas(W, H), 0, 0);
@@ -4201,8 +4309,10 @@ function lThumb(cv, id) {
 function lItemLabel(it) {
   if (it.kind === 'img') return `🖼 ${esc(it.asset)}${it.label ? ` “${esc(it.label)}”` : ''}`;
   if (it.kind === 'title') return `<b>${esc(it.text.replace(/\*/g, ''))}</b>`;
-  if (it.kind === 'text') return `“${esc(it.text.replace(/\*/g, ''))}”${it.icon === 'x' ? ' ✗' : it.icon === 'check' ? ' ✓' : ''}`;
+  if (it.kind === 'text') return `${it.mark ? '🖍 ' : ''}“${esc(it.text.replace(/\*/g, ''))}”${it.icon === 'x' ? ' ✗' : it.icon === 'check' ? ' ✓' : ''}`;
   if (it.kind === 'strike') return `✗ over ${esc(it.target)}`;
+  if (it.kind === 'highlight') return `🖍 ${esc(it.target)}`;
+  if (it.kind === 'say') return `💬 “${esc(it.text.replace(/\*/g, ''))}”`;
   return { x: '✗', check: '✓', right: '→', left: '←', down: '↓', up: '↑', equals: '=', plus: '+', vs: 'VS', question: '?', exclaim: '!' }[it.icon] || esc(it.icon);
 }
 function lRender() {
@@ -4214,7 +4324,7 @@ function lRender() {
   const el = $('#lSheets'), fromLib = A.filter(a => a.lib);
   const libCard = !fromLib.length ? '' : `<div class="batch"><div class="batch-h"><h3>From your library · ${fromLib.length} picture${fromLib.length > 1 ? 's' : ''}</h3><span class="chip ok">no need to draw</span></div>
     <div class="ltiles">${fromLib.map(a => `<div class="ltile has" data-ltile="${esc(a.id)}"><canvas data-lthumb="${esc(a.id)}" width="240" height="160"></canvas><div class="nm">${esc(a.id)} <small>${lKindName(a)} · from library</small></div><div class="hint" style="margin:0">${esc(a.prompt)}</div><div class="acts"><button class="btn small" data-lnew="${esc(a.id)}" title="Leave the library picture and draw a new one on a sheet">Draw a new one</button></div></div>`).join('')}</div></div>`;
-  el.innerHTML = libCard + (!sh.length && fromLib.length ? '<div class="panel"><p class="hint" style="margin:0">Every picture of this plan came from your library: nothing to draw.</p></div>' : '') + (!sh.length && fromLib.length ? '' : !sh.length ? '<div class="panel"><p class="hint" style="margin:0">No pictures yet: make the plan first (step 1). Each sheet prompt then asks for up to 9 (or 6) pictures in one image.</p></div>'
+  el.innerHTML = libCard + (!sh.length && fromLib.length ? '<div class="panel"><p class="hint" style="margin:0">Every picture of this plan came from your library: nothing to draw.</p></div>' : '') + (!sh.length && fromLib.length ? '' : !sh.length ? '<div class="panel"><p class="hint" style="margin:0">No pictures yet: make the plan first (step 1). Each sheet prompt then asks for up to 9 pictures in one image (a 3×3, 3×2 or 2×2 grid).</p></div>'
     : sh.map(s => {
       const ok = lSheetDone(s), cur = lTarget && lTarget.sheet === s.index;
       return `<div class="batch${cur ? ' current' : ''}" data-lcard="${s.index}" id="lsheet-${s.index}"><div class="batch-h"><h3>Sheet ${s.index + 1} · ${s.ids.length} picture${s.ids.length > 1 ? 's' : ''}${isReal() ? (lSheetStick(s) ? ' · ✏ stickman drawings' : ' · 📷 real photos') : ''}</h3><span class="chip ${ok ? 'ok' : 'wait'}">${ok ? 'done' : 'waiting'}</span><span class="chip sel sel-only">Selected · ${PK} goes here</span>
