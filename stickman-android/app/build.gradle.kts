@@ -4,7 +4,8 @@ plugins {
 }
 
 // Each CI build gets a higher version, so a new APK installs over the old one (your projects stay).
-val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+// +4: the user's phone already had v1.0.66 (built outside this repo), so run 64 becomes 1.0.68 and versions keep going up
+val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt() + 4
 
 android {
     namespace = "com.gopalkrishan.stickmanstudio"
