@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">YT Downloader</string>
+    <string name="url_hint">YouTube video link paste karein</string>
+    <string name="paste">Paste</string>
+    <string name="quality">Quality chunein</string>
+    <string name="q_best">Best (MP4)</string>
+    <string name="q_720">720p (MP4)</string>
+    <string name="q_480">480p (MP4)</string>
+    <string name="q_mp3">Sirf audio (MP3)</string>
+    <string name="download">Download</string>
+    <string name="cancel">Cancel</string>
+    <string name="update_engine">yt-dlp update karein</string>
+    <string name="disclaimer">Sirf apni khud ki videos, Creative Commons videos, ya jinki permission aapke paas hai, unhi ko download karein. Doosron ki copyrighted video dobara upload ya share na karein.</string>
+</resources>
