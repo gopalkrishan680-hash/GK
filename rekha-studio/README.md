@@ -1,10 +1,10 @@
-# Rekha Studio 1.2
+# Rekha Studio 1.2.1
 
-`Rekha-Studio-1.2.apk` is the app with these additions (the web app lives in `assets/`, the original 1.1 APK in `base/`).
+`Rekha-Studio-1.2.1.apk` is the app with these additions (the web app lives in `assets/`, the original 1.1 APK in `base/`).
 
 ## What's new
 
-### 🖼 AI pictures from your script (Script + voice → video → section 5)
+### 🖼 AI pictures from your script (Script + voice → video → section 5, near the top)
 1. Paste the script, open **5 · AI pictures**, pick **3×2 (6 pictures)** or **3×3 (9 pictures)**, the style, and optionally a main character.
 2. Press **✨ Make picture prompts**. You get one prompt per grid sheet (one picture per sentence, or per 2 sentences).
    Each prompt names every panel's position, the style, the character and strict grid rules (equal panels, straight gaps, no text),
@@ -21,7 +21,7 @@ Also: **Copy all** and **Save as text** for the prompts, and **Uploads → ✂ C
 
 ### 🧽 Eraser rubbing on/off (off by default)
 The hand that rubs old drawings off the board, both between scenes and when a new drawing lands on an old one, is now a switch:
-- Script dialog → *Look and style* → **Eraser rubbing**
+- Script dialog → section **4 · Eraser rubbing** (OFF / ON)
 - Editor → **⚙ Video settings → Drawing → Eraser rubbing**
 
 When it is off, old drawings fade away smoothly, and the "Erase the board" scene change becomes a fade.

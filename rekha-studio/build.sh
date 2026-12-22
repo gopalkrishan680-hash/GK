@@ -4,7 +4,7 @@
 #   APKTOOL=/path/apktool.jar BUILD_TOOLS=/path/build-tools/34 KEYSTORE=/path/rekha.jks KS_PASS=... ./build.sh
 set -euo pipefail
 cd "$(dirname "$0")"
-VERSION_CODE=${VERSION_CODE:-3}; VERSION_NAME=${VERSION_NAME:-1.2}
+VERSION_CODE=${VERSION_CODE:-4}; VERSION_NAME=${VERSION_NAME:-1.2.1}
 OUT=${OUT:-Rekha-Studio-$VERSION_NAME.apk}
 WORK=$(mktemp -d)
 java -jar "$APKTOOL" d -s -f -o "$WORK/app" base/Rekha-Studio-1.1.apk >/dev/null
