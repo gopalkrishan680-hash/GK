@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rekha Studio</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="fonts/fonts2.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<!-- ================= HOME ================= -->
+<section id="home">
+  <header class="home-top">
+    <div class="brand"><span class="logo">✎</span> Rekha Studio <small>whiteboard · chalkboard · glassboard videos</small></div>
+    <div class="row">
+      <button class="btn" id="importProj">Open project file</button>
+      <button class="btn" id="newVideo">+ New video</button>
+      <button class="btn primary" id="scriptVideo">✨ Script + voice → video</button>
+    </div>
+  </header>
+  <div class="home-filters" id="folders"></div>
+  <div class="grid" id="projects"></div>
+  <p class="muted center" id="noProjects" hidden>No videos yet. Press <b>✨ Script + voice → video</b> to turn your script and voice-over into a video, <b>+ New video</b> to draw it yourself, or pick a starter below.</p>
+  <h3 class="home-h">Starter videos</h3>
+  <div class="grid small" id="starters"></div>
+</section>
+
+<!-- ================= EDITOR ================= -->
+<section id="editor" hidden>
+  <header class="top">
+    <button class="icon" id="backHome" title="All videos">◀</button>
+    <input id="projName" class="name" spellcheck="false">
+    <span class="save" id="saveState">Saved</span>
+    <div class="grow"></div>
+    <button class="icon" id="undo" title="Undo (Ctrl+Z)">↶</button>
+    <button class="icon" id="redo" title="Redo (Ctrl+Y)">↷</button>
+    <button class="btn" id="openScript" title="Make or remake this video from a script and voice-over">✨ Script</button>
+    <button class="btn" id="openSettings">⚙ Video settings</button>
+    <button class="btn" id="previewAll">▶ Preview</button>
+    <button class="btn primary" id="openExport">⬇ Export</button>
+  </header>
+
+  <aside class="lib panel" id="pLib">
+    <nav class="tabs" id="libTabs">
+      <button data-t="scenes" class="on">Scenes</button><button data-t="people">People</button><button data-t="props">Props</button><button data-t="text">Text</button><button data-t="uploads">Uploads</button><button data-t="audio">Audio</button>
+    </nav>
+    <div class="lib-body" id="libBody"></div>
+  </aside>
+
+  <main class="stage-wrap" id="pStage">
+    <div class="stage" id="stage"><canvas id="cv"></canvas><div class="overlay" id="overlay"></div></div>
+    <div class="transport">
+      <button class="icon big" id="play" title="Play / pause (Space)">▶</button>
+      <span class="time" id="time">0:00.0 / 0:00.0</span>
+      <input type="range" id="scrub" min="0" max="1000" value="0">
+      <label class="chk" title="Show the drawing at the play-head instead of the finished scene"><input type="checkbox" id="atHead"> at play-head</label>
+    </div>
+  </main>
+
+  <aside class="side panel" id="pSide">
+    <nav class="tabs" id="sideTabs"><button data-t="layers" class="on">Layers</button><button data-t="item">Item</button><button data-t="scene">Scene</button></nav>
+    <div class="side-body" id="sideBody"></div>
+  </aside>
+
+  <footer class="timeline panel" id="pTime">
+    <div class="tl-head">
+      <span class="muted">Timeline</span>
+      <button class="btn small" id="addScene">+ Scene</button>
+      <button class="btn small" id="addTrack">+ Audio track</button>
+      <div class="grow"></div>
+      <label class="muted small">Zoom <input type="range" id="tlZoom" min="10" max="160" value="40"></label>
+    </div>
+    <div class="tl-scroll" id="tlScroll"><div class="tl-inner" id="tl"></div></div>
+  </footer>
+
+  <nav class="mtabs" id="mtabs">
+    <button data-p="pLib" data-t="scenes">Scenes</button><button data-p="pLib" data-t="people">Add</button><button data-p="pSide" data-t="layers">Layers</button><button data-p="pSide" data-t="item">Item</button><button data-p="pSide" data-t="scene">Scene</button><button data-p="pTime">Time</button><button data-p="pLib" data-t="audio">Audio</button>
+  </nav>
+</section>
+
+<div class="modal" id="modal" hidden><div class="dlg" id="dlg"></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="js/util.js"></script>
+<script src="js/lib-props.js"></script>
+<script src="js/lib-people.js"></script>
+<script src="js/vec.js"></script>
+<script src="js/boards.js"></script>
+<script src="js/hands.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/templates.js"></script>
+<script src="js/autovideo.js"></script>
+<script src="js/pics.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/mp4-muxer.js"></script>
+<script src="js/export.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/ui-panels.js"></script>
+<script src="js/ui-timeline.js"></script>
+<script src="js/ui-script.js"></script>
+</body>
+</html>
