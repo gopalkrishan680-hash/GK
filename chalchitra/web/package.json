@@ -1,16 +1,23 @@
 {
   "name": "chalchitra-web",
   "private": true,
-  "scripts": { "build": "node build.js", "test": "node build.js && node test/run.js" },
+  "scripts": {
+    "build": "node build.js",
+    "test": "node build.js && node test/run.js"
+  },
   "dependencies": {
     "@codemirror/lang-javascript": "^6.2.2",
     "@codemirror/theme-one-dark": "^6.1.2",
     "@fontsource/baloo-2": "^5.0.0",
+    "@fontsource/cinzel": "^6.0.0",
+    "@fontsource/cormorant-garamond": "^6.0.1",
     "@fontsource/martel": "^5.0.0",
     "acorn": "^8.12.0",
     "codemirror": "^6.0.1",
     "mp4-muxer": "5.2.2",
     "three": "0.170.0"
   },
-  "devDependencies": { "esbuild": "^0.25.0" }
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
 }

@@ -102,7 +102,7 @@ export function makeHelpers({ ctx, W, H, S, THREE, getScene }) {
   // (x, y) = feet. o: { t, scale, mood, walk, talk, face: 1 | -1, glow }
   function character(name, x, y, o = {}) {
     const c = CAST[String(name).toLowerCase()];
-    if (!c) throw new Error(`Character "${name}" nahi mila. Ye hain: ${Object.keys(CAST).join(', ')}`);
+    if (!c) throw new Error(`Character "${name}" does not exist. Use one of: ${Object.keys(CAST).join(', ')}`);
     const { t = 0, mood, walk = false, talk = false, face = 1 } = o;
     const rim = o.glow || MOOD[mood] || c.glow, sc = (o.scale ?? 1) * (c.size || 1), ink = '#08080b';
     const phase = t * 7, sw = walk ? Math.sin(phase) : 0, breathe = Math.sin(t * 2.2) * 2;

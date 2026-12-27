@@ -1,15 +1,15 @@
 // Starter scenes. W and H are the frame size (short side is always 720).
 export const templates = [
-{ id: 'title', name: 'Title intro', kind: '2D', format: '16:9', code: `// Video ka title intro
+{ id: 'title', name: 'Title intro', kind: '2D', format: '16:9', code: `// Title intro
 const title = input('Title', 'मेरी कहानी');
-const sub = input('Chhoti line', 'एक नई शुरुआत');
-const rang = input('Rang', '#ff7a3d');
+const sub = input('Small line', 'एक नई शुरुआत');
+const rang = input('Colour', '#ff7a3d');
 
 video({
   duration: 5,
   frame(t) {
     background('#141021', '#3a1636');
-    // peeche ghoomti kirnein
+    // rays turning behind the title
     ctx.save();
     ctx.translate(W / 2, H / 2);
     ctx.rotate(t * 0.12);
@@ -33,9 +33,9 @@ video({
   }
 });
 ` },
-{ id: 'gend', name: 'Uchhalti gend', kind: '2D', format: '16:9', code: `// Uchhalti gend
-const rang = input('Gend ka rang', '#ff4336');
-const unchai = input('Kitna uchhle', 380);
+{ id: 'gend', name: 'Bouncing ball', kind: '2D', format: '16:9', code: `// Bouncing ball
+const rang = input('Ball colour', '#ff4336');
+const unchai = input('Bounce height', 380);
 
 video({
   duration: 6,
@@ -49,11 +49,11 @@ video({
     const zameen = H - 130;
     rect(0, zameen, W, 130, '#5fb35a');
 
-    const k = t % 1;                          // ek uchhaal = 1 second
-    const oopar = 4 * k * (1 - k);            // 0 neeche, 1 sabse upar
+    const k = t % 1;                          // one bounce = 1 second
+    const oopar = 4 * k * (1 - k);            // 0 on the ground, 1 at the top
     const x = W * 0.18 + (W * 0.64) * (0.5 - 0.5 * Math.cos(t * Math.PI / 3));
     const y = zameen + 8 - 62 - oopar * unchai;
-    const dab = oopar < 0.12 ? 1 - (0.12 - oopar) * 2.4 : 1;   // zameen par dabna
+    const dab = oopar < 0.12 ? 1 - (0.12 - oopar) * 2.4 : 1;   // squash on landing
 
     ctx.fillStyle = 'rgba(0,0,0,' + (0.32 - oopar * 0.22) + ')';
     ctx.beginPath(); ctx.ellipse(x, zameen + 12, 66 - oopar * 26, 13, 0, 0, 7); ctx.fill();
@@ -68,13 +68,13 @@ video({
   }
 });
 ` },
-{ id: 'kahani', name: 'Rohan aur Papa', kind: '2D', format: '16:9', code: `// Silhouette kahani: character(naam, x, pair ki y, { t, scale, mood, walk, talk, face })
-// Naam: rohan, maa, papa, aman, dadu, rakesh, khanna   Mood: gussa, jalan, darr, khushi
+{ id: 'kahani', name: 'Rohan and Papa', kind: '2D', format: '16:9', code: `// Silhouette story: character(name, x, y of the feet, { t, scale, mood, walk, talk, face })
+// Names: rohan, maa, papa, aman, dadu, rakesh, khanna   Moods: gussa (anger), jalan (envy), darr (fear), khushi (joy)
 const lines = [
-  // [shuru, khatam, 'dialogue *khaas shabd*', 'KAUN', chillana?]
+  // [start, end, 'dialogue with *key word*', 'WHO', shouting?]
   [2.2, 4.4, input('Papa 1', 'इतनी *देर* कहाँ थे?'), 'PAPA'],
   [4.6, 6.8, input('Rohan', 'Papa, bus छूट गई थी...'), 'ROHAN'],
-  [7.0, 9.0, input('Papa 2 (chillakar)', '*झूठ मत बोलो!*'), 'PAPA', true],
+  [7.0, 9.0, input('Papa 2 (shouting)', '*झूठ मत बोलो!*'), 'PAPA', true],
   [9.3, 11.8, input('Maa', 'खाना खा लो, फिर *बात* करेंगे।'), 'MAA'],
 ];
 const kaun = (naam, t) => lines.some(l => l[3] === naam && t >= l[0] && t < l[1]);
@@ -83,10 +83,10 @@ video({
   duration: 12.5,
   frame(t) {
     background('#1a1726', '#3b2a2c');
-    const zoom = 1 + t * 0.006;                 // dheere dheere camera aage
+    const zoom = 1 + t * 0.006;                 // slow push-in
     ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-W / 2, -H / 2);
 
-    // kamra
+    // the room
     ctx.save(); ctx.filter = 'blur(4px)';
     rect(W * 0.08, H * 0.12, W * 0.2, H * 0.32, '#5a6fa8', 6);
     line(W * 0.18, H * 0.12, W * 0.18, H * 0.44, '#1a1726', 7);
@@ -95,7 +95,7 @@ video({
     lightGlow(W * 0.5, H * 0.1, 460, '#ffb765', 0.4 + Math.sin(t * 6) * 0.02);
     rect(-60, H * 0.75, W + 120, H, '#17131a');
 
-    const chal = clamp(t / 2);                  // Rohan pehle 2 second chal kar aata hai
+    const chal = clamp(t / 2);                  // Rohan walks in for the first 2 seconds
     const gussa = t > 6.9 && t < 9.2;
     character('maa', W * 0.86, H * 0.77, { t, face: -1, talk: kaun('MAA', t), scale: 0.92 });
     character('papa', W * 0.64, H * 0.77, { t, face: -1, talk: kaun('PAPA', t), mood: t < 9.2 ? 'gussa' : '' });
@@ -106,8 +106,8 @@ video({
   }
 });
 ` },
-{ id: 'chart', name: 'Bar chart', kind: '2D', format: '16:9', code: `// Badhte hue bars. Data yahan badlein:
-const title = input('Title', 'India mein sabse zyada bolne wali bhashayein');
+{ id: 'chart', name: 'Bar chart', kind: '2D', format: '16:9', code: `// Growing bars. Change the data here:
+const title = input('Title', 'Most spoken languages in India');
 const data = [
   ['हिन्दी', 528, '#ff9f45'],
   ['বাংলা (Bangla)', 97, '#4fc3a1'],
@@ -122,7 +122,7 @@ video({
   duration: 8,
   frame(t) {
     background('#0f1720', '#16263a');
-    // peeche chalti roshni, taaki video kabhi ruka hua na lage
+    // moving light, so the video never looks frozen
     for (let i = 0; i < 3; i++)
       lightGlow(W * (0.5 + 0.55 * Math.sin(t * 0.8 + i * 2.1)), H * (0.5 + 0.4 * Math.cos(t * 0.65 + i * 2.1)), 420, ['#2f6fb0', '#7a4fc0', '#1f8f86'][i], 0.55);
     text(title, W / 2, 84, { size: 50, alpha: progress(t, 0, 0.6) });
@@ -136,7 +136,7 @@ video({
       const h = Math.min(gap * 0.6, 66), by = bada ? y : y + 34;
       text(naam, bada ? x0 - 22 : x0, bada ? y + h / 2 + 3 : y + 6, { size: 34, weight: 500, align: bada ? 'right' : 'left', alpha: progress(t, 0.3 + i * 0.3, 0.4), maxWidth: bada ? 260 : 500 });
       rect(x0, by, w, h, rang, 12);
-      // bar par chalti chamak
+      // shine running over the bar
       ctx.save(); ctx.beginPath(); ctx.roundRect(x0, by, w, h, 12); ctx.clip();
       const cx = x0 + ((t * 0.32 + i * 0.13) % 1) * (chaudai + 240) - 120;
       ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.transform(1, 0, -0.4, 1, 0, 0);
@@ -148,8 +148,8 @@ video({
 });
 ` },
 { id: 'countdown', name: 'Countdown', kind: '2D', format: '9:16', code: `// 5-4-3-2-1 countdown
-const shuru = input('Kitne se shuru', 5);
-const aakhir = input('Aakhri shabd', 'चलो!');
+const shuru = input('Count from', 5);
+const aakhir = input('Last word', 'चलो!');
 const rangein = ['#ff5a5f', '#ffb400', '#00a699', '#7b61ff', '#0091ff'];
 
 video({
@@ -179,13 +179,13 @@ video({
   }
 });
 ` },
-{ id: 'quote', name: 'Raat aur quote', kind: '2D', format: '9:16', code: `// Taaron bhari raat mein quote, line by line
+{ id: 'quote', name: 'Night quote', kind: '2D', format: '9:16', code: `// A quote under the stars, line by line
 const quote = [
   input('Line 1', 'रास्ते लंबे हैं,'),
   input('Line 2', 'पर कदम रुके नहीं।'),
   input('Line 3', 'मंज़िल मिलेगी ज़रूर।'),
 ];
-const naam = input('Naam', '— रोहन');
+const naam = input('Name', '— रोहन');
 
 video({
   duration: 9,
@@ -197,21 +197,21 @@ video({
       circle((random(i + 5) * W + t * 5) % W, random(i + 50) * H * 0.75, 1 + random(i + 9) * 2.4, '#fff');
     }
     ctx.globalAlpha = 1;
-    for (let i = 0; i < 6; i++) {                // tootte taare
+    for (let i = 0; i < 6; i++) {                // shooting stars
       const k = (t - 0.8 - i * 1.4) / 0.8;
       if (k > 0 && k < 1) {
         const x = W * (0.1 + random(i + 70) * 0.5) + k * 380, y = H * (0.05 + random(i + 80) * 0.2) + k * 170;
         ctx.globalAlpha = Math.sin(k * Math.PI); line(x - 110, y - 49, x, y, '#fff', 3); ctx.globalAlpha = 1;
       }
     }
-    for (let i = 0; i < 5; i++) {                // tairte baadal
+    for (let i = 0; i < 5; i++) {                // drifting clouds
       const x = (random(i + 20) * (W + 600) + t * (70 + i * 14)) % (W + 600) - 300;
       lightGlow(x, H * (0.2 + i * 0.13), 280, '#8f7fd0', 0.3);
     }
     lightGlow(W * 0.76, H * 0.16, 240, '#fff3c4', 0.5);
     circle(W * 0.76, H * 0.16, 62, '#fff6da');
 
-    // pahad: alag alag speed se khisakte hain
+    // mountains sliding at different speeds
     [['#2a2150', 0.76, 20], ['#1c1638', 0.84, 45], ['#0d0a1f', 0.92, 90]].forEach(([rang, h, tez], n) => {
       ctx.fillStyle = rang; ctx.beginPath(); ctx.moveTo(0, H);
       for (let x = 0; x <= W; x += 12) {
@@ -231,13 +231,13 @@ video({
 ` },
 { id: 'graha', name: 'Solar system', kind: '3D', format: '16:9', code: `// Solar system
 const title = input('Title', 'हमारा सौर मंडल');
-// naam, size, suraj se doori, speed, rang
+// name, size, distance from the Sun, speed, colour
 const graha = [
-  ['Budh', 0.28, 3.2, 1.6, '#b9a48c'],
-  ['Shukra', 0.45, 4.6, 1.2, '#e8b45f'],
-  ['Prithvi', 0.5, 6.2, 0.9, '#3f8cff'],
-  ['Mangal', 0.36, 7.8, 0.72, '#e0562f'],
-  ['Shani', 0.9, 10.6, 0.45, '#e6cf96'],
+  ['Mercury', 0.28, 3.2, 1.6, '#b9a48c'],
+  ['Venus', 0.45, 4.6, 1.2, '#e8b45f'],
+  ['Earth', 0.5, 6.2, 0.9, '#3f8cff'],
+  ['Mars', 0.36, 7.8, 0.72, '#e0562f'],
+  ['Saturn', 0.9, 10.6, 0.45, '#e6cf96'],
 ];
 const bodies = [];
 
@@ -252,7 +252,7 @@ video({
     for (const [naam, r, door, speed, color] of graha) {
       const g = group();
       const b = ball({ radius: r, color, at: [door, 0, 0], in: g });
-      if (naam === 'Shani') { const c = ring({ radius: 1.5, thick: 0.14, color: '#c9ad72', in: b }); c.scale.z = 0.15; c.rotation.x = 1.25; }
+      if (naam === 'Saturn') { const c = ring({ radius: 1.5, thick: 0.14, color: '#c9ad72', in: b }); c.scale.z = 0.15; c.rotation.x = 1.25; }
       const path = ring({ radius: door, thick: 0.012, color: '#6a78a8', shine: 0.7 }); path.rotation.x = Math.PI / 2;
       label3D(naam, { width: 2.2, at: [door, r + 0.55, 0], in: g });
       bodies.push({ g, b, speed });
@@ -268,7 +268,7 @@ video({
   frame(t) {
     bodies.forEach(({ g, b, speed }, i) => {
       g.rotation.y = t * speed + i * 1.7; b.rotation.y = t * 2;
-      g.children[1].rotation.y = -g.rotation.y + t * 0.1;      // naam camera ki taraf
+      g.children[1].rotation.y = -g.rotation.y + t * 0.1;      // keep names facing the camera
     });
     camera.position.set(Math.sin(t * 0.1) * 17, 10 - t * 0.3, Math.cos(t * 0.1) * 17);
     camera.lookAt(0, 0, 0);
@@ -278,9 +278,9 @@ video({
   }
 });
 ` },
-{ id: 'sheher', name: 'Sheher ki udaan', kind: '3D', format: '16:9', code: `// Raat ke sheher ke upar udaan
+{ id: 'sheher', name: 'City flight', kind: '3D', format: '16:9', code: `// Flight over a city at night
 const title = input('Title', 'मुंबई, रात 2 बजे');
-const speed = input('Udaan ki speed', 7);
+const speed = input('Flight speed', 7);
 const gaadi = [];
 
 video({
@@ -319,12 +319,12 @@ video({
   }
 });
 ` },
-{ id: 'robot', name: 'Chalta robot', kind: '3D', format: '16:9', code: `// Cubes se bana robot jo chalta hai
-const rang = input('Robot ka rang', '#ff8a3d');
-const naam = input('Naam', 'चिट्टू');
+{ id: 'robot', name: 'Walking robot', kind: '3D', format: '16:9', code: `// A walking robot made of cubes
+const rang = input('Robot colour', '#ff8a3d');
+const naam = input('Name', 'चिट्टू');
 let robot, sar, haath = [], pair = [], dhoop;
 
-function ang(x, y, size, color) {               // hilne wala ang (upar se judaa hua)
+function ang(x, y, size, color) {               // a limb that swings from its top end
   const g = group([x, y, 0], robot);
   cube({ size, color, at: [0, -size[1] / 2, 0], in: g });
   return g;
@@ -359,7 +359,7 @@ video({
     robot.position.set(0, Math.abs(Math.cos(t * 6)) * 0.1, -8 + t * 2.4);
     pair[0].rotation.x = kadam * 0.6;  pair[1].rotation.x = -kadam * 0.6;
     haath[0].rotation.x = -kadam * 0.7; haath[1].rotation.x = kadam * 0.7;
-    if (t > 5) { haath[1].rotation.x = 0; haath[1].rotation.z = 2.5 + Math.sin(t * 12) * 0.3; }   // tata!
+    if (t > 5) { haath[1].rotation.x = 0; haath[1].rotation.z = 2.5 + Math.sin(t * 12) * 0.3; }   // wave!
     sar.rotation.y = Math.sin(t * 1.5) * 0.35;
     const z = robot.position.z;
     dhoop.position.set(8, 14, z + 9); dhoop.target.position.set(0, 0, z);
@@ -371,11 +371,11 @@ video({
   }
 });
 ` },
-{ id: 'product', name: 'Product showcase', kind: '3D', format: '1:1', code: `// Ghoomta hua phone, product ad jaisa
-const naam = input('Product ka naam', 'Nova X');
-const line1 = input('Khaas baat', 'पतला. तेज़. शानदार.');
-const daam = input('Daam', '₹24,999');
-const rang = input('Phone ka rang', '#5a4bff');
+{ id: 'product', name: 'Product showcase', kind: '3D', format: '1:1', code: `// Turning phone, like a product ad
+const naam = input('Product name', 'Nova X');
+const line1 = input('Slogan', 'पतला. तेज़. शानदार.');
+const daam = input('Price', '₹24,999');
+const rang = input('Phone colour', '#5a4bff');
 let phone, chakkar;
 
 video({

@@ -1,0 +1,5 @@
+import * as THREE from 'three'; import { Stage, animate } from '../src/stage.js';
+window.look = async (list, w, h) => { const models = {}; for (const [m] of list) if (!models[m]) { const r = await fetch('/static/models/' + m + '.bin'); if (r.ok) models[m] = await r.arrayBuffer(); }
+  window.st ??= new Stage(w, h); st.raw = { ...st.raw, ...models }; const c = document.createElement('canvas'); const cols = Math.min(4, list.length); c.width = w * cols; c.height = h * Math.ceil(list.length / cols); const x = c.getContext('2d'); document.body.replaceChildren(c);
+  list.forEach(([m, world, yaw = 0, cam], i) => { const s = new THREE.Scene(), W = st.world(world, s, { unit: .01 }), g = st.model(m); g.scale.setScalar(10); g.rotation.y = yaw; s.add(g); const a = new THREE.PerspectiveCamera(38, w / h, .1, 900); a.position.set(...(cam?.[0] || [0, 5, 19])); a.lookAt(...(cam?.[1] || [0, 5, 0])); W.tick(3); animate(g, 3); st.render(s, a, { t: 3 }); x.drawImage(st.canvas, (i % cols) * w, Math.floor(i / cols) * h); });
+  return st.gl.info.programs.map(p => p.diagnostics).filter(Boolean).length; };

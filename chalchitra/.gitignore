@@ -4,3 +4,7 @@ android/build/
 android/app/build/
 android/app/src/main/assets/www/
 android/local.properties
+android/llama.cpp/
+android/app/.cxx/
+android/.kotlin/
+web/static/models/

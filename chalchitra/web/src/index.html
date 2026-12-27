@@ -1,58 +1,111 @@
 <!DOCTYPE html>
-<html lang="hi-Latn">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'unsafe-eval'; worker-src blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'unsafe-eval'; worker-src blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob: data:">
 <title>Chalchitra</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="home">
-  <header class="brand"><h1>Chalchitra</h1><p>Code se video, bina internet ke</p></header>
-  <section id="mine" hidden><h2>Aapke projects</h2><ul id="projects"></ul></section>
-  <section><h2>Naya shuru karein</h2><div id="templates"></div></section>
+  <header class="brand"><h1>Chalchitra</h1></header>
+  <form id="ask">
+    <label for="askText">What video do you want?</label>
+    <textarea id="askText" rows="3" placeholder="How big are the planets compared to Earth?"></textarea>
+    <div class="row">
+      <select id="askKind" aria-label="Kind of video"><option value="film">3D film</option><option value="code">Custom animation</option></select>
+      <button class="main">Create with AI</button>
+    </div>
+    <button type="button" id="aiSetup" class="link"></button>
+  </form>
+  <section id="mine" hidden><h2>Your projects</h2><ul id="projects"></ul></section>
+  <section><h2>3D films</h2><div id="films" class="grid"></div></section>
+  <section><h2>Animations</h2><div id="templates" class="grid"></div></section>
 </main>
 
 <main id="editor" hidden>
   <header class="bar">
-    <button id="back" class="icon" aria-label="Wapas"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <input id="name" aria-label="Project ka naam" maxlength="60" autocomplete="off">
-    <button id="export" class="main">Video banao</button>
+    <button id="back" class="icon" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <input id="name" aria-label="Project name" maxlength="60" autocomplete="off">
+    <button id="export" class="main">Export video</button>
   </header>
   <div id="stage"></div>
   <div id="transport">
-    <button id="play" class="icon" aria-label="Chalao"><svg viewBox="0 0 24 24"><path id="playicon" d="M8 5l11 7-11 7z"/></svg></button>
-    <input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Samay">
+    <button id="play" class="icon" aria-label="Play"><svg viewBox="0 0 24 24"><path id="playicon" d="M8 5l11 7-11 7z"/></svg></button>
+    <input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Time">
     <output id="clock">0:00 / 0:00</output>
+    <button id="run" class="icon" aria-label="Play from the start"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4v4h4"/></svg></button>
+    <button id="picture" class="icon" aria-label="Save this frame as a picture"><svg viewBox="0 0 24 24"><path d="M4 7h4l2-2h4l2 2h4v12H4zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg></button>
   </div>
   <p id="error" role="alert" hidden></p>
   <nav role="tablist">
-    <button role="tab" data-tab="fields">Badlav</button>
-    <button role="tab" data-tab="code">Code</button>
+    <button role="tab" data-tab="fields">Edit</button>
+    <button role="tab" data-tab="ai">AI</button>
+    <button role="tab" data-tab="sound">Sound</button>
+    <button role="tab" data-tab="files">Files</button>
     <button role="tab" data-tab="format">Size</button>
-    <button id="run">Dobara chalao</button>
+    <button role="tab" data-tab="code">Code</button>
   </nav>
   <div id="fields" class="panel"></div>
-  <div id="code" class="panel" hidden></div>
+  <div id="ai" class="panel" hidden>
+    <form id="change">
+      <label for="changeText">What should change?</label>
+      <textarea id="changeText" rows="3" placeholder="Add Mount Everest, and make the narration funnier"></textarea>
+      <button class="main">Change with AI</button>
+    </form>
+    <button id="undo" hidden>Undo the last AI change</button>
+    <button type="button" id="aiSetup2" class="link"></button>
+  </div>
+  <div id="sound" class="panel" hidden>
+    <label>Music<select id="music"></select></label>
+    <label>Music volume<input id="volume" type="range" min="0" max="1" step="0.05"></label>
+    <label class="check"><input id="voiceOn" type="checkbox"> Read the narration aloud</label>
+    <label>Voice<select id="voice"></select></label>
+    <label>Voice speed<input id="rate" type="range" min="0.7" max="1.3" step="0.05"></label>
+    <label>Voice depth<input id="pitch" type="range" min="0.6" max="1.4" step="0.05"></label>
+    <h2>Your own voice</h2>
+    <p id="narrationInfo"></p>
+    <div class="row"><button id="record">Record</button><button id="pickVoice">Choose a sound file</button><button id="dropVoice" hidden>Remove</button></div>
+  </div>
+  <div id="files" class="panel" hidden>
+    <p>Add 3D models (.glb), pictures or music. Models and pictures then appear in the model list of every shot.</p>
+    <button id="addFile">Add files</button>
+    <ul id="fileList" class="list"></ul>
+  </div>
   <div id="format" class="panel" hidden>
     <fieldset id="aspect"><legend>Shape</legend></fieldset>
     <fieldset id="quality"><legend>Quality</legend></fieldset>
     <fieldset id="fps"><legend>Frames per second</legend></fieldset>
   </div>
+  <div id="code" class="panel" hidden></div>
 </main>
 
 <dialog id="exporting">
-  <h2 id="xtitle">Video ban raha hai</h2>
+  <h2 id="xtitle"></h2>
   <progress id="xbar" max="1" value="0"></progress>
   <p id="xtext"></p>
   <p id="xwarn" hidden></p>
   <div class="actions">
-    <button id="xcancel">Rok do</button>
-    <button id="xopen" hidden>Dekho</button>
-    <button id="xshare" class="main" hidden>Share karo</button>
+    <button id="xcancel">Stop</button>
+    <button id="xopen" hidden>Watch</button>
+    <button id="xshare" class="main" hidden>Share</button>
   </div>
 </dialog>
+<dialog id="writing">
+  <h2 id="wtitle"></h2>
+  <progress id="wbar" max="100"></progress>
+  <p id="wtext"></p>
+  <ol id="wlist"></ol>
+  <div class="actions"><button id="wstop">Stop</button></div>
+</dialog>
+<dialog id="models">
+  <h2>AI on this phone</h2>
+  <p>Download one model once, on Wi-Fi. After that the AI works without internet, and nothing you write leaves the phone.</p>
+  <ul id="modelList" class="list"></ul>
+  <div class="actions"><button id="mclose">Close</button></div>
+</dialog>
+<input id="picker" type="file" hidden>
 <script src="app.js"></script>
 </body>
 </html>
