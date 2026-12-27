@@ -1,0 +1,10 @@
+// node --experimental-default-type=module test/myth.mjs   Checks that old stories get the right people, deeds and things.
+import { makeStory } from '../src/direct.js';
+let bad = 0; const check = (text, want) => { const s = makeStory({ text, look: 'mix' }).shots; want.forEach((w, i) => { for (const [k, v] of Object.entries(w)) if (s[i]?.[k] !== v) { bad++; console.log('FAIL', s[i]?.say, k, 'is', s[i]?.[k], 'not', v); } }); };
+check('सूर्यदेव ने कर्ण को सपने में चेतावनी दी। कर्ण बोले, "मुझे अपनी कीर्ति प्यारी है।" फिर इंद्र ब्राह्मण बनकर आए। कर्ण ने इंद्र को पहचान लिया। उन्होंने बदले में शक्ति माँगी। इंद्र ने शक्ति दे दी। कर्ण ने अपना कवच काटकर दे दिया। कर्ण अमर हो गए।',
+  [{ who: 'surya', with: 'karna', world: 'dream' }, { who: 'karna', with: 'surya', talk: true }, { who: 'indra', with: 'karna', guise: 'brahmin', act: 'walk' }, { who: 'karna', with: 'indra', reveal: true }, { who: 'karna', act: 'ask', item: 'shakti' }, { who: 'indra', with: 'karna', act: 'give' }, { who: 'karna', strip: true }, { bare: true }]);
+check('Ravan came to Sita in the forest. Ram and Laxman searched for her. Then Hanuman found Sita. Ram fought Ravan in a great war.', [{ who: 'ravan', with: 'sita', world: 'ashram' }, { who: 'ram', with: 'laxman' }, { who: 'hanuman', with: 'sita' }, { who: 'ram', with: 'ravan', act: 'fight', world: 'battlefield' }]);
+check('कुरुक्षेत्र के युद्ध में अर्जुन ने धनुष रख दिया। कृष्ण ने कहा, "अर्जुन, यह तुम्हारा धर्म है।" अर्जुन ने कृष्ण को प्रणाम किया।', [{ who: 'arjun', world: 'battlefield', item: 'bow' }, { who: 'krishna', with: 'arjun', talk: true }, { who: 'arjun', with: 'krishna', act: 'pray' }]);
+if (makeStory({ text: 'Rohan got his first salary. He was happy.', look: 'mix' }).shots.some(s => s.type === 'epic')) { bad++; console.log('FAIL a story of today became an old one'); }
+if (makeStory({ text: 'Rohan got his first salary. He was happy. Papa: Well done, son.', look: '3d' }).shots.some(s => s.type === 'epic' && !s.who)) { bad++; console.log('FAIL 3D shot without a person'); }
+console.log(bad ? bad + ' wrong' : 'ok   old stories'); process.exit(bad ? 1 : 0);

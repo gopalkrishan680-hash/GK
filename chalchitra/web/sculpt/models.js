@@ -212,10 +212,11 @@ const M = {
 };
 
 const fine = l => l.map(p => ({ ...p, fine: 1 }));
-module.exports = Object.fromEntries(Object.entries(M).map(([k, f]) => [k, () => {
+const old = Object.fromEntries(Object.entries(M).map(([k, f]) => [k, () => {
   const m = f();
   if (!['human', 'prince', 'giant', 'vanara', 'vishnu'].includes(k)) return m;
   // everything of the head is above the neck and near the middle
   const isHead = p => p.fine || (p.lo[1] > 1.55 && p.lo[0] > -.27 && p.hi[0] < .27 && p.hi[2] - p.lo[2] < .6 && !p.back), neck = cap([0, 1.5, -.01], [0, 1.6, 0], .055, .054, SKIN, .04);
   return { ...m, prims: m.prims.filter(p => !isHead(p)), fine: [neck, ...m.prims.filter(isHead)] };
 }]));
+module.exports = { ...old, ...require('./cast.js')({ cap, ell, ball, torus, skirt, chain, curve, both, cut, mix, dir, aim, band, crown, jewels, mats, SKIN, G, CLOTH, HAIR, W, P, X, X2 }) };

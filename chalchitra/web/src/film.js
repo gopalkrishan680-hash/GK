@@ -4,6 +4,8 @@ import { metres } from './units.js';
 import { Stage, animate, WORLDS } from './stage.js';
 import { makeScenes } from './scene.js';
 import { mark } from './direct.js';
+import { buildEpic, playEpic } from './epic.js';
+import { CAST, namedAt } from './myth.js';
 
 import { weight } from './align.js';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -34,7 +36,7 @@ export function plan(spec, voice = {}) {
   let at = 0, last = null; const seen = [];
   const shots = spec.shots.map((raw, i) => {
     const s = { ...raw, i }; s.type = s.type || (i === 0 && !s.size ? 'title' : 'giant');
-    if (!['title', 'giant', 'fact', 'lineup', 'ending', 'scene'].includes(s.type)) throw new Error(`Shot ${i + 1}: type "${s.type}" is not known. Use scene, title, giant, fact, lineup or ending`);
+    if (!['title', 'giant', 'fact', 'lineup', 'ending', 'scene', 'epic'].includes(s.type)) throw new Error(`Shot ${i + 1}: type "${s.type}" is not known. Use scene, epic, title, giant, fact, lineup or ending`);
     s.world = WORLDS.includes(s.world) ? s.world : WORLD_FOR[s.model] || (s.type === 'giant' ? 'space' : 'sunset');
     s.metres = metres(s.size);
     if (s.type === 'giant') {
@@ -45,8 +47,9 @@ export function plan(spec, voice = {}) {
       s.jump = s.ratio >= 1.5 && s.ratio < 1e15;
       if (s.metres) { last = s; seen.push(s); }
     }
+    if (s.type === 'epic') { const p = spec.shots[i - 1]; s.frac = namedAt(s.say, s.item); s.same = !!p && p.type === 'epic' && p.world === s.world && [p.who, p.with].sort().join() === [s.who, s.with].sort().join(); }
     if (s.type === 'lineup') s.items = seen.filter(x => isFinite(x.metres)).slice(-7);
-    const v = s.say ? voice[s.say] || speechSeconds(s.say) : 0, base = { title: 5, giant: s.jump ? 10 : 8.5, fact: 5, lineup: 3 + 1.6 * (s.items?.length || 1), ending: 6, scene: 4 }[s.type];
+    const v = s.say ? voice[s.say] || speechSeconds(s.say) : 0, base = { title: 5, giant: s.jump ? 10 : 8.5, fact: 5, lineup: 3 + 1.6 * (s.items?.length || 1), ending: 6, scene: 4, epic: 4 }[s.type];
     s.voiceAt = s.jump ? 1.5 : .7;
     s.d = Math.max(Number(s.seconds) || base, v ? v + s.voiceAt + .9 : 0); s.v = v; s.at = at; at += s.d; return s;
   });
@@ -67,6 +70,7 @@ export function plan(spec, voice = {}) {
     if (s.say && !timed) cues.push({ kind: 'say', text: s.say, at: s.at + s.voiceAt });
     if (spec.effects === false) continue;
     if (s.type === 'scene') { const p = shots[s.i - 1]; if (s.place === 'black' && s.big) cues.push({ kind: 'boom', at: s.at + .3 }); else if (p && (p.type !== 'scene' || p.place !== s.place)) cues.push({ kind: 'whoosh', at: s.at - .35 }); if (s.big && s.place !== 'black') cues.push({ kind: 'shine', at: s.at + .5 }); continue; }
+    if (s.type === 'epic') { const p = shots[s.i - 1]; if (p && (p.type !== 'epic' || p.world !== s.world)) cues.push({ kind: 'whoosh', at: s.at - .35 }); if (s.strip || s.reveal) cues.push({ kind: 'boom', at: s.at + s.d * (s.strip ? .42 : .5) - .05 }); else if (s.item) cues.push({ kind: 'shine', at: s.at + s.voiceAt + s.v * (s.frac ?? .4) - .2 }); continue; }
     if (s.jump) cues.push({ kind: 'boom', at: s.at + .05 }, { kind: 'whoosh', at: s.at + 1.25 });
     else if (s.i) cues.push({ kind: 'whoosh', at: s.at - .35 });
     if (s.type === 'giant') cues.push({ kind: 'shine', at: s.at + s.d * .5 });
@@ -119,7 +123,7 @@ export function makeFilm({ ctx, W, H, S, helpers, files, models, voice }) {
       if (s.place === 'black' && !s.who) return scenes.line(s, t);
       const words = s.say.split(/\s+/), n = tall ? 4 : 6, count = Math.ceil(words.length / n), rows = []; for (let i = 0; i < count; i++) rows.push(words.slice(Math.round(i * words.length / count), Math.round((i + 1) * words.length / count)).join(' '));
       const W8 = rows.map(weight), total = W8.reduce((a, b) => a + b, 0), shout = s.talk && s.mood === 'gussa'; let u = s.voiceAt;
-      helpers.captions(t, rows.map((r, i) => { const a = u; u += s.v * W8[i] / total; return [a, i === count - 1 ? u + .35 : u, mark(r), s.talk ? s.name || TAG[s.who] : undefined, shout]; }));
+      helpers.captions(t, rows.map((r, i) => { const a = u; u += s.v * W8[i] / total; return [a, i === count - 1 ? u + .35 : u, mark(r), s.talk ? s.name || (s.type === 'epic' ? CAST[s.who]?.name : TAG[s.who]) : undefined, shout, s.type === 'epic' ? CAST[s.who]?.tag : undefined]; }));
     }
 
     // ---- scenes ----
@@ -127,8 +131,9 @@ export function makeFilm({ ctx, W, H, S, helpers, files, models, voice }) {
     function place(g, s) { g.scale.setScalar(HGT); if (s.model.startsWith('file:')) g.rotation.y = 0; return g; }
     function build(s) {
       const scene = new THREE.Scene(), size = isFinite(s.metres) && s.metres ? s.metres : 1e9, o = { scene, main: null };
-      const w = stage.world(s.world, scene, { unit: s.type === 'giant' ? HGT / size : 1, seed: s.i + 1 }); o.world = w;
+      const w = stage.world(s.world, scene, { unit: s.type === 'giant' ? HGT / size : s.type === 'epic' ? .7 : 1, seed: s.i + 1 }); o.world = w;
       const floating = ['space', 'nebula', 'underwater'].includes(s.world) || (s.type === 'giant' && size > 3e6);
+      if (s.type === 'epic') { o.epic = buildEpic(stage, s, scene); return o; }
       if (s.type === 'lineup') {
         let x = 0; o.items = s.items.map((it, i) => { const g = stage.model(it.model), h = 2.2 * 1.42 ** i, b = g.userData.box; g.scale.setScalar(h); const l = -b[0][0] * h, r = b[1][0] * h; x += i ? Math.max(l, 1) + 1.1 : 0; g.position.x = x; const c = x, half = Math.max(l, r); x += Math.max(r, 1); scene.add(g); return { g, h: h * b[1][1], x: c, half, it }; });
         return o;
@@ -190,15 +195,20 @@ export function makeFilm({ ctx, W, H, S, helpers, files, models, voice }) {
       const o = get(s), p = t / s.d; let dark = 1 - sm(t, 0, s.i ? .45 : 1.1), blur = 0, bloom = .42, shiftX = 0, shiftY = 0;
       if (!last || spec.fadeOut !== false) dark = Math.max(dark, sm(t, s.d - (last ? 1.4 : .35), s.d));
       cam.fov = 34; const a = s.type === 'giant' ? giantCamera(s, o, t, p) : 0;
+      let cutNow = null;
+      if (s.type === 'epic') {
+        const c = cutNow = playEpic(o.epic, s, t, s.at + t, cam, tall), hard = shots[s.i - 1]?.type === 'epic' && shots[s.i - 1].world === s.world, next = shots[s.i + 1]?.type === 'epic' && shots[s.i + 1].world === s.world;
+        from.copy(c.from); look.copy(c.look); cam.fov = c.fov; dark = Math.max(s.i && hard ? 0 : 1 - sm(t, 0, .4), last ? spec.fadeOut === false ? 0 : sm(t, s.d - 1.4, s.d) : next ? 0 : sm(t, s.d - .3, s.d)); if (!last && !next) blur = sm(t, s.d - .3, s.d) * 1.6; bloom = .36;
+      }
       if (s.type === 'title') { from.set(lerp(-1.6, 1.4, p), 2.3, lerp(19, 15.5, p)); look.set(tall ? 0 : 1, tall ? 6 : 5.2, -10); }
       if (s.type === 'ending') { from.set(0, 2.1 + p * 1.2, lerp(12.5, 18, sm(p, 0, 1))); look.set(0, tall ? 5.5 : 5, -10); }
       if (s.type === 'fact') { const h = o.box?.h || 8, d = fit((o.box?.w || 8) * 1.1, h, .75, .75) * .8; from.set(Math.sin(p * .5 - .25) * d, h * .55 + .4, Math.cos(p * .5 - .25) * d); look.set(0, h * .55, 0); }
       if (s.type === 'lineup') { const n = o.items.length, u = clamp(p * 1.18 - .04) * (n - 1), i = Math.min(n - 1, Math.floor(u)), j = Math.min(n - 1, i + 1), k = sm(u - i, .25, .85), A = o.items[i] || o.items[0], B = o.items[j] || A; const g = f => lerp(f(A), f(B), k), hh = g(q => q.h), d = fit(g(q => q.half) * 2.5, hh * 1.25, tall ? .8 : .6, .66); from.set(g(q => q.x) - d * .18, hh * .55 + .3, d); look.set(g(q => q.x), hh * .52, 0); }
       if (s.type === 'giant' && s.jump) { const k = 1 - sm(t, .9, 1.7); dark = Math.max(dark, k * .72); blur = k * 1.6; }
-      if (!last) blur = Math.max(blur, sm(t, s.d - .4, s.d) * 2.2);
+      if (!last && !cutNow) blur = Math.max(blur, sm(t, s.d - .4, s.d) * 2.2);
       // handheld breathing keeps every second alive
       from.x += Math.sin(t * .9) * .03; from.y += Math.sin(t * 1.3) * .025; from.y = Math.max(from.y, ['space', 'nebula', 'orbit'].includes(s.world) ? -99 : .25);
-      cam.position.copy(from); cam.up.set(0, 1, 0); cam.lookAt(look);
+      cam.position.copy(from); cam.up.set(0, 1, 0); cam.lookAt(look); cam.updateProjectionMatrix();
       if (s.type === 'giant' && !tall) shiftX = -W * (o.right ? .15 : .075) * a; if (s.type === 'giant' && tall) shiftY = -H * .06 * a;
       cam.setViewOffset(W, H, shiftX, shiftY, W, H); cam.updateMatrixWorld();
       if (o.main) { const g = o.main; g.rotation.y = (o.yaw || 0) + (g.userData.billboard ? 0 : Math.sin(t * .35) * .12); if (s.type === 'title' || s.type === 'ending') g.rotation.y = (o.yaw || 0) + Math.sin(t * .3) * .15; animate(g, t); if (['space', 'nebula', 'underwater'].includes(s.world) && s.model !== 'pillar') g.position.y += (Math.sin(t * .8) * .16) - (g.userData.bob || 0), g.userData.bob = Math.sin(t * .8) * .16; }
@@ -235,7 +245,8 @@ export function makeFilm({ ctx, W, H, S, helpers, files, models, voice }) {
         if (s.source) type(s.source, W - M * .6, H - 26, { ...quiet, size: 20, align: 'right', a: .75 * sm(p, .5, .6) * out, max: W * .5 });
       }
       if (s.type === 'lineup') { if (s.title) type(s.title.toUpperCase(), W / 2, H * .1, { size: 46, align: 'center', a: sm(t, .3, 1) * out }); for (const q of o.items) { const [x, y] = project(v.clone().set(q.x, q.h, 0)), [xb] = project(new THREE.Vector3(q.x + q.half, q.h, 0)), k = clamp((xb - x) / 60) * out; if (x > -100 && x < W + 100) { const yy = Math.max(H * .2, y - 62); type(q.it.name?.toUpperCase(), x, yy, { size: 32, align: 'center', a: k, max: 300 }); type(sizeLabel(q.it.metres), x, yy + 32, { ...quiet, size: 26, align: 'center', a: k, max: 300 }); } } }
-      if (timed) captions(s, t); else subtitles(s, t);
+      if (s.type === 'epic' && s.big) { const k = sm(t, .3, .8) * out; type(s.big, W / 2, H * .16, { size: tall ? 92 : 104, align: 'center', a: k, scale: .9 + .1 * k + t * .006 }); }
+      if (timed || s.type === 'epic') captions(s, t); else subtitles(s, t);
     }
 
     return {

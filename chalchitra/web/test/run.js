@@ -1,5 +1,5 @@
 // Drives the real app in Chromium: every template is previewed and exported, and the MP4 checked with ffprobe.
-// PART=templates, editor, film, films, script or ai runs one part (they can run side by side); ONLY=title,gend picks templates.
+// PART=templates, editor, film, films, epic, script or ai runs one part (they can run side by side); ONLY=title,gend picks templates.
 // node test/run.js [--thumbs]   (--thumbs also refreshes static/thumbs)
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const { execFileSync } = require('child_process');
@@ -105,6 +105,19 @@ const ok = (c, name, extra = '') => { console.log(c ? 'ok  ' : 'FAIL', name, ext
     await q.click('#xcancel'); await q.waitForTimeout(2500); await q.click('#picture'); await q.waitForFunction(() => window.pic, null, { timeout: 30000 }); const png = Buffer.from(await q.evaluate(() => pic), 'base64'); ok(png.readUInt32BE(16) === 1920 && png.readUInt32BE(20) === 1080, 'saved picture', `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`); await q.close();
   }
   // Script + voiceover -> video. The voice is made by espeak-ng (see align.mjs).
+  if (want('epic')) {
+    // an old story, acted in 3D. SCRIPT and VOICE can name a text and a recording to use
+    const q = await phone([]), text = process.env.SCRIPT ? fs.readFileSync(process.env.SCRIPT, 'utf8') : 'कर्ण बोले, "मुझे अपनी कीर्ति प्यारी है।" फिर इंद्र ब्राह्मण बनकर आए। कर्ण ने अपना कवच काटकर दे दिया।';
+    await q.fill('#scriptText', text); if (process.env.SHAPE) await q.selectOption('#scriptShape', process.env.SHAPE);
+    if (process.env.VOICE) { const ch = q.waitForEvent('filechooser'); await q.click('#scriptVoice'); await (await ch).setFiles(process.env.VOICE); await q.waitForFunction(() => /, \d:\d\d/.test(document.getElementById('scriptInfo').textContent)); }
+    await q.click('#scriptGo'); await q.waitForSelector('.shot'); await q.waitForTimeout(3000); ok(await q.isHidden('#error'), 'story runs', await q.textContent('#error'));
+    await q.locator('.shot summary').nth(1).click(); await q.waitForTimeout(2500); await q.screenshot({ path: `${out}/epic-edit.png` });
+    await q.selectOption('.shot[open] label:has-text("Second person") select', 'krishna'); await q.waitForTimeout(4000); ok(await q.isHidden('#error') && await q.evaluate(() => localStorage.projects.includes('krishna')), 'another person chosen', await q.textContent('#error'));
+    await q.selectOption('.shot[open] label:has-text("Second person") select', process.env.SECOND ?? 'karna'); await q.waitForTimeout(700); await q.click('#back'); await q.waitForTimeout(300);
+    await q.evaluate(([w, f, own]) => { const p = JSON.parse(localStorage.projects); p[0].quality = w; p[0].fps = f; if (own) { const s = JSON.parse(p[0].code.trim().slice(5, -2)); s.music = ''; s.effects = false; p[0].code = `film(${JSON.stringify(s, null, 2)});\n`; } localStorage.projects = JSON.stringify(p); }, [+(process.env.QUALITY || 180), +(process.env.FPS || 8), !!process.env.VOICE]);
+    await q.reload(); await q.click('#projects .open'); await q.waitForSelector('.shot'); await q.click('#export'); await q.waitForFunction(() => /ready|not made/.test(document.getElementById('xtitle').textContent), null, { timeout: 3000000 });
+    ok(/ready/.test(await q.textContent('#xtitle')) && await q.isHidden('#xwarn'), 'story exported without a freeze', await q.textContent('#xtext') + ' ' + await q.textContent('#xwarn')); fs.writeFileSync(`${out}/epic.mp4`, q.file()); await q.close();
+  }
   if (want('script')) {
     execFileSync('node', ['--experimental-default-type=module', path.join(__dirname, 'align.mjs'), out], { stdio: ['ignore', 'ignore', 'ignore'] });
     const T = JSON.parse(fs.readFileSync(path.join(__dirname, 'scripts.json')));

@@ -2,7 +2,7 @@
 const esbuild = require('esbuild'), fs = require('fs'), path = require('path');
 const out = path.join(__dirname, '../android/app/src/main/assets/www');
 // The 3D figures are made from sculpt/models.js. After changing one: node sculpt/bake.js <name>
-if (!fs.existsSync(path.join(__dirname, 'static/models/human.bin'))) require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'sculpt/bake.js')], { stdio: 'inherit' });
+if (['human', 'karna', 'cow'].some(n => !fs.existsSync(path.join(__dirname, `static/models/${n}.bin`)))) require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'sculpt/bake.js')], { stdio: 'inherit' });
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, 'fonts'), { recursive: true });
 const opts = { bundle: true, minify: true, format: 'iife', target: 'chrome100', legalComments: 'eof', logLevel: 'warning' };

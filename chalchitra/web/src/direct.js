@@ -1,6 +1,7 @@
 // Turns a script into shots: splits it, and picks place, people, mood and object for every line from its words.
 // Understands Hindi, Hinglish and English. Needs no AI; the AI can improve the choice afterwards (see ai.js).
 import { align, weight } from './align.js';
+import { isEpic, directEpic, epicPerson, EPIC_WORLDS } from './myth.js';
 
 export const PLACES = ['room', 'kitchen', 'balcony', 'street', 'road', 'office', 'school', 'hospital', 'park', 'shop', 'stage', 'village', 'station', 'phone', 'dark', 'black'];
 export const PEOPLE = ['rohan', 'maa', 'papa', 'aman', 'dadu', 'rakesh', 'khanna', 'boss', 'extra', 'crowd'];
@@ -40,7 +41,7 @@ const words = s => String(s).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || [];
 const hit = (w, stem) => stem.length <= 3 || (/^[a-z]+$/.test(stem) && stem.length <= 4) ? w === stem : w.startsWith(stem);
 const find = (list, ws) => { for (const w of ws) for (const [k, stems] of list) if (stems.some(s => hit(w, s))) return k; return null; };
 const three = ws => { for (const w of ws) for (const [model, world, s] of THREED) if (s.split(' ').some(x => hit(w, x))) return { model, world }; return null; };
-const SPEAKER = s => find(WHO.filter(([k]) => k !== 'crowd'), words(s)) || (/^(extra|aadmi|aurat|आदमी|औरत)$/i.test(s.trim()) ? 'extra' : null);
+const SPEAKER = s => find(WHO.filter(([k]) => k !== 'crowd'), words(s)) || epicPerson(s) || (/^(extra|aadmi|aurat|आदमी|औरत)$/i.test(s.trim()) ? 'extra' : null);
 
 // ---- reading the script ----
 const clock = s => { const m = /(?:(\d+):)?(\d+):(\d+)[.,](\d+)/.exec(s); return m ? (+m[1] || 0) * 3600 + +m[2] * 60 + +m[3] + +`0.${m[4]}` : null; };
@@ -89,7 +90,14 @@ export function direct(shots, look = 'mix') {
   let place = 'room', held = 0, lastProp = '', lastModel = '', lastSpeaker = '';
   shots.forEach((s, i) => {
     const ws = words(s.say), h = words(s.hint || ''), all = [...h, ...ws], p3 = look !== 'story' && three(all);
-    if (look === '3d' || (p3 && !s.speaker)) {
+    if (look === '3d' && (!p3 || s.speaker)) {
+      // people of today in 3D: who speaks, how they feel and the nearest place that exists in 3D
+      const as = k => ({ rakesh: 'papa', khanna: 'boss', extra: 'man', crowd: null })[k] === undefined ? k : ({ rakesh: 'papa', khanna: 'boss', extra: 'man', crowd: null })[k], names = [...new Set(ws.map(w => find(WHO, [w])).filter(Boolean))], who = s.speaker || names[0] || main;
+      const seen = find(PLACE, h) || find(PLACE, ws); if (seen) place = seen; s.type = 'epic'; s.world = EPIC_WORLDS.find(w => h.includes(w)) || { street: 'city', road: 'city', office: 'city', shop: 'city', station: 'city', phone: 'city', school: 'ashram', park: 'ashram', village: 'ashram', balcony: 'city', dark: 'city', stage: 'palace' }[place] || 'sunset';
+      if (who === 'crowd') s.group = 'praja'; s.who = as(who) || as(main); const o = s.speaker ? (lastSpeaker && lastSpeaker !== who ? lastSpeaker : who !== main ? main : names.find(x => x !== who)) : names.find(x => x !== who); if (o && as(o) && as(o) !== s.who) s.with = as(o); lastSpeaker = s.speaker || '';
+      const mood = MOODS.find(x => h.includes(x)) || find(MOOD, h) || find(MOOD, ws); if (mood) s.mood = mood; if (/money|gold/.test(find(PROP, ws) || '')) s.item = 'gold';
+      s.act = s.speaker ? 'talk' : mood === 'udaasi' ? 'grieve' : mood === 'darr' ? 'shock' : /सोच|soch|think|thought/i.test(s.say) ? 'think' : /(गया|गई|आया|आई|चला|पहुंचा|gaya|aaya|went|came|walk)/i.test(s.say) ? 'walk' : s.with ? 'talk' : ['stand', 'proud', 'think'][i % 3];
+    } else if (p3 && !s.speaker) {
       const m = p3 || {}; s.type = 'fact'; const world = m.world || ['sunset', 'mountains', 'city', 'ocean', 'clouds', 'forest', 'desert', 'nebula'][Math.floor(i / 2) % 8];
       if (m.model && m.model !== lastModel) s.model = m.model; else if (m.model) s.model = m.model; else if (find(WHO, ws) || i % 3 === 0) s.model = 'human';
       lastModel = m.model || ''; s.world = world;
@@ -118,24 +126,24 @@ export function mark(text) { let n = 0; return text.split(/\s+/).map(w => { cons
 
 // text + voiceover samples -> film spec. Without samples the phone reads the text.
 export function makeStory({ text, title, look, samples, rate }) {
-  const r = readScript(text); let pieces = chop(r.pieces); if (!pieces.length) throw new Error('The script has no text');
+  const r = readScript(text), epic = isEpic(text); let pieces = chop(r.pieces, epic ? 26 : 34); if (!pieces.length) throw new Error('The script has no text');
   if (samples && !r.timed) align(pieces, samples, rate).forEach(([a, b], i) => { pieces[i].from = a; pieces[i].to = b; });
   // pieces become shots of about 2.5 to 6 seconds; a new sentence or speaker is the best place to cut
   const len = p => p.from === undefined ? weight(p.text) / 5.2 : p.to - p.from, shots = []; let cur = null;
   for (const p of pieces) {
     const L = cur ? cur.len + len(p) : 0;
-    if (cur && !p.hint && cur.name === (p.name || undefined) && cur.speaker === (p.who || undefined) && L < 6 && (cur.len < 2.2 || (!cur.hard && L < 4.5))) { cur.say += ' ' + p.text; cur.len = L; cur.stop = p.to; cur.hard = p.hard; continue; }
+    if (cur && !p.hint && cur.name === (p.name || undefined) && cur.speaker === (p.who || undefined) && (epic ? L < 5 && (cur.hard ? cur.len < 1.6 && !epicPerson(p.text) : cur.len < 1.5 || L < 3.4) : L < 6 && (cur.len < 2.2 || (!cur.hard && L < 4.5)))) { cur.say += ' ' + p.text; cur.len = L; cur.stop = p.to; cur.hard = p.hard; continue; }
     cur = { type: 'scene', say: p.text, len: len(p), hard: p.hard, start: p.from, stop: p.to, hint: p.hint, speaker: p.who, name: p.name || undefined }; if (p.who) cur.talk = true; shots.push(cur);
   }
   const speakers = shots.map(s => s.speaker), opening = shots[0].hard && !shots[0].hint;
-  direct(shots, look);
+  if (epic) directEpic(shots); else direct(shots, look);
   title = (title || r.title || '').trim(); const count = {};
   shots.forEach((s, i) => { delete s.len; delete s.hard; if (s.name === undefined) delete s.name; if (speakers[i]) s.talk = true; for (const k of ['start', 'stop']) if (s[k] === undefined) delete s[k]; else s[k] = +s[k].toFixed(2); if (s.mood) count[s.mood] = (count[s.mood] || 0) + 1; });
   // the channel opens with one line on black and ends with the big title
-  if (look !== '3d' && shots.length > 3 && opening && shots[0].type === 'scene' && !shots[0].talk && shots[0].say.split(/\s+/).length <= 16) { const { say, start, stop } = shots[0]; shots[0] = { type: 'scene', place: 'black', say, ...(start === undefined ? {} : { start, stop }) }; }
-  if (title) shots.push(look === '3d' ? { type: 'ending', world: 'sunset', title } : { type: 'scene', place: 'black', big: title, seconds: 4 });
+  if (look !== '3d' && !epic && shots.length > 3 && opening && shots[0].type === 'scene' && !shots[0].talk && shots[0].say.split(/\s+/).length <= 16) { const { say, start, stop } = shots[0]; shots[0] = { type: 'scene', place: 'black', say, ...(start === undefined ? {} : { start, stop }) }; }
+  if (title) shots.push(look === '3d' || epic ? { type: 'ending', world: 'sunset', title } : { type: 'scene', place: 'black', big: title, seconds: 4 });
   const heavy = (count.darr || 0) + (count.gussa || 0) + (count.jalan || 0), light = (count.khushi || 0) + (count.udaasi || 0);
-  return { title: title || shots[0].say.split(/\s+/).slice(0, 6).join(' '), music: look === '3d' ? 'epic' : heavy > light ? 'tension' : 'calm', ...(samples || r.timed ? { voiceover: true } : {}), shots };
+  return { title: title || shots[0].say.split(/\s+/).slice(0, 6).join(' '), music: look === '3d' || epic ? 'epic' : heavy > light ? 'tension' : 'calm', ...(samples || r.timed ? { voiceover: true } : {}), shots };
 }
 // Fits an existing film to another recording. Only the shots that have words can be placed.
 export function retime(spec, samples, rate) {

@@ -6,6 +6,7 @@ import { oneDark } from '@codemirror/theme-one-dark';
 import { templates } from './templates.js';
 import { films, filmCode, readFilm } from './films.js';
 import { SCULPTS, BUILT, WORLDS } from './stage-names.js';
+import { CAST as EPIC, GROUPS, ITEMS, EPIC_ACTS, EPIC_WORLDS, filmModels } from './myth.js';
 import { mix, decode, MUSIC } from './audio.js';
 import { makeStory, retime, readSrt, PLACES, PEOPLE, MOODS, PROPS } from './direct.js';
 import { mono, pace, weight } from './align.js';
@@ -100,7 +101,7 @@ for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => tab(b
 // ---- edit tab: storyboard cards for films, simple boxes for everything else ----
 let shotsKey = '', shotTimes = null;
 const PERSON = { maa: 'Maa (mother)', papa: 'Papa (father)', aman: 'Aman (friend)', dadu: 'Dadu (grandfather)', rakesh: 'Rakesh Chacha', khanna: 'Mr. Khanna', extra: 'Someone else', crowd: 'Many people' }, FEEL = { gussa: 'Anger', jalan: 'Jealousy', darr: 'Fear', khushi: 'Joy', udaasi: 'Sadness' }, THING = { paper: 'Result, letter', broken: 'Broken heart', up: 'Growth', down: 'Loss', chat: 'Message', ring: 'Ring', medicine: 'Medicine' };
-const TYPES = [['scene', 'Characters'], ['title', 'Opening title'], ['giant', 'Subject and size'], ['fact', '3D scene'], ['lineup', 'All side by side'], ['ending', 'Ending']];
+const TYPES = [['scene', 'Characters'], ['epic', '3D story'], ['title', 'Opening title'], ['giant', 'Subject and size'], ['fact', '3D scene'], ['lineup', 'All side by side'], ['ending', 'Ending']];
 function changeFilm(spec, redraw) { project.code = filmCode(spec); setCode(project.code); touch(); if (redraw) { shotsKey = ''; drawFields([]); } later(redraw ? 200 : 700); }
 function drawShots(spec) {
   const timed = !!spec.voiceover && spec.shots.some(s => s.start >= 0), key = JSON.stringify([spec.shots.map(s => s.type), timed, project.files]), box = $('fields');
@@ -109,7 +110,7 @@ function drawShots(spec) {
   const models = [['', 'None'], ...project.files.filter(f => /\.(glb|gltf|png|jpe?g|webp)$/i.test(f)).map(f => ['file:' + f, f]), ...[...SCULPTS, ...BUILT].map(m => [m, nice(m)])];
   const cards = spec.shots.map((s, i) => {
     const d = el('details', { className: 'shot', open: i === open }), body = el('div', { className: 'body' });
-    const head = () => sum.replaceChildren(el('i', { textContent: i + 1 }), el('span', { textContent: s.type === 'scene' || timed ? s.say || s.big || s.title || 'No words' : s.name || s.title || 'Untitled' }), el('small', { textContent: timed && s.start >= 0 ? mmss(s.start) : s.type === 'giant' ? s.size || '' : TYPES.find(t => t[0] === s.type)?.[1] || '' }));
+    const head = () => sum.replaceChildren(el('i', { textContent: i + 1 }), el('span', { textContent: s.type === 'scene' || s.type === 'epic' || timed ? s.say || s.big || s.title || 'No words' : s.name || s.title || 'Untitled' }), el('small', { textContent: timed && s.start >= 0 ? mmss(s.start) : s.type === 'giant' ? s.size || '' : TYPES.find(t => t[0] === s.type)?.[1] || '' }));
     const sum = el('summary'); head();
     let made = false; const fill = () => { if (made) return; made = true;
     const set = (k, v) => { if (v === '') delete s[k]; else s[k] = v; head(); };
@@ -127,10 +128,17 @@ function drawShots(spec) {
       put('Second person', 'with', { half: 1, list: named(PEOPLE.filter(x => x !== 'crowd'), PERSON, 'Nobody') }); put('Feeling', 'mood', { half: 1, list: named(MOODS, FEEL, 'Calm') });
       put('Object', 'prop', { half: 1, list: named(PROPS, THING, 'None') }); put('Big words', 'big', { half: 1 });
       put('Your picture instead', 'picture', { list: [['', project.files.some(isPicture) ? 'None' : 'None (add pictures in Files)'], ...project.files.filter(isPicture).map(f => ['file:' + f, f])] });
+    } else if (s.type === 'epic') {
+      const who = Object.entries(EPIC).map(([k, c]) => [k, c.label]), of = o => Object.entries(o).map(([k, v]) => [k, v.label || v]);
+      put('Place', 'world', { half: 1, list: EPIC_WORLDS.map(w => [w, nice(w)]) }); put('What happens', 'act', { half: 1, list: of(EPIC_ACTS) });
+      put('Person', 'who', { half: 1, list: [['', 'Nobody'], ...who] }); put('Second person', 'with', { half: 1, list: [['', 'Nobody'], ...who] });
+      put('Object', 'item', { half: 1, list: [['', 'None'], ...of(ITEMS)] }); put('In the background', 'group', { half: 1, list: [['', 'Nobody'], ...of(GROUPS)] });
+      put('Feeling', 'mood', { half: 1, list: [['', 'Calm'], ...MOODS.map(x => [x, FEEL[x]])] }); put('Big words', 'big', { half: 1 });
+      const say = el('input', { type: 'checkbox', checked: !!s.talk }); say.onchange = () => { set('talk', say.checked || ''); changeFilm(spec); }; body.append(el('label', { className: 'check wide' }, say, 'The person speaks these words'));
     } else if (s.type === 'giant') { put('Name', 'name'); put('Small line', 'about'); put('Size', 'size', { half: 1, hint: '8,849 m or 90 yojanas' }); put('Seconds', 'seconds', { half: 1, num: 1, hint: 'automatic' }); }
     else { put(s.type === 'fact' ? 'Big text' : 'Title', 'title'); if (s.type !== 'lineup') put('Small line', 'subtitle'); }
-    if (s.type !== 'lineup' && s.type !== 'scene') put('Model', 'model', { half: 1, list: models });
-    if (s.type !== 'scene') put('World', 'world', { half: 1, list: [['', 'Automatic'], ...WORLDS.map(w => [w, nice(w)])] });
+    if (!['lineup', 'scene', 'epic'].includes(s.type)) put('Model', 'model', { half: 1, list: models });
+    if (s.type !== 'scene' && s.type !== 'epic') put('World', 'world', { half: 1, list: [['', 'Automatic'], ...WORLDS.map(w => [w, nice(w)])] });
     put(timed ? 'Words spoken here' : 'Narration', 'say', { long: 1 });
     if (s.type === 'giant') { put('Comparison', 'compare', { hint: 'taller than the Burj Khalifa' }); put('Source', 'source'); }
     const move = (to, copy) => { const [x] = copy ? [JSON.parse(JSON.stringify(s))] : spec.shots.splice(i, 1); if (to >= 0) spec.shots.splice(to, 0, x); changeFilm(spec, true); };
@@ -274,6 +282,7 @@ const sculpts = {};
 async function sceneData(code) {
   const models = {}, own = {}, film = /\bfilm\(/.test(code);
   await Promise.all(SCULPTS.map(async n => { if ((film && n === 'human') || new RegExp(`["'\`]${n}["'\`]`).test(code)) models[n] = await (sculpts[n] ??= bin(`models/${n}.bin`)); }));
+  await Promise.all([...filmModels(readFilm(code))].map(async n => { models[n] ??= await (sculpts[n] ??= bin(`models/${n}.bin`)); }));
   for (const f of project.files) if (code.includes('file:' + f)) { const b = await files.get(f); if (b) own[f] = b; }
   return { models, files: own };
 }

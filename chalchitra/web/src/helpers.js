@@ -56,7 +56,7 @@ export function makeHelpers({ ctx, W, H, S, THREE, getScene }) {
   function captions(t, lines, o = {}) {
     const row = lines.find(l => t >= l[0] && t < l[1]);
     if (!row) return;
-    const [start, , str, who, shout] = row;
+    const [start, , str, who, shout, tag] = row;
     const size = (o.size ?? (W < H ? 46 : 54)) * (shout ? 1.14 : 1), y = o.y ?? H * (W < H ? .8 : .84);
     ctx.save();
     ctx.font = font(size); ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
@@ -82,7 +82,7 @@ export function makeHelpers({ ctx, W, H, S, THREE, getScene }) {
     });
     if (who) {
       ctx.font = font(size * .46); const w = ctx.measureText(who).width + size * .6, ty = top - size * 1.12;
-      rect(-w / 2, ty - size * .33, w, size * .66, TAGS[who.toUpperCase()] || '#555b6e', size * .16);
+      rect(-w / 2, ty - size * .33, w, size * .66, tag || TAGS[who.toUpperCase()] || '#555b6e', size * .16);
       ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(who, 0, ty + size * .03);
     }
     ctx.restore();
