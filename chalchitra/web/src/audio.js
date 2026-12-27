@@ -43,6 +43,9 @@ const render = (key, seconds, wet, f) => cache[key] ??= (async () => { const c =
 
 export const decode = async buf => { const c = new OfflineAudioContext(2, 1, RATE); try { return await c.decodeAudioData(buf.slice(0)); } catch { throw new Error('This sound file could not be read'); } };
 
+// Quiet phone recordings are lifted and loud ones lowered, measured where someone speaks
+function evenOut(b) { const d = b.getChannelData(0), n = 4800, r = []; for (let i = 0; i + n < d.length; i += n) { let s = 0; for (let k = i; k < i + n; k += 4) s += d[k] * d[k]; r.push(Math.sqrt(s / n * 4)); } r.sort((x, y) => x - y); const loud = r[Math.floor(r.length * .8)] || 0; return loud > 1e-4 ? Math.min(6, Math.max(.4, .16 / loud)) : 1; }
+
 // voices: Map(text -> AudioBuffer). musicFile, narration: AudioBuffer or null.
 export async function mix({ duration, cues, music, musicVolume = .6, voices, musicFile, narration }) {
   const out = new OfflineAudioContext(2, Math.ceil(duration * RATE), RATE), master = out.createDynamicsCompressor(), end = out.createGain(); master.threshold.value = -9; master.ratio.value = 8; master.connect(end).connect(out.destination);
@@ -54,7 +57,7 @@ export async function mix({ duration, cues, music, musicVolume = .6, voices, mus
     if (q.kind === 'say') { const v = voices?.get(q.text); if (v) { play(v, q.at, 1.25); spoken.push([q.at, q.at + v.duration]); } }
     else { if (!FX[q.kind]) throw new Error(`Sound "${q.kind}" does not exist. Use one of: ${Object.keys(FX).join(', ')}`); play(await render('fx' + q.kind, 4, .5, FX[q.kind]), q.at, .55); }
   }
-  if (narration) { play(narration, .3, 1.25); spoken.push([.3, .3 + narration.duration]); }
+  if (narration) { play(narration, .3, evenOut(narration)); spoken.push([.3, .3 + narration.duration]); }
   const song = musicFile || (MOODS[music] ? await render('m' + music, 51, .55, MOODS[music]) : null);
   if (song && musicVolume > 0) {
     const duck = out.createGain(), full = musicVolume, low = full * .38; duck.connect(master); duck.gain.setValueAtTime(full, 0);

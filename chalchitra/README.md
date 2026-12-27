@@ -2,6 +2,7 @@
 
 Android app that makes 2D and 3D videos (MP4 with sound) on the phone, without internet.
 
+- **Script + voiceover**: paste a script, add a recording, and every line gets its scene at the moment it is spoken. Works without AI.
 - **3D films**: a storyboard of shots (`film({...})`) becomes a film with 3D figures, worlds, a measuring ruler, true relative size, music, effects, subtitles and narration.
 - **Custom animations**: JavaScript with ready functions, 2D or three.js.
 - **AI**: writes and changes both kinds, on the phone (llama.cpp + Qwen3.5, Apache-2.0).
@@ -14,6 +15,9 @@ Internet is used for one thing only: downloading an AI model when the user asks 
 - `web/src/engine.js` runs scene code in a worker, preview and H.264 + sound export
 - `web/src/film.js`, `films.js` storyboard renderer and the ready films
 - `web/src/stage.js` figures, planets, worlds, light and bloom
+- `web/src/direct.js` script to shots: place, people, mood and object for every line (Hindi, Hinglish, English)
+- `web/src/align.js` matches the script with the pauses of the voiceover
+- `web/src/scene.js` the silhouette scenes, in the style of `CHARACTERS.md`
 - `web/src/audio.js` music, effects and the final sound mix
 - `web/src/ai.js`, `facts.js` prompts, output grammar, checked sizes given to the AI
 - `web/src/helpers.js`, `templates.js` functions for scene code, animation templates
@@ -27,7 +31,15 @@ Internet is used for one thing only: downloading an AI model when the user asks 
 
 Needs SDK 35, NDK 28.2.13676358 and CMake 3.31.6. The APK is for arm64 phones with Android 10 or newer.
 
-Tests need Playwright and ffmpeg. The parts can run side by side: `PART=templates`, `editor`, `film`, `films` or `ai`, then `node test/run.js`.
+Tests need Playwright and ffmpeg. The parts can run side by side: `PART=templates`, `editor`, `film`, `films`, `script` (needs espeak-ng) or `ai`, then `node test/run.js`.
+
+## Script
+
+    # Title                  shown at the end
+    Papa: Where were you?    Papa talks, with a name tag
+    [office, night, fear]    not spoken: sets the scene for the next words
+
+SRT files work too; their times are used as they are.
 
 ## Scene code
 

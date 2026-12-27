@@ -100,3 +100,12 @@ progress { width: 100%; height: 10px; accent-color: var(--hot); }
 #addShot { margin-top: 16px; }
 #wlist { color: var(--dim); padding-left: 22px; max-height: 34vh; overflow-y: auto; margin: 0 0 14px; }
 dialog p { overflow-wrap: anywhere; }
+
+#script { margin-top: 14px; display: grid; gap: 10px; }
+#script > label:first-child { font-weight: 600; font-size: 17px; }
+#script .row { flex-wrap: nowrap; } #script .row > * { flex: 1; min-width: 0; }
+#script input:not([type]), #scriptTitle { width: 100%; background: var(--raise); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 16px; min-height: 46px; }
+#scriptInfo { margin: 0; color: var(--dim); font-size: 14px; overflow-wrap: anywhere; } #scriptInfo:empty { display: none; }
+#scriptInfo.bad { color: var(--bad); }
+#other { margin-top: 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+#other summary { min-height: 50px; display: flex; align-items: center; cursor: pointer; color: var(--dim); } #other[open] { padding-bottom: 18px; } #other #ask { margin-top: 4px; }

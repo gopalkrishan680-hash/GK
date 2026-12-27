@@ -7,6 +7,8 @@ import { templates } from './templates.js';
 import { films, filmCode, readFilm } from './films.js';
 import { SCULPTS, BUILT, WORLDS } from './stage-names.js';
 import { mix, decode, MUSIC } from './audio.js';
+import { makeStory, retime, readSrt, PLACES, PEOPLE, MOODS, PROPS } from './direct.js';
+import { mono, pace, weight } from './align.js';
 import { lint } from './lint.js';
 import * as ai from './ai.js';
 
@@ -97,17 +99,19 @@ for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => tab(b
 
 // ---- edit tab: storyboard cards for films, simple boxes for everything else ----
 let shotsKey = '', shotTimes = null;
-const TYPES = [['title', 'Opening title'], ['giant', 'Subject and size'], ['fact', 'Big text'], ['lineup', 'All side by side'], ['ending', 'Ending']];
+const PERSON = { maa: 'Maa (mother)', papa: 'Papa (father)', aman: 'Aman (friend)', dadu: 'Dadu (grandfather)', rakesh: 'Rakesh Chacha', khanna: 'Mr. Khanna', extra: 'Someone else', crowd: 'Many people' }, FEEL = { gussa: 'Anger', jalan: 'Jealousy', darr: 'Fear', khushi: 'Joy', udaasi: 'Sadness' }, THING = { paper: 'Result, letter', broken: 'Broken heart', up: 'Growth', down: 'Loss', chat: 'Message', ring: 'Ring', medicine: 'Medicine' };
+const TYPES = [['scene', 'Characters'], ['title', 'Opening title'], ['giant', 'Subject and size'], ['fact', '3D scene'], ['lineup', 'All side by side'], ['ending', 'Ending']];
 function changeFilm(spec, redraw) { project.code = filmCode(spec); setCode(project.code); touch(); if (redraw) { shotsKey = ''; drawFields([]); } later(redraw ? 200 : 700); }
 function drawShots(spec) {
-  const key = JSON.stringify([spec.shots.map(s => s.type), project.files]), box = $('fields');
+  const timed = !!spec.voiceover && spec.shots.some(s => s.start >= 0), key = JSON.stringify([spec.shots.map(s => s.type), timed, project.files]), box = $('fields');
   if (key === shotsKey && box.children.length) return; shotsKey = key; box.dataset.key = '';
   const open = [...box.querySelectorAll('.shot')].findIndex(d => d.open);
   const models = [['', 'None'], ...project.files.filter(f => /\.(glb|gltf|png|jpe?g|webp)$/i.test(f)).map(f => ['file:' + f, f]), ...[...SCULPTS, ...BUILT].map(m => [m, nice(m)])];
   const cards = spec.shots.map((s, i) => {
     const d = el('details', { className: 'shot', open: i === open }), body = el('div', { className: 'body' });
-    const head = () => sum.replaceChildren(el('i', { textContent: i + 1 }), el('span', { textContent: s.name || s.title || 'Untitled' }), el('small', { textContent: s.type === 'giant' ? s.size || '' : TYPES.find(t => t[0] === s.type)?.[1] || '' }));
+    const head = () => sum.replaceChildren(el('i', { textContent: i + 1 }), el('span', { textContent: s.type === 'scene' || timed ? s.say || s.big || s.title || 'No words' : s.name || s.title || 'Untitled' }), el('small', { textContent: timed && s.start >= 0 ? mmss(s.start) : s.type === 'giant' ? s.size || '' : TYPES.find(t => t[0] === s.type)?.[1] || '' }));
     const sum = el('summary'); head();
+    let made = false; const fill = () => { if (made) return; made = true;
     const set = (k, v) => { if (v === '') delete s[k]; else s[k] = v; head(); };
     const put = (label, k, o = {}) => {
       const input = o.list ? el('select') : el(o.long ? 'textarea' : 'input', o.long ? { rows: 3 } : { type: 'text' });
@@ -117,26 +121,39 @@ function drawShots(spec) {
       body.append(el('label', { className: o.half ? '' : 'wide' }, label, input));
     };
     put('Kind of shot', 'type', { list: TYPES });
-    if (s.type === 'giant') { put('Name', 'name'); put('Small line', 'about'); put('Size', 'size', { half: 1, hint: '8,849 m or 90 yojanas' }); put('Seconds', 'seconds', { half: 1, num: 1, hint: 'automatic' }); }
+    const named = (l, o, none) => [['', none], ...l.map(x => [x, o[x] || nice(x)])];
+    if (s.type === 'scene') {
+      put('Place', 'place', { half: 1, list: named(PLACES, { black: 'Black screen', dark: 'Dark night', phone: 'Phone screen' }, 'Room') }); put('Person', 'who', { half: 1, list: named(PEOPLE, PERSON, 'Rohan') });
+      put('Second person', 'with', { half: 1, list: named(PEOPLE.filter(x => x !== 'crowd'), PERSON, 'Nobody') }); put('Feeling', 'mood', { half: 1, list: named(MOODS, FEEL, 'Calm') });
+      put('Object', 'prop', { half: 1, list: named(PROPS, THING, 'None') }); put('Big words', 'big', { half: 1 });
+      put('Your picture instead', 'picture', { list: [['', project.files.some(isPicture) ? 'None' : 'None (add pictures in Files)'], ...project.files.filter(isPicture).map(f => ['file:' + f, f])] });
+    } else if (s.type === 'giant') { put('Name', 'name'); put('Small line', 'about'); put('Size', 'size', { half: 1, hint: '8,849 m or 90 yojanas' }); put('Seconds', 'seconds', { half: 1, num: 1, hint: 'automatic' }); }
     else { put(s.type === 'fact' ? 'Big text' : 'Title', 'title'); if (s.type !== 'lineup') put('Small line', 'subtitle'); }
-    if (s.type !== 'lineup') put('Model', 'model', { half: 1, list: models });
-    put('World', 'world', { half: 1, list: [['', 'Automatic'], ...WORLDS.map(w => [w, nice(w)])] });
-    put('Narration', 'say', { long: 1 });
+    if (s.type !== 'lineup' && s.type !== 'scene') put('Model', 'model', { half: 1, list: models });
+    if (s.type !== 'scene') put('World', 'world', { half: 1, list: [['', 'Automatic'], ...WORLDS.map(w => [w, nice(w)])] });
+    put(timed ? 'Words spoken here' : 'Narration', 'say', { long: 1 });
     if (s.type === 'giant') { put('Comparison', 'compare', { hint: 'taller than the Burj Khalifa' }); put('Source', 'source'); }
     const move = (to, copy) => { const [x] = copy ? [JSON.parse(JSON.stringify(s))] : spec.shots.splice(i, 1); if (to >= 0) spec.shots.splice(to, 0, x); changeFilm(spec, true); };
-    body.append(el('div', { className: 'row wide' },
+    if (timed) {
+      // the recording decides the order, so shots are not moved; their borders are
+      const here = () => { const t = +(at - .3).toFixed(2), lo = spec.shots[i - 1]?.start ?? -1, hi = spec.shots.slice(i + 1).find(x => x.start >= 0)?.start ?? duration; if (!(t > lo + .3 && t < hi - .3)) return showError({ message: 'Pause the video at the moment where this shot should begin, between the shots before and after it.' }); s.start = t; if (s.stop < t + .3) s.stop = hi; if (i && spec.shots[i - 1].stop > t) spec.shots[i - 1].stop = t; changeFilm(spec, true); };
+      const split = () => { const w = (s.say || '').split(/\s+/), h = Math.ceil(w.length / 2), a = w.slice(0, h).join(' '), b = w.slice(h).join(' '); if (!b) return; const mid = +(s.start + (s.stop - s.start) * weight(a) / (weight(a) + weight(b))).toFixed(2); spec.shots.splice(i + 1, 0, { ...s, say: b, start: mid }); s.say = a; s.stop = mid; delete s.big; changeFilm(spec, true); };
+      const join = () => { const q = spec.shots[i - 1]; q.say = [q.say, s.say].filter(Boolean).join(' '); if (s.stop) q.stop = s.stop; spec.shots.splice(i, 1); changeFilm(spec, true); };
+      body.append(el('div', { className: 'row wide' }, el('button', { textContent: 'Start at the current time', disabled: !i || !(s.start >= 0), onclick: here }), el('button', { textContent: 'Split in two', disabled: !(s.start >= 0), onclick: split }), el('button', { textContent: 'Join with the one before', disabled: !i, onclick: join })));
+    } else body.append(el('div', { className: 'row wide' },
       el('button', { textContent: 'Move up', disabled: !i, onclick: () => move(i - 1) }), el('button', { textContent: 'Move down', disabled: i === spec.shots.length - 1, onclick: () => move(i + 1) }),
       el('button', { textContent: 'Copy', onclick: () => move(i + 1, true) }), el('button', { textContent: 'Delete', disabled: spec.shots.length === 1, onclick: () => { move(-1); } })));
-    d.append(sum, body); d.ontoggle = () => { if (d.open) { for (const o of box.querySelectorAll('.shot[open]')) if (o !== d) o.open = false; if (shotTimes?.[i] && !$('seek').disabled) { setPlaying(false); jump(i); worker?.postMessage({ type: 'seek', t: at }); showTime(at); } } };
+    }; if (d.open) fill();
+    d.append(sum, body); d.ontoggle = () => { if (d.open) { fill(); for (const o of box.querySelectorAll('.shot[open]')) if (o !== d) o.open = false; if (shotTimes?.[i] && !$('seek').disabled) { setPlaying(false); jump(i); worker?.postMessage({ type: 'seek', t: at }); showTime(at); } } };
     return d;
   });
   const add = el('button', { id: 'addShot', textContent: 'Add a shot', onclick() { const last = spec.shots.at(-1)?.type === 'ending' ? spec.shots.length - 1 : spec.shots.length; spec.shots.splice(last, 0, { type: 'giant', name: 'New subject', model: 'human', size: '1.7 m' }); changeFilm(spec, true); setTimeout(() => { const c = $('fields').querySelectorAll('.shot')[last]; if (c) { c.open = true; c.scrollIntoView(); } }); } });
-  box.replaceChildren(...cards, add);
+  add.hidden = timed; box.replaceChildren(...cards, add);
 }
 // a moment of shot i where its subject and size are both on screen
 const jump = i => { const s = shotTimes?.[i]; if (s) at = s.at + s.d * .78; };
 function drawFields(inputs) {
-  const spec = readFilm(project.code); if (spec) return drawShots(spec);
+  const spec = readFilm(project.code); $('aiScenes').hidden = !spec?.shots.some(s => s.type === 'scene'); $('change').hidden = !!spec?.shots.some(s => s.type === 'scene'); if (spec) return drawShots(spec);
   const key = JSON.stringify(inputs), box = $('fields'); shotsKey = '';
   if (box.dataset.key === key && box.children.length) return;       // keep the keyboard open while typing
   box.dataset.key = key;
@@ -180,6 +197,7 @@ $('addFile').onclick = async () => {
 // ---- sound ----
 let voices = [], recorder = null;
 const wantsHindi = s => /[\u0900-\u097f]/.test(s);
+const isPicture = f => /\.(png|jpe?g|webp)$/i.test(f);
 const isSound = f => /\.(mp3|m4a|aac|wav|ogg|flac)$/i.test(f);
 function drawSound() {
   const s = project.sound, auto = 'From the video';
@@ -199,9 +217,9 @@ $('voiceOn').onchange = e => setSound('voice', e.target.checked, true);
 $('voice').onchange = e => setSound('voiceName', e.target.value || undefined, true);
 $('rate').onchange = e => setSound('rate', +e.target.value, true);
 $('pitch').onchange = e => setSound('pitch', +e.target.value, true);
-async function useNarration(buf) { try { await decode(buf); await files.put('narration', buf); setSound('narration', Date.now(), true); } catch (e) { showError(e); } drawSound(); }
+async function useNarration(buf) { try { const sound = await decode(buf), spec = readFilm(project.code); if (spec && retime(spec, mono(sound), sound.sampleRate)) { project.code = filmCode(spec); setCode(project.code); shotsKey = ''; } await files.put('narration', buf); setSound('narration', Date.now(), true); } catch (e) { showError(e); } drawSound(); }
 $('pickVoice').onclick = async () => { const [f] = await pick('audio/*', false); if (f) useNarration(await f.arrayBuffer()); };
-$('dropVoice').onclick = () => { files.del('narration'); setSound('narration', undefined, true); drawSound(); };
+$('dropVoice').onclick = () => { files.del('narration'); const spec = readFilm(project.code); if (spec?.voiceover) { delete spec.voiceover; project.code = filmCode(spec); setCode(project.code); shotsKey = ''; } setSound('narration', undefined, true); drawSound(); };
 function stopRecording() { if (recorder?.state === 'recording') recorder.stop(); }
 $('record').onclick = async () => {
   if (recorder?.state === 'recording') return recorder.stop();
@@ -308,7 +326,7 @@ let starting = null;
 function start(autoplay) { return starting = begin(autoplay); }
 async function begin(autoplay, again) {
   clearTimeout(timer); setPlaying(autoplay);
-  let ready = false; const film = /\b(film|world|model)\(/.test(project.code);
+  let ready = false; const flat = !!readFilm(project.code)?.shots.every(s => s.type === 'scene'), film = !flat && /\b(film|world|model)\(/.test(project.code);
   return new Promise(async done => {
     const w = await boot(film ? .6 : project.quality === 720 ? .75 : 1, async m => {
       if (m.type === 'ready') {
@@ -400,7 +418,7 @@ $('picture').onclick = async () => {
 
 // ---- AI ----
 let undoCode = null, aiInfo = { ready: null, models: [] }, poll = 0;
-function readAi() { try { aiInfo = JSON.parse(native?.aiStatus?.() || '{"ready":null,"models":[]}'); } catch { aiInfo = { ready: null, models: [] }; } const m = aiInfo.models.find(x => x.id === aiInfo.ready); for (const b of [$('aiSetup'), $('aiSetup2')]) b.textContent = m ? `Using ${m.name}, on this phone. Change` : 'Set up the AI (one download)'; return !!m; }
+function readAi() { try { aiInfo = JSON.parse(native?.aiStatus?.() || '{"ready":null,"models":[]}'); } catch { aiInfo = { ready: null, models: [] }; } const m = aiInfo.models.find(x => x.id === aiInfo.ready); $('scriptAiRow').hidden = !m; for (const b of [$('aiSetup'), $('aiSetup2')]) b.textContent = m ? `Using ${m.name}, on this phone. Change` : 'Set up the AI (one download)'; return !!m; }
 const gb = n => (n / 1e9).toFixed(1) + ' GB';
 function drawModels() {
   readAi(); clearTimeout(poll);
@@ -478,5 +496,44 @@ $('change').onsubmit = async e => {
   $('writing').close(); start(true);
 };
 $('undo').onclick = () => { [project.code, undoCode] = [undoCode, project.code]; setCode(project.code); shotsKey = ''; touch(); start(true); };
+
+// ---- script and voiceover ----
+let voiceFile = null, voiceSound = null;
+const say = (t, bad) => { $('scriptInfo').textContent = t; $('scriptInfo').classList.toggle('bad', !!bad); };
+$('scriptVoice').onclick = async () => {
+  if (voiceFile) { voiceFile = voiceSound = null; $('scriptVoice').textContent = 'Add your voiceover'; return say(''); }
+  const [f] = await pick('audio/*', false); if (!f) return; say('Reading ' + f.name);
+  try { const b = await f.arrayBuffer(); voiceSound = await decode(b); if (voiceSound.duration > 880) throw new Error('The voiceover is longer than 14 minutes. Split it into parts.'); voiceFile = b; $('scriptVoice').textContent = 'Remove voiceover'; say(`${f.name}, ${mmss(voiceSound.duration)}`); } catch (e) { voiceFile = voiceSound = null; say(e.message, true); }
+};
+$('scriptFile').onclick = async () => { const [f] = await pick('*/*', false); if (!f) return; if (f.size > 500000 || !/\.(txt|srt|vtt|md)$/i.test(f.name)) return say('Choose a .txt or .srt file. From Word or Docs, copy the text and paste it above.', true); $('scriptText').value = (await f.text()).replace(/^\ufeff/, ''); };
+$('scriptText').value = localStorage.script || ''; $('scriptText').oninput = () => { try { localStorage.script = $('scriptText').value; } catch { /* storage full: only the draft is lost */ } };
+$('script').onsubmit = async e => {
+  e.preventDefault(); const text = $('scriptText').value.trim(); if (!text) { say('Paste your script first.', true); return $('scriptText').focus(); }
+  $('scriptGo').disabled = true; say('Matching the script with the voice'); await new Promise(r => setTimeout(r, 30));
+  try {
+    const look = $('scriptLook').value, samples = voiceSound && mono(voiceSound), rate = voiceSound?.sampleRate;
+    const speed = samples && !readSrt(text) ? pace([{ text }], samples, rate) : 5;
+    if ((speed < 2 || speed > 11) && !confirm(`The script looks much ${speed < 2 ? 'shorter' : 'longer'} than the voiceover, so the pictures may not match the words. Is it the right file? Continue anyway?`)) return say('Check that the script and the voiceover belong together.', true);
+    const spec = makeStory({ text, title: $('scriptTitle').value, look, samples, rate }); if (!samples) delete spec.voiceover;
+    if ($('scriptAi').checked && !$('scriptAiRow').hidden) await aiScenes(spec);
+    const p = fresh(spec.title.slice(0, 60), filmCode(spec), $('scriptShape').value);
+    if (voiceFile) { await files.put('narration', voiceFile, p.id); p.sound.narration = p.id; }
+    openProject(p); touch(); say(''); delete localStorage.script; $('scriptText').value = $('scriptTitle').value = ''; voiceFile = voiceSound = null; $('scriptVoice').textContent = 'Add your voiceover';
+  } catch (x) { say(x.message, true); }
+  finally { $('scriptGo').disabled = false; if ($('writing').open) $('writing').close(); }
+};
+// The AI improves the choice made from the words. Twelve lines at a time, so that a long script fits; stopping keeps what is done.
+async function aiScenes(spec) {
+  const list = spec.shots.filter(s => s.type === 'scene' && s.place !== 'black' && s.say); let before = null;
+  for (let i = 0; i < list.length; i += 12) {
+    const part = list.slice(i, i + 12), t = await askAi(`Choosing scenes ${i + 1} to ${i + part.length} of ${list.length}`, ai.scenePrompt(part.map(s => (s.talk ? `(${s.name || s.who} speaks) ` : '') + s.say), list[i - 1]), ai.sceneGrammar(part.length), .3);
+    if (t === null) break; const ruled = part.at(-1).place; ai.applyScenes(part, t, before); before = { place: part.at(-1).place, ruled };
+  }
+}
+$('aiScenes').onclick = async () => {
+  if (!readAi()) return $('aiSetup2').click(); const old = project.code, spec = readFilm(old);
+  try { await aiScenes(spec); project.code = filmCode(spec); setCode(project.code); shotsKey = ''; undoCode = old; $('undo').hidden = false; touch(); } catch (x) { alert(x.message); }
+  $('writing').close(); start(false);
+};
 
 readAi(); drawHome();

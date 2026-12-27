@@ -2,7 +2,10 @@
 import * as THREE from 'three';
 import { metres } from './units.js';
 import { Stage, animate, WORLDS } from './stage.js';
+import { makeScenes } from './scene.js';
+import { mark } from './direct.js';
 
+import { weight } from './align.js';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const sm = (t, a, b) => { const k = clamp((t - a) / (b - a)); return k * k * (3 - 2 * k); };
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -26,10 +29,12 @@ export const WORLD_FOR = { human: 'sunset', prince: 'mountains', giant: 'city', 
 // Fills every gap so that a short or slightly wrong storyboard still makes a complete film.
 export function plan(spec, voice = {}) {
   if (!spec || !Array.isArray(spec.shots) || !spec.shots.length) throw new Error('film({ shots: [ ... ] }) needs at least one shot');
+  // voiceover: the shots follow the times at which their words are spoken in the recording (start, stop)
+  const timed = spec.voiceover && spec.shots.some(s => s.start >= 0), LEAD = .3;
   let at = 0, last = null; const seen = [];
   const shots = spec.shots.map((raw, i) => {
     const s = { ...raw, i }; s.type = s.type || (i === 0 && !s.size ? 'title' : 'giant');
-    if (!['title', 'giant', 'fact', 'lineup', 'ending'].includes(s.type)) throw new Error(`Shot ${i + 1}: type "${s.type}" is not known. Use title, giant, fact, lineup or ending`);
+    if (!['title', 'giant', 'fact', 'lineup', 'ending', 'scene'].includes(s.type)) throw new Error(`Shot ${i + 1}: type "${s.type}" is not known. Use scene, title, giant, fact, lineup or ending`);
     s.world = WORLDS.includes(s.world) ? s.world : WORLD_FOR[s.model] || (s.type === 'giant' ? 'space' : 'sunset');
     s.metres = metres(s.size);
     if (s.type === 'giant') {
@@ -41,29 +46,41 @@ export function plan(spec, voice = {}) {
       if (s.metres) { last = s; seen.push(s); }
     }
     if (s.type === 'lineup') s.items = seen.filter(x => isFinite(x.metres)).slice(-7);
-    const v = s.say ? voice[s.say] || speechSeconds(s.say) : 0, base = { title: 5, giant: s.jump ? 10 : 8.5, fact: 5, lineup: 3 + 1.6 * (s.items?.length || 1), ending: 6 }[s.type];
+    const v = s.say ? voice[s.say] || speechSeconds(s.say) : 0, base = { title: 5, giant: s.jump ? 10 : 8.5, fact: 5, lineup: 3 + 1.6 * (s.items?.length || 1), ending: 6, scene: 4 }[s.type];
     s.voiceAt = s.jump ? 1.5 : .7;
     s.d = Math.max(Number(s.seconds) || base, v ? v + s.voiceAt + .9 : 0); s.v = v; s.at = at; at += s.d; return s;
   });
+  if (timed) {
+    at = 0; let from = 0;
+    shots.forEach((s, i) => {
+      const next = shots.slice(i + 1).find(x => x.start >= 0), spoken = s.start >= 0;
+      s.at = i ? from : 0; s.v = spoken && s.say ? Math.max(.4, (s.stop || s.start + speechSeconds(s.say)) - s.start) : 0;
+      s.voiceAt = spoken ? Math.max(0, s.start + LEAD - s.at) : 0;
+      const gap = shots.slice(i + 1).findIndex(x => x.start >= 0) + 1;      // shots without a time share the room up to the next one
+      from = next ? Math.max(s.at + .5, s.at + (next.start + LEAD - .12 - s.at) / gap) : s.at + (s.v ? s.voiceAt + s.v + (i < shots.length - 1 ? .7 : 1.6) : Number(s.seconds) || 4);
+      s.d = from - s.at; s.jump = s.jump && s.d > 7; at = from;
+    });
+  }
   if (at > 900) throw new Error('The film is longer than 15 minutes. Remove some shots or shorten the narration');
   const cues = [];
   for (const s of shots) {
-    if (s.say) cues.push({ kind: 'say', text: s.say, at: s.at + s.voiceAt });
+    if (s.say && !timed) cues.push({ kind: 'say', text: s.say, at: s.at + s.voiceAt });
     if (spec.effects === false) continue;
+    if (s.type === 'scene') { const p = shots[s.i - 1]; if (s.place === 'black' && s.big) cues.push({ kind: 'boom', at: s.at + .3 }); else if (p && (p.type !== 'scene' || p.place !== s.place)) cues.push({ kind: 'whoosh', at: s.at - .35 }); if (s.big && s.place !== 'black') cues.push({ kind: 'shine', at: s.at + .5 }); continue; }
     if (s.jump) cues.push({ kind: 'boom', at: s.at + .05 }, { kind: 'whoosh', at: s.at + 1.25 });
     else if (s.i) cues.push({ kind: 'whoosh', at: s.at - .35 });
     if (s.type === 'giant') cues.push({ kind: 'shine', at: s.at + s.d * .5 });
     if (s.type === 'title' || s.type === 'ending') cues.push({ kind: 'boom', at: s.at + .5 });
   }
-  return { shots, duration: at, cues };
+  return { shots, duration: at, cues, timed };
 }
 
 export function makeFilm({ ctx, W, H, S, helpers, files, models, voice }) {
   const tall = H > W * 1.1;
   return spec => {
-    const { shots, duration, cues } = plan(spec, voice);
-    let stage; const built = new Map();
-    const names = new Set(shots.filter(s => s.model?.startsWith('file:')).map(s => s.model.slice(5)));
+    const { shots, duration, cues, timed } = plan(spec, voice);
+    let stage; const built = new Map(), scenes = makeScenes({ ctx, W, H, S, helpers, files });
+    const three = shots.some(s => s.type !== 'scene'), names = new Set(shots.filter(s => s.type !== 'scene' && s.model?.startsWith('file:')).map(s => s.model.slice(5)));
 
     // ---- text ----
     const gold = (y, h) => { const g = ctx.createLinearGradient(0, y - h / 2, 0, y + h / 2); g.addColorStop(0, '#fff0b8'); g.addColorStop(.45, '#f0b94a'); g.addColorStop(.55, '#c98420'); g.addColorStop(1, '#ffdc8a'); return g; };
@@ -93,6 +110,16 @@ export function makeFilm({ ctx, W, H, S, helpers, files, models, voice }) {
       const total = words.join('').length; let u = s.voiceAt;
       const lines = rows.map(r => { const d = s.v * r.replace(/\s/g, '').length / total, l = [u, u + d, r]; u += d; return l; });
       helpers.captions(t, lines, { size: tall ? 40 : 36, y: H * (tall ? .87 : .93) });
+    }
+
+    // the channel's own caption style: a few big words at a time, important ones in yellow, coloured name tag for a speaker
+    const TAG = { rohan: 'ROHAN', maa: 'MAA', papa: 'PAPA', aman: 'AMAN', dadu: 'DADU', rakesh: 'RAKESH', khanna: 'MR. KHANNA', boss: 'BOSS' };
+    function captions(s, t) {
+      if (!s.say || spec.subtitles === false) return;
+      if (s.place === 'black' && !s.who) return scenes.line(s, t);
+      const words = s.say.split(/\s+/), n = tall ? 4 : 6, count = Math.ceil(words.length / n), rows = []; for (let i = 0; i < count; i++) rows.push(words.slice(Math.round(i * words.length / count), Math.round((i + 1) * words.length / count)).join(' '));
+      const W8 = rows.map(weight), total = W8.reduce((a, b) => a + b, 0), shout = s.talk && s.mood === 'gussa'; let u = s.voiceAt;
+      helpers.captions(t, rows.map((r, i) => { const a = u; u += s.v * W8[i] / total; return [a, i === count - 1 ? u + .35 : u, mark(r), s.talk ? s.name || TAG[s.who] : undefined, shout]; }));
     }
 
     // ---- scenes ----
@@ -208,14 +235,16 @@ export function makeFilm({ ctx, W, H, S, helpers, files, models, voice }) {
         if (s.source) type(s.source, W - M * .6, H - 26, { ...quiet, size: 20, align: 'right', a: .75 * sm(p, .5, .6) * out, max: W * .5 });
       }
       if (s.type === 'lineup') { if (s.title) type(s.title.toUpperCase(), W / 2, H * .1, { size: 46, align: 'center', a: sm(t, .3, 1) * out }); for (const q of o.items) { const [x, y] = project(v.clone().set(q.x, q.h, 0)), [xb] = project(new THREE.Vector3(q.x + q.half, q.h, 0)), k = clamp((xb - x) / 60) * out; if (x > -100 && x < W + 100) { const yy = Math.max(H * .2, y - 62); type(q.it.name?.toUpperCase(), x, yy, { size: 32, align: 'center', a: k, max: 300 }); type(sizeLabel(q.it.metres), x, yy + 32, { ...quiet, size: 26, align: 'center', a: k, max: 300 }); } } }
-      subtitles(s, t);
+      if (timed) captions(s, t); else subtitles(s, t);
     }
 
     return {
       duration, audio: cues, music: spec.music ?? 'epic',
-      async setup() { stage = new Stage(Math.round(W * S), Math.round(H * S), files, models); await stage.load(names); },
+      async setup() { await scenes.load(shots); if (!three) return; stage = new Stage(Math.round(W * S), Math.round(H * S), files, models); await stage.load(names); },
       frame(t) {
-        const s = shots.findLast(x => t >= x.at) || shots[0], u = Math.min(t - s.at, s.d - .001), r = drawShot(s, u, s === shots.at(-1));
+        const s = shots.findLast(x => t >= x.at) || shots[0], u = Math.min(t - s.at, s.d - .001), last = s === shots.at(-1);
+        if (s.type === 'scene') { scenes.draw(s, u, shots); captions(s, u); return last && spec.fadeOut !== false ? scenes.fade(sm(u, s.d - 1, s.d)) : undefined; }
+        const r = drawShot(s, u, last);
         ctx.drawImage(stage.canvas, 0, 0, W, H); overlay(s, u, r);
       },
       shots: shots.map(s => ({ at: s.at, d: s.d })),

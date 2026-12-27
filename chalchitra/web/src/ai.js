@@ -1,4 +1,5 @@
 // Prompts and output grammar for the on-device model. Shared by the app and by test/ai.js.
+import { PLACES, PEOPLE, MOODS, PROPS } from './direct.js';
 import { mend } from './lint.js';
 import { factsFor } from './facts.js';
 import { SCULPTS, BUILT, WORLDS } from './stage-names.js';
@@ -101,3 +102,22 @@ export const codePrompt = ask => chat(CODE_SYSTEM, [...example, ['user', ask]]);
 export const codeChangePrompt = (code, ask) => chat(CODE_SYSTEM, [...example, ['user', `This is my code:\n\`\`\`js\n${code}\n\`\`\`\nChange it: ${ask}\nReply with the complete new code.`]]);
 export const codeFixPrompt = (code, error) => chat(CODE_SYSTEM, [...example, ['user', `This code fails with "${error}":\n\`\`\`js\n${code}\n\`\`\`\nReply with the complete corrected code.`]]);
 export const cleanCode = t => { const m = /```(?:\w+)?\n([\s\S]*?)(?:```|$)/.exec(t); return mend((m ? m[1] : t).trim() + '\n'); };
+
+// ---- choosing the pictures for a script ----
+const opt = (key, l) => `( ",\\"${key}\\":" (${alt(l)}) )?`;
+export const sceneGrammar = n => `root ::= "[" ${Array.from({ length: n }, (_, i) => `"{\\"n\\":${i + 1}" fields "}"`).join(' "," ')} "]"
+fields ::= ",\\"place\\":" (${alt(PLACES.filter(p => p !== 'black'))}) ",\\"who\\":" (${alt(PEOPLE)}) ${opt('with', PEOPLE.filter(p => p !== 'crowd'))} ${opt('mood', MOODS)} ${opt('prop', PROPS)}
+`;
+const SCENE_SYSTEM = `You are the director of an animated video. For every numbered line of the narration choose what is on screen. Answer with JSON only.
+place: where it happens. Keep the same place until the story moves. phone = someone scrolling on a phone, dark = night or loneliness, stage = wedding, speech or award.
+who: the person the line is about. rohan = the hero, a young man, use him for "I", "you", "he" or if nobody is named. maa = mother, papa = father, aman = best friend, dadu = grandfather, rakesh = rich uncle, khanna = angry boss, boss = office boss, extra = any other person, crowd = many people, society.
+with: a second person, only if two people are together or talk to each other.
+mood: only if the line is clearly emotional. gussa = anger, jalan = jealousy, darr = fear or tension, khushi = joy or love, udaasi = sadness, loss or pain.
+prop: one object that shows the idea of the line. up = growth, down = loss, broken = heartbreak, paper = result or letter, idea = solution, chat = message or talk, target = goal. Leave it out if nothing fits, and do not use the same prop twice in a row.`;
+const SCENE_EXAMPLE = ['1. Rohan got his first salary.\n2. He ran home to tell his father.\n3. But his father was silent.\n4. The bank had called again.', '[{"n":1,"place":"office","who":"rohan","mood":"khushi","prop":"money"},{"n":2,"place":"room","who":"rohan","with":"papa"},{"n":3,"place":"room","who":"papa","with":"rohan","mood":"udaasi"},{"n":4,"place":"room","who":"papa","mood":"darr","prop":"phone"}]'];
+export const scenePrompt = (lines, before) => chat(SCENE_SYSTEM, [['user', SCENE_EXAMPLE[0]], ['assistant', SCENE_EXAMPLE[1]], ['user', (before ? `(Before this, the place was ${before.place || 'room'}.)\n` : '') + lines.map((l, i) => `${i + 1}. ${l}`).join('\n')]]);
+// Words like "office" in the script decide the place better than a small model does, so the AI only moves the story where the script says nothing.
+export function applyScenes(shots, text, before) {
+  const list = JSON.parse(text), ruled = shots.map(s => s.place); let place = before?.place ?? ruled[0];
+  shots.forEach((s, i) => { const a = list[i]; if (!a) return; if (i ? ruled[i] !== ruled[i - 1] : !before || ruled[0] !== before.ruled) place = ruled[i]; else if (i && a.place !== list[i - 1]?.place) place = a.place; s.place = place; if (!s.talk) s.who = a.who; for (const k of ['with', 'mood', 'prop']) { if (a[k] && !(k === 'with' && (a[k] === s.who || s.who === 'crowd'))) s[k] = a[k]; else delete s[k]; } if (s.prop && s.prop === shots[i - 1]?.prop) delete s.prop; if (s.walk && !['road', 'street', 'village', 'park', 'station'].includes(s.place)) delete s.walk; });
+}

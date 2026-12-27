@@ -81,7 +81,7 @@ export function makeHelpers({ ctx, W, H, S, THREE, getScene }) {
       }
     });
     if (who) {
-      ctx.font = font(size * .46); const w = ctx.measureText(who).width + size * .6, ty = top - size * 1.02;
+      ctx.font = font(size * .46); const w = ctx.measureText(who).width + size * .6, ty = top - size * 1.12;
       rect(-w / 2, ty - size * .33, w, size * .66, TAGS[who.toUpperCase()] || '#555b6e', size * .16);
       ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(who, 0, ty + size * .03);
     }
@@ -97,8 +97,10 @@ export function makeHelpers({ ctx, W, H, S, THREE, getScene }) {
     dadu: { glow: 'rgb(240,80,50)', size: 1.05, tufts: 1, stick: 1, bend: .1 },
     rakesh: { glow: 'rgb(240,190,90)', size: 1.12, belly: 1, chain: 1, shades: 1 },
     khanna: { glow: 'rgb(220,140,100)', size: 1.2, tie: 1, angry: 1 },
+    boss: { glow: 'rgb(210,200,185)', size: 1.06, glasses: 1, flat: 1, tie: 1 },
+    extra: { glow: 'rgb(150,150,165)' },          // people without a name
   };
-  const MOOD = { gussa: 'rgb(245,60,45)', jalan: 'rgb(245,60,45)', darr: 'rgb(120,140,255)', khushi: 'rgb(250,205,130)' };
+  const MOOD = { gussa: 'rgb(245,60,45)', jalan: 'rgb(245,60,45)', darr: 'rgb(120,140,255)', khushi: 'rgb(250,205,130)', udaasi: 'rgb(150,170,215)' };
   // (x, y) = feet. o: { t, scale, mood, walk, talk, face: 1 | -1, glow }
   function character(name, x, y, o = {}) {
     const c = CAST[String(name).toLowerCase()];
@@ -144,13 +146,14 @@ export function makeHelpers({ ctx, W, H, S, THREE, getScene }) {
       const ex = 8 + s * 15;
       if (c.shades) { ctx.lineWidth = 2; ctx.fillStyle = '#1b1b22'; ctx.strokeStyle = rim; ctx.beginPath(); ctx.ellipse(ex, headY - 32, 13, 9, 0, 0, 7); ctx.fill(); ctx.stroke(); }
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex, headY - 2, 7, (mood === 'darr' ? 13 : 10) * blink, 0, 0, 7); ctx.fill();
-      const inner = cross ? 7 : mood === 'darr' ? -6 : 0;
+      const inner = cross ? 7 : mood === 'darr' || mood === 'udaasi' ? -6 : 0;
       line(ex - 9, headY - 19 + (s > 0 ? inner : 0), ex + 9, headY - 19 + (s < 0 ? inner : 0), '#fff', 3.5);
       if (c.glasses) { ctx.strokeStyle = rim; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(ex, headY - 2, 14, 0, 7); ctx.stroke(); }
     }
     ctx.strokeStyle = ctx.fillStyle = '#fff'; ctx.lineWidth = 3.5; ctx.beginPath();
     if (talk) { ctx.ellipse(8, headY + 22, 8, 2 + Math.abs(Math.sin(t * 11)) * 7, 0, 0, 7); ctx.fill(); }
-    else if (cross || mood === 'darr') { ctx.arc(8, headY + 30, 10, Math.PI * 1.2, Math.PI * 1.8); ctx.stroke(); }
+    else if (cross || mood === 'darr' || mood === 'udaasi') { ctx.arc(8, headY + 30, 10, Math.PI * 1.2, Math.PI * 1.8); ctx.stroke(); }
+    else if (o.plain) { ctx.moveTo(1, headY + 23); ctx.lineTo(15, headY + 23); ctx.stroke(); }
     else { ctx.arc(8, headY + 14, 10, Math.PI * .2, Math.PI * .8); ctx.stroke(); }
     if (c.chain) { ctx.strokeStyle = '#ffc83d'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(2, shY - 2, 24, .3, 2.85); ctx.stroke(); }
     if (c.tie) { ctx.fillStyle = '#d7332c'; ctx.beginPath(); ctx.moveTo(-6, shY); ctx.lineTo(8, shY); ctx.lineTo(12, -142); ctx.lineTo(1, -128); ctx.lineTo(-10, -142); ctx.fill(); }

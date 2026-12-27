@@ -1,5 +1,5 @@
 // Drives the real app in Chromium: every template is previewed and exported, and the MP4 checked with ffprobe.
-// PART=templates, editor, film, films or ai runs one part (they can run side by side); ONLY=title,gend picks templates.
+// PART=templates, editor, film, films, script or ai runs one part (they can run side by side); ONLY=title,gend picks templates.
 // node test/run.js [--thumbs]   (--thumbs also refreshes static/thumbs)
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const { execFileSync } = require('child_process');
@@ -104,6 +104,32 @@ const ok = (c, name, extra = '') => { console.log(c ? 'ok  ' : 'FAIL', name, ext
     const calls = await q.evaluate(() => calls.map(c => c[0]).filter(k => k !== 'speak').join()); ok(calls === 'begin,finish,open', 'bridge calls', calls);
     await q.click('#xcancel'); await q.waitForTimeout(2500); await q.click('#picture'); await q.waitForFunction(() => window.pic, null, { timeout: 30000 }); const png = Buffer.from(await q.evaluate(() => pic), 'base64'); ok(png.readUInt32BE(16) === 1920 && png.readUInt32BE(20) === 1080, 'saved picture', `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`); await q.close();
   }
+  // Script + voiceover -> video. The voice is made by espeak-ng (see align.mjs).
+  if (want('script')) {
+    execFileSync('node', ['--experimental-default-type=module', path.join(__dirname, 'align.mjs'), out], { stdio: ['ignore', 'ignore', 'ignore'] });
+    const T = JSON.parse(fs.readFileSync(path.join(__dirname, 'scripts.json')));
+    await Promise.all(T.map(async ({ lang, text }) => {
+      const scenes = i => '[' + Array.from({ length: i }, (_, k) => `{"n":${k + 1},"place":"park","who":"aman","mood":"khushi"}`).join(',') + ']';
+      const q = await phone(lang === 'en' ? [scenes(12)] : []); if (lang === 'hi') await q.screenshot({ path: `${out}/form.png` });
+      await q.click('#scriptGo'); ok(/Paste your script/.test(await q.textContent('#scriptInfo')), 'asks for a script');
+      await q.fill('#scriptText', text); let ch = q.waitForEvent('filechooser'); await q.click('#scriptVoice'); await (await ch).setFiles(path.join(out, lang + '.wav')); await q.waitForFunction(() => /\.wav, \d:\d\d/.test(document.getElementById('scriptInfo').textContent));
+      if (lang === 'en') { await q.selectOption('#scriptShape', '9:16'); }
+      await q.click('#scriptGo'); await q.waitForSelector('.shot'); const spec = await q.evaluate(() => JSON.parse(JSON.parse(localStorage.projects)[0].code.trim().slice(5, -2)));
+      ok(spec.voiceover && spec.shots.filter(s => s.say).every(s => s.stop > s.start), lang + ' film from script', spec.shots.length + ' shots'); await q.waitForTimeout(1500); ok(await q.isHidden('#error'), 'runs', await q.textContent('#error'));
+      ok(!(await q.evaluate(() => calls.some(c => c[0] === 'speak'))), 'phone voice stays silent');
+      await q.locator('.shot summary').nth(2).click(); await q.waitForTimeout(700); await q.screenshot({ path: `${out}/${lang}-edit.png` });
+      const n = await q.locator('.shot').count(); await q.click('.shot[open] >> text=Split in two'); await q.waitForTimeout(500); ok(await q.locator('.shot').count() === n + 1, 'split'); await q.click('.shot[open] >> text=Join with the one before'); await q.waitForTimeout(500); ok(await q.locator('.shot').count() === n, 'join');
+      if (lang === 'en') { await q.click('[data-tab=ai]'); await q.click('#aiScenes'); await q.waitForSelector('#undo:visible'); ok(await q.evaluate(() => JSON.parse(localStorage.projects)[0].code.includes('"aman"')), 'AI chooses scenes'); await q.click('#undo'); }
+      else { // the same words at another speed: every shot must follow the new recording
+        execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', `${out}/hi.wav`, '-af', 'atempo=0.8', `${out}/slow.wav`]); const before = await q.evaluate(() => JSON.parse(JSON.parse(localStorage.projects)[0].code.trim().slice(5, -2)).shots.map(s => s.start));
+        await q.click('[data-tab=sound]'); ch = q.waitForEvent('filechooser'); await q.click('#pickVoice'); await (await ch).setFiles(`${out}/slow.wav`); await q.waitForFunction(b => JSON.parse(JSON.parse(localStorage.projects)[0].code.trim().slice(5, -2)).shots[8].start > b * 1.1, before[8]);
+        const after = await q.evaluate(() => JSON.parse(JSON.parse(localStorage.projects)[0].code.trim().slice(5, -2)).shots.map(s => s.start)), off = after.filter(x => x).map((x, i) => Math.abs(x - before.filter(y => y)[i] / .8)); ok(Math.max(...off) < 1, 'new recording, new times', 'off by at most ' + Math.max(...off).toFixed(2) + ' s'); }
+      await q.click('#back'); await q.waitForTimeout(300); await q.evaluate(([w, f]) => { const p = JSON.parse(localStorage.projects); p[0].quality = w; p[0].fps = f; localStorage.projects = JSON.stringify(p); }, [+(process.env.QUALITY || 180), +(process.env.FPS || 8)]);
+      await q.reload(); await q.click('#projects .open'); await q.waitForSelector('.shot'); await q.click('#export'); await q.waitForFunction(() => /ready|not made/.test(document.getElementById('xtitle').textContent), null, { timeout: 1500000 });
+      ok(/ready/.test(await q.textContent('#xtitle')) && await q.isHidden('#xwarn'), lang + ' exported without a freeze', await q.textContent('#xtext') + ' ' + await q.textContent('#xwarn')); fs.writeFileSync(`${out}/${lang}.mp4`, q.file());
+      const st = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', `${out}/${lang}.mp4`])).streams; ok(st.length === 2, 'picture and sound', st.map(x => x.codec_name + ' ' + x.duration).join(', ')); await q.close();
+    }));
+  }
   // QUALITY=720 FPS=24 CODE=file.js ONLY=gods renders any code as a normal video.
   // Whole films, small and at few frames per second: do they run to the end, and does anything stand still for 3 s?
   if (want('films')) await Promise.all((only || ['gods', 'universe', 'beasts']).map(async id => {
@@ -117,13 +143,13 @@ const ok = (c, name, extra = '') => { console.log(c ? 'ok  ' : 'FAIL', name, ext
   if (want('ai')) {
     const spec = JSON.stringify({ title: 'Tallest towers', music: 'epic', shots: [{ type: 'title', world: 'city', model: 'tower', title: 'Tallest towers', subtitle: '', say: 'Hello' }, { type: 'giant', name: 'Burj Khalifa', about: 'Dubai', model: 'tower', world: 'city', size: '828 m', say: 'b' }, { type: 'giant', name: 'Eiffel Tower', about: 'Paris', model: 'tower', world: 'city', size: '330 m', say: 'a' }, { type: 'giant', name: 'Burj Khalifa', about: 'again', model: 'tower', world: 'city', size: '828 m', say: 'c' }, { type: 'ending', world: 'sunset', model: 'tower', title: 'End', subtitle: '', say: '' }] });
     const q = await phone([spec, spec.replace('Tallest towers', 'New name'), '```js\nvideo({ duration: 2, frame(t) { oops(); } });\n```', '```js\nvideo({ duration: 2, frame(t) { circle(W/2, H/2, 40 + t * 90, "#f80"); } });\n```']);
-    await q.fill('#askText', 'tallest towers'); await q.click('#ask .main'); await q.waitForTimeout(150); await q.screenshot({ path: `${out}/writing.png` }); await q.waitForSelector('.shot');
+    await q.click('#other summary'); await q.fill('#askText', 'tallest towers'); await q.click('#ask .main'); await q.waitForTimeout(150); await q.screenshot({ path: `${out}/writing.png` }); await q.waitForSelector('.shot');
     const names = await q.locator('.shot summary span').allTextContents(); ok(names.join() === 'Tallest towers,Eiffel Tower,Burj Khalifa,End', 'AI film, sorted and without repeats', names.join());
     await q.waitForTimeout(3000); ok(await q.isHidden('#error'), 'AI film runs', await q.textContent('#error'));
     await q.click('[data-tab=ai]'); await q.fill('#changeText', 'rename'); await q.click('#change .main'); await q.waitForSelector('#undo:visible'); ok(await q.evaluate(() => JSON.parse(localStorage.projects)[0].code.includes('New name')), 'AI change'); await q.click('#undo'); ok(await q.evaluate(() => !JSON.parse(localStorage.projects)[0].code.includes('New name')), 'undo');
-    await q.click('#back'); await q.fill('#askText', 'a growing dot'); await q.selectOption('#askKind', 'code'); await q.click('#ask .main'); await q.waitForFunction(() => calls.filter(c => c[0] === 'ask').length === 4 && !document.getElementById('writing').open, null, { timeout: 60000 }); await q.waitForTimeout(1500);
+    await q.click('#back'); if (await q.isHidden('#askText')) await q.click('#other summary'); await q.fill('#askText', 'a growing dot'); await q.selectOption('#askKind', 'code'); await q.click('#ask .main'); await q.waitForFunction(() => calls.filter(c => c[0] === 'ask').length === 4 && !document.getElementById('writing').open, null, { timeout: 60000 }); await q.waitForTimeout(1500);
     ok(await q.isHidden('#error') && await q.evaluate(() => JSON.parse(localStorage.projects).at(-1).code.includes('circle')), 'AI repairs its own code', await q.textContent('#error')); await q.close();
-    const n = await phone(); await n.click('#aiSetup'); await n.waitForTimeout(300); await n.screenshot({ path: `${out}/models.png` }); ok(/1\.1 GB of 2\.7 GB/.test(await n.textContent('#modelList')), 'download progress'); await n.close();
+    const n = await phone(); await n.click('#other summary'); await n.click('#aiSetup'); await n.waitForTimeout(300); await n.screenshot({ path: `${out}/models.png` }); ok(/1\.1 GB of 2\.7 GB/.test(await n.textContent('#modelList')), 'download progress'); await n.close();
   }
   ok(!logs.length, 'no page errors', logs.join(' | '));
   await b.close(); server.close(); console.log('files in', out); process.exit(failed ? 1 : 0);

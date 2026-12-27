@@ -10,6 +10,20 @@
 <body>
 <main id="home">
   <header class="brand"><h1>Chalchitra</h1></header>
+  <form id="script">
+    <label for="scriptText">Your script</label>
+    <textarea id="scriptText" rows="7" placeholder="Paste your script here, in Hindi or English.&#10;&#10;Papa: naming a speaker makes that person talk.&#10;[office, night] in brackets sets the scene."></textarea>
+    <div class="row"><button type="button" id="scriptVoice">Add your voiceover</button><button type="button" id="scriptFile">Open script or SRT</button></div>
+    <p id="scriptInfo" role="status"></p>
+    <input id="scriptTitle" maxlength="40" placeholder="Title for the end (optional)" aria-label="Title for the end" autocomplete="off">
+    <div class="row">
+      <select id="scriptLook" aria-label="Look"><option value="mix">Characters and 3D</option><option value="story">Characters only</option><option value="3d">3D only</option></select>
+      <select id="scriptShape" aria-label="Shape"><option value="16:9">16:9 YouTube</option><option value="9:16">9:16 Shorts</option></select>
+    </div>
+    <label class="check" id="scriptAiRow" hidden><input type="checkbox" id="scriptAi"> Let the AI choose the scenes (slower)</label>
+    <button class="main" id="scriptGo">Make my video</button>
+  </form>
+  <details id="other"><summary>No script? Let the AI write one</summary>
   <form id="ask">
     <label for="askText">What video do you want?</label>
     <textarea id="askText" rows="3" placeholder="How big are the planets compared to Earth?"></textarea>
@@ -18,7 +32,7 @@
       <button class="main">Create with AI</button>
     </div>
     <button type="button" id="aiSetup" class="link"></button>
-  </form>
+  </form></details>
   <section id="mine" hidden><h2>Your projects</h2><ul id="projects"></ul></section>
   <section><h2>3D films</h2><div id="films" class="grid"></div></section>
   <section><h2>Animations</h2><div id="templates" class="grid"></div></section>
@@ -54,6 +68,7 @@
       <textarea id="changeText" rows="3" placeholder="Add Mount Everest, and make the narration funnier"></textarea>
       <button class="main">Change with AI</button>
     </form>
+    <button id="aiScenes" hidden>Let the AI choose all scenes again</button>
     <button id="undo" hidden>Undo the last AI change</button>
     <button type="button" id="aiSetup2" class="link"></button>
   </div>
