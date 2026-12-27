@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'unsafe-eval'; worker-src blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'">
+<title>Chalchitra</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home">
+  <header class="brand"><h1>Chalchitra</h1><p>Code se video, bina internet ke</p></header>
+  <section id="mine" hidden><h2>Aapke projects</h2><ul id="projects"></ul></section>
+  <section><h2>Naya shuru karein</h2><div id="templates"></div></section>
+</main>
+
+<main id="editor" hidden>
+  <header class="bar">
+    <button id="back" class="icon" aria-label="Wapas"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <input id="name" aria-label="Project ka naam" maxlength="60" autocomplete="off">
+    <button id="export" class="main">Video banao</button>
+  </header>
+  <div id="stage"></div>
+  <div id="transport">
+    <button id="play" class="icon" aria-label="Chalao"><svg viewBox="0 0 24 24"><path id="playicon" d="M8 5l11 7-11 7z"/></svg></button>
+    <input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Samay">
+    <output id="clock">0:00 / 0:00</output>
+  </div>
+  <p id="error" role="alert" hidden></p>
+  <nav role="tablist">
+    <button role="tab" data-tab="fields">Badlav</button>
+    <button role="tab" data-tab="code">Code</button>
+    <button role="tab" data-tab="format">Size</button>
+    <button id="run">Dobara chalao</button>
+  </nav>
+  <div id="fields" class="panel"></div>
+  <div id="code" class="panel" hidden></div>
+  <div id="format" class="panel" hidden>
+    <fieldset id="aspect"><legend>Shape</legend></fieldset>
+    <fieldset id="quality"><legend>Quality</legend></fieldset>
+    <fieldset id="fps"><legend>Frames per second</legend></fieldset>
+  </div>
+</main>
+
+<dialog id="exporting">
+  <h2 id="xtitle">Video ban raha hai</h2>
+  <progress id="xbar" max="1" value="0"></progress>
+  <p id="xtext"></p>
+  <p id="xwarn" hidden></p>
+  <div class="actions">
+    <button id="xcancel">Rok do</button>
+    <button id="xopen" hidden>Dekho</button>
+    <button id="xshare" class="main" hidden>Share karo</button>
+  </div>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
