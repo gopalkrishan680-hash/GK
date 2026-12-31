@@ -155,7 +155,7 @@ def a(p,t,T,G):
     u=min(1,t/.9);p.bl((560,560),(700,430),(860,390),(960,440),(1060,390),(1220,430),(1360,560),(1180,720),(960,770),(740,720),fill=RED if t>.75 else (.93,.68,.66),w=8);p.cv((560,560),(780,540),(960,570),(1140,540),(1360,560),w=7);p.bl((800,650),(880,690),(960,700),(960,676),(860,650),fill=WHT,w=0) if t>.75 else None
     x,y=mx(640,1330,u),mx(430,470,u)-60*sin(pi*u)
     with p.at(x,y-10,1.3,.35): p.pg((-34,-90),(-34,-10),(34,-10),(34,-90),fill=GLD);p.pg((-26,-90),(26,-90),(26,-150),(-26,-190),fill=RED);p.pg((-40,-10),(40,-10),(40,-0+110),(-40,110),fill=K) if 0 else None
-    [mk(p,960+s*430,540,20,0 if s>0 else pi,3,.5,60,7) for s in(-1,1)] if t>.8 else None;T_(p,'BRIGHT!',960,180,170,t,.84)
+    [mk(p,960+s*430,540,20,0 if s>0 else pi,3,.5,60,7) for s in(-1,1)] if t>.8 else None;T_(p,'LIPPY',960,180,170,t,.46,K) if t<.84 else T_(p,'BRIGHT!',960,180,170,t,.84)
 @S(14.5) 
 def a(p,t,T,G):
     head(p,760,560,.7,'smile' if t<.7 else 'grin','up' if t<.5 else None,'woman',t,3.0,0,0,0,t>.5);p.ln((760,790),(760,1100),w=11)
@@ -174,7 +174,7 @@ def a(p,t,T,G): floor(p,G);ball(p,960,120,70,t);musy(p,480,600,t);musy(p,1440,60
 def a(p,t,T,G):
     gl(p,300,1620);s=sw(G*4);P=guy(p,960,900,1,G,f=.3,m='open',br='up',L=(-120,80+40*s),R=(120,80-40*s),shades=1)
     for x,c in((800,RED),(1120,BLU)): p.pg((x-88,620),(x+88,620),(x+56,890),(x-56,890),fill=c,w=5);p.el(x,620,90,28,fill=WHT,w=5);p.cv((x-80,680),(x,704),(x+80,680),w=4,col=GLD);p.cv((x-66,800),(x,822),(x+66,800),w=4,col=GLD)
-    [mk(p,x,600-20,60,-pi/2,3,.5,30,5) for x,q in((800,s>.3),(1120,s<-.3)) if q];hand(p,*P['L']);hand(p,*P['R']);T_(p,'REGGAETON',960,95,150,t,.05)
+    [mk(p,x,600-20,60,-pi/2,3,.5,30,5) for x,q in((800,s>.3),(1120,s<-.3)) if q];hand(p,*P['L']);hand(p,*P['R']);T_(p,'REGGAETON',960,95,150,t,.05);T_(p,'DRUMS!',1520,420,150,t,.59,K)
 @S(20.9)
 def a(p,t,T,G):
     gl(p,300,1700);u=e3(t/1.1);[flame(p,520+i*105,900,1.0+1.0*u*(.7+.5*rn(i)),t+i) for i in range(9) if abs(i-4)>1];girl(p,940,900,1,G,f=.3,m='grin');x=1580;p.pg((x-34,220),(x+34,220),(x+34,740),(x-34,740),fill=WHT,w=5);p.el(x,790,74,fill=RED,w=5);h=mx(80,520,u);p.pg((x-20,750-h),(x+20,750-h),(x+20,760),(x-20,760),fill=RED,w=0);[p.ln((x+34,280+i*70),(x+64,280+i*70)) for i in range(6)];T_(p,'TOO HOT!',330,200,150,t,.5)
@@ -183,45 +183,45 @@ def a(p,t,T,G):
 def a(p,t,T,G):
     gl(p,300,1620);q=t>.9;P=guy(p,620,900,1,G,f=.8,m='grin' if not q else 'worry',br='up' if not q else 'sad',R=(170,-30));x,y=P['R']
     with p.at(x+30,y-20): p.pg((-46,-90),(46,-90),(32,50),(-32,50),fill=(.96,.72,.78));p.bl((-52,-90),(-30,-134),(0,-150),(34,-130),(52,-90),fill=WHT);p.el(0,-154,15,fill=RED);p.ln((16,-130),(40,-210),w=7,col=RED)
-    girl(p,1240,900,1,G,dance=q,am=1.1,d=-1,f=.7 if not q else .2,m='flat' if not q else 'grin',br='ang' if not q else None,**({} if q else dict(L=(30,90),R=(60,120))));T_(p,'SHAKE!',930,80,135,t,.9)
+    girl(p,1240,900,1,G,dance=q,am=1.1,d=-1,f=.7 if not q else .2,m='flat' if not q else 'grin',br='ang' if not q else None,**({} if q else dict(L=(30,90),R=(60,120))));T_(p,'SHAKE!',930,80,135,t,.9);T_(p,'NOT THAT ONE!',1500,85,100,t,1.15,K)
 # ================= drop 1
 @S(24)
 def a(p,t,T,G): rays(p,G);girl(p,960,960,1.2,G,am=1.5,f=.35*sw(G),m='grin',shades=1);LAKK(p,G,370,360,270,'LAKK');LAKK(p,G+BP,1560,360,270,'LAKK',RED,.06);[p.arc(960+s*(170+30*hit(G)+i*36),610,60,-.8 if s>0 else pi-.8,.8 if s>0 else pi+.8,6) for s in(-1,1) for i in(0,1)]
 @S(27)
 def a(p,t,T,G):
     gl(p,300,1620);a_=t*2*pi/BP;c=(960+34*sw(G),615);n=24;E=[(c[0]+230*cos(i*2*pi/n),c[1]+46*sin(i*2*pi/n)+22*cos(i*2*pi/n+a_)) for i in range(n+1)];p.cv(*E[n//2:],w=16,col=PUR);girl(p,960,900,1,G,am=1.3,f=.3,m='grin',L=(-150,-110),R=(150,-110));p.cv(*E[:n//2+1],w=16,col=PUR);n_=int(1+t/BP*7)
-    LAKK(p,G,1530,330,170,'LAKK');guy(p,360,900,.9,G,f=.8,m='o',br='up',L=(-58,-88),R=(58,-88),over=1)
+    LAKK(p,G,1530,330,170,'LAKK');T_(p,'SPINS: %d'%n_,1530,560,115,t,.05,K);guy(p,360,900,.9,G,f=.8,m='o',br='up',L=(-58,-88),R=(58,-88),over=1)
 @S(30)
 def a(p,t,T,G):
     s=sw(G);p.ln((60,900),(1860,900),w=4)
     for i,(x,w,h) in enumerate(((250,200,430),(500,180,600),(1400,190,560),(1660,220,400))):
         with p.at(x,900,1,.07*s*(1 if i%2 else -1)): p.pg((-w/2,0),(-w/2,-h),(w/2,-h),(w/2,0),fill=(BLU,PNK,GLD,GRN)[i],w=5);[p.pg((-w/2+26+(j%3)*50,-h+40+(j//3)*80),(-w/2+56+(j%3)*50,-h+40+(j//3)*80),(-w/2+56+(j%3)*50,-h+80+(j//3)*80),(-w/2+26+(j%3)*50,-h+80+(j//3)*80),fill=WHT,w=3) for j in range(9)]
-    girl(p,950,900,1,G,am=1.5,f=.2,m='grin');y=1000;p.ln(*[(760+i*20,y+(44*sin(i*2.1+t*20)*(.3+.7*rn(i)))*(.4+hit(G))) for i in range(21)],w=5,col=RED);[p.ln((950+q*170,902),(950+q*230,940),(950+q*280,915),(950+q*350,955),w=6) for q in(-1,1)];LAKK(p,G,400,200,180,'LAKK');LAKK(p,G+BP,1510,200,180,'LAKK',RED,.06)
+    girl(p,950,900,1,G,am=1.5,f=.2,m='grin');y=1000;p.ln(*[(760+i*20,y+(44*sin(i*2.1+t*20)*(.3+.7*rn(i)))*(.4+hit(G))) for i in range(21)],w=5,col=RED);[p.ln((950+q*170,902),(950+q*230,940),(950+q*280,915),(950+q*350,955),w=6) for q in(-1,1)];T_(p,'EARTHQUAKE 9.0',950,80,115,t,.35);LAKK(p,G,400,200,180,'LAKK');LAKK(p,G+BP,1510,200,180,'LAKK',RED,.06)
 @S(33)
 def a(p,t,T,G):
     gl(p,300,1620);q=t>1.4;u=cl((t-1.4)/.5)
     if not q: P=dada(p,960,900,1,G,f=.7,m='flat',lean=0,L=(-30,205),R=(90,150),hR='f') if 0 else dada(p,960,900,1,G,f=.7,m='flat',L=(-30,205),R=(90,150),hR='f');p.ln((P['R'][0],P['R'][1]-14),(P['R'][0]+16,900),w=9,col=BRN);p.arc(P['R'][0]-14,P['R'][1]-14,16,pi,2*pi,9)
     else: dada(p,960,900,1,G,am=1.4,f=.2,m='grin',br='up',L=(-130,-110+40*sw(G)),R=(130,-110-40*sw(G)));X,Y=1060+330*u,720-360*sin(pi*u*.8)+140*u*u;p.ln((X-90*cos(u*9),Y-90*sin(u*9)),(X+90*cos(u*9),Y+90*sin(u*9)),w=9,col=BRN);musy(p,560,620,t)
-    girl(p,420,900,.85,G,f=.7,m='grin');LAKK(p,G,1500,330,190,'LAKK LAKK')
+    girl(p,420,900,.85,G,f=.7,m='grin');LAKK(p,G,1500,360,180,'LAKK LAKK');T_(p,'DADA JI?!',960,120,135,t,.3,K) if not q else T_(p,'DADA JI ROCKS!',960,120,135,t,1.45)
 # ================= breakdown
 @S(36)
 def a(p,t,T,G):
     h=hit(G);p.pg((930,60),(990,60),(990,900),(930,900),fill=ORG);[p.ln((930,120+i*70),(990,120+i*70),w=3) for i in range(12)];gl(p,120,1800);spk(p,660,900,1.4,G);waves(p,740,600,t,1,2,60);girl(p,330,900,.9,G,f=.8,m='grin')
-    y=900-46*abs(sw(G));p.pg((1180,y),(1180,y-190),(1210,y-190),(1210,y-110),(1700,y-110),(1700,y-160),(1730,y-160),(1730,y),(1700,y),(1700,y-50),(1210,y-50),(1210,y),fill=WD);p.bl((1300,y-110),(1330,y-190),(1500,y-200),(1690,y-160),(1700,y-110),fill=BLU);head(p,1270,y-190-10*h,.2,'worry','ang','man',t,.8,-.9);T_(p,'3 AM',1450,420,140,t,.4,K)
+    y=900-46*abs(sw(G));p.pg((1180,y),(1180,y-190),(1210,y-190),(1210,y-110),(1700,y-110),(1700,y-160),(1730,y-160),(1730,y),(1700,y),(1700,y-50),(1210,y-50),(1210,y),fill=WD);p.bl((1300,y-110),(1330,y-190),(1500,y-200),(1690,y-160),(1700,y-110),fill=BLU);head(p,1270,y-190-10*h,.2,'worry','ang','man',t,.8,-.9);T_(p,'NEIGHBOUR',1450,330,130,t,.4,K);T_(p,'3 AM',1450,470,130,t,1.0)
 @S(39)
 def a(p,t,T,G):
     s=sin(t*14);P=guy(p,960,1200,1.15,G,am=.3,f=.3,m='grin',shades=1,arms=0);phones(p,P,1.15);p.pg((420,760),(1500,760),(1560,1100),(360,1100),fill=(.28,.27,.32),w=6);sh_=(960,639)
     for x,q in((680,1),(1240,-1)): p.el(x,860,190,74,fill=K,w=6);p.el(x,860,120,46,fill=(.2,.2,.2),w=2,col=GRY);p.el(x,860,56,22,fill=RED if q>0 else GLD);a_=t*5*q;p.ln((x,860),(x+180*cos(a_),860+70*sin(a_)),w=4,col=WHT)
-    None;[p.pg((900+i*44,970-(30+70*abs(sin(t*9+i*1.7)))),(930+i*44,960-(30+70*abs(sin(t*9+i*1.7)))),(930+i*44,960),(900+i*44,960),fill=DISCO[i],w=3) for i in range(3)];[(p.ln((960+q*20,640),(960+q*190,650),(960+q*270+18*s*q,815),w=5.5),hand(p,960+q*270+18*s*q,822,1.4,'o',1.4)) for q in(-1,1)];None
+    None;[p.pg((900+i*44,970-(30+70*abs(sin(t*9+i*1.7)))),(930+i*44,960-(30+70*abs(sin(t*9+i*1.7)))),(930+i*44,960),(900+i*44,960),fill=DISCO[i],w=3) for i in range(3)];[(p.ln((960+q*20,640),(960+q*190,650),(960+q*270+18*s*q,815),w=5.5),hand(p,960+q*270+18*s*q,822,1.4,'o',1.4)) for q in(-1,1)];T_(p,'SCRATCH',330,300,130,t,.3);T_(p,'SCRATCH',1590,300,130,t,.95,RED,.04)
 @S(42)
 def a(p,t,T,G):
     gl(p,240,1680);k=int(G/(BP/2))%4;A=[((-110,-110),(110,110)),((-150,0),(150,0)),((-110,110),(110,-110)),((-150,-20),(110,-130))][k];p.pg((900,900),(920,860),(1000,860),(1020,900),fill=GLD) if 0 else None
-    guy(p,560,900,1,G,f=(.7,0,.7,0)[k],m='flat',shades=1,L=A[0],R=A[1],hL='f',hR='f');girl(p,1360,900,1,G,am=1.4,d=-1,f=.5,m='grin');None
+    guy(p,560,900,1,G,f=(.7,0,.7,0)[k],m='flat',shades=1,L=A[0],R=A[1],hL='f',hR='f');girl(p,1360,900,1,G,am=1.4,d=-1,f=.5,m='grin');p.tx('VS',960,480,230*(1+.1*hit(G)),RED);T_(p,'ROBOT',560,90,125,t,.3,K);T_(p,'LAKK',1360,85,125,t,.6,(.85,.25,.45))
 @S(45)
 def a(p,t,T,G):
     gl(p,300,1620);q=t>.85;u=e3((t-.5)/.35);hp=mx(288,30,u);P=guy(p,960,900,1,G,f=.2,m='grin' if not q else 'yell',br='up' if not q else 'sad',hip=hp,feet=[(mx(-60,-265,u),0),(mx(60,265,u),0)],L=(-140,-120),R=(140,-120));
     if q: p.pg(*[(960+(150 if i%2 else 80)*cos(i*pi/8),850+(90 if i%2 else 44)*sin(i*pi/8)) for i in range(16)],fill=GLD);p.tx('KRRRK!',960,850,70,RED,halo=0);sweat(p,*P['H'],t,3)
-    girl(p,400,900,.9,G,f=.8,m='open' if q else 'smile',br='up',dance=0,L=(30,70),R=(60,20),over=1);None
+    girl(p,400,900,.9,G,f=.8,m='open' if q else 'smile',br='up',dance=0,L=(30,70),R=(60,20),over=1);T_(p,'OOPS...',1450,280,170,t,1.2)
 # ================= verse 2
 @S(47.8)
 def a(p,t,T,G):
@@ -274,7 +274,7 @@ def a(p,t,T,G):
     p.pg((160,880),(1040,880),(1040,1120),(160,1120),fill=WD,w=5);[p.ln((200+i*80,680),(200+i*80,880),w=6) for i in range(11)];p.ln((160,680),(1040,680),w=12);q=t>2.06
     A=kaaki(p,400,1010,1,G,f=.9,m='o' if not q else 'yell',br='up',L=(100,-20),R=(110,-24));B=kaaki(p,780,1010,1,G,col=GRN,f=.7 if not q else .2,d=1 if not q else -1,m='flat' if not q else 'open',L=(-40,120),R=(26,-14) if not q else (90,20),over=1);x,y=A['H']
     if not q: p.pg((x+60,y-34),(x+170,y-44),(x+170,y+20),(x+60,y+8),fill=K)
-    [p.ln((200+i*80,690),(200+i*80,880),w=6) for i in range(11)];p.ln((160,680),(1040,680),w=12);girl(p,1500,900,.8,G,am=1.3,f=.2,m='grin',shades=1);gl(p,1240,1780);T_(p,'HAI RAM!',780,140,170,t,2.06);T_(p,'THAT DRESS?!',560,150,120,t,.95,K) if not q else None
+    [p.ln((200+i*80,690),(200+i*80,880),w=6) for i in range(11)];p.ln((160,680),(1040,680),w=12);girl(p,1500,900,.8,G,am=1.3,f=.2,m='grin',shades=1);gl(p,1240,1780);T_(p,'HAI RAM!',780,140,170,t,2.06);T_(p,'HEAVY FASHION!' if t<.95 else 'THAT DRESS?!',560,150,120,t,.03 if t<.95 else .95,K) if not q else None
 @S(71.6) 
 def a(p,t,T,G):
     gl(p,300,1620);q=t>1.32;u=cl((t-1.32)/.5);heel(p,860,760+(0 if not q else 40*u),2.4,0 if not q else -.10*u,RED,q)
@@ -312,31 +312,31 @@ def a(p,t,T,G):
     s=sin(t*26);p.pg((300,860),(1620,860),(1620,930),(300,930),fill=WD,w=6);P=guy(p,900,1040,1.05,G,f=.4,m='grin',L=(-150,-60+50*s),R=(-90,-120+50*s),hL='f',hR='f') if 0 else guy(p,900,1040,1.05,G,f=.4,m='grin',L=(100,-110+50*s),R=(150,-60+50*s),hL='f',hR='f')
     X,Y=(P['L'][0]+P['R'][0])/2+20,(P['L'][1]+P['R'][1])/2
     with p.at(X,Y,1.15,.5): p.pg((-46,90),(-56,-40),(56,-40),(46,90),fill=GRY,w=5);p.pg((-56,-40),(-34,-100),(34,-100),(56,-40),fill=GRY,w=5);p.pg((-20,-100),(20,-100),(20,-124),(-20,-124),fill=GRY)
-    hand(p,*P['L'],0,'f',1.2);hand(p,*P['R'],0,'f',1.2);p.pg((300,860),(1620,860),(1620,930),(300,930),fill=WD,w=6);p.pg((340,930),(1580,930),(1580,1120),(340,1120),fill=BRN,w=5);[(p.pg((x-40,740),(x+40,740),(x,800),fill=c),p.ln((x,800),(x,850)),p.ln((x-26,856),(x+26,856))) for x,c in((480,PNK),(1420,ORG),(1540,GRN))];T_(p,'SHAKE SHAKE',1400,200,140,t,.1) if 0 else T_(p,'SHAKE!',420,300,190,t,1.12)
+    hand(p,*P['L'],0,'f',1.2);hand(p,*P['R'],0,'f',1.2);p.pg((300,860),(1620,860),(1620,930),(300,930),fill=WD,w=6);p.pg((340,930),(1580,930),(1580,1120),(340,1120),fill=BRN,w=5);[(p.pg((x-40,740),(x+40,740),(x,800),fill=c),p.ln((x,800),(x,850)),p.ln((x-26,856),(x+26,856))) for x,c in((480,PNK),(1420,ORG),(1540,GRN))];T_(p,'SHAKE SHAKE',1400,200,140,t,.1) if 0 else T_(p,'SHAKE!',420,300,190,t,1.12);T_(p,'READY?',1480,400,150,t,.1,K)
 # ================= drop 2
 @S(84)
 def a(p,t,T,G):
     k=int(G/BP);bg(p,(*DISCO[k%6],),.55);floor(p,G,880);[girl(p,x,900,z,G,am=1.5,col=c,f=.3*sw(G),m='grin',shades=1) for x,z,c in((420,.85,GLD),(1500,.85,BLU),(960,.9,RED))];LAKK(p,G,960,110,190,'LAKK LAKK')
 @S(87)
 def a(p,t,T,G):
-    gl(p,240,1680);j=16*sin(t*40);x=560+j;p.pg((x-190,900),(x-190,440),(x+190,440),(x+190,900),fill=WHT,w=6);p.ln((x-190,520),(x+190,520),col=(.07,.06,.061));[p.el(x+90+i*46,480,14,fill=RED if i else GRN) for i in range(2)];p.el(x,700,140,fill=BLU,w=7);a_=t*13;[p.bl(*[(x+80*cos(a_+q)+r*cos(z),700+80*sin(a_+q)+r*.7*sin(z)) for z in(0,1.3,2.6,3.9,5.2)],fill=c,w=3) for q,c,r in((0,RED,40),(2.1,GLD,36),(4.2,GRN,38))];p.tx('=',960,560,240);girl(p,1360,900,1,G,am=1.5,f=.3,m='grin');LAKK(p,G,560,290,190,'LAKK');LAKK(p,G+BP,1360,100,150,'LAKK')
+    gl(p,240,1680);j=16*sin(t*40);x=560+j;p.pg((x-190,900),(x-190,440),(x+190,440),(x+190,900),fill=WHT,w=6);p.ln((x-190,520),(x+190,520),col=(.07,.06,.061));[p.el(x+90+i*46,480,14,fill=RED if i else GRN) for i in range(2)];p.el(x,700,140,fill=BLU,w=7);a_=t*13;[p.bl(*[(x+80*cos(a_+q)+r*cos(z),700+80*sin(a_+q)+r*.7*sin(z)) for z in(0,1.3,2.6,3.9,5.2)],fill=c,w=3) for q,c,r in((0,RED,40),(2.1,GLD,36),(4.2,GRN,38))];p.tx('=',960,560,240);girl(p,1360,900,1,G,am=1.5,f=.3,m='grin');T_(p,'SPIN CYCLE',560,115,125,t,.3,K);LAKK(p,G,560,310,165,'LAKK');LAKK(p,G+BP,1360,100,150,'LAKK')
 @S(90)
 def a(p,t,T,G):
     gl(p,240,1680);q=t>1.3;P=guy(p,620,900,1,G,am=0 if q else 1.3,f=.4,m='grin' if not q else 'yell',br='up' if not q else 'sad',**(dict(L=(-130,-100),R=(130,-100)) if not q else dict(L=(-34,150),R=(150,-60),hL='o')));
-    if q: mk(p,560,640,30,pi,5,.5,60,8);LAKK(p,G,560,130,160,'LAKK LAKK');D=fig(p,1240,900,1,t=t,d=-1,f=.8,hair='boss',m='flat',br='up',R=(170,10),L=(-40,205));p.pg((1180,470),(1300,470),(1330,730),(1150,730),fill=WHT) if 0 else None;p.pg((1080,190),(1080,70),(1480,70),(1480,190),fill=WHT,w=5);p.tx('DOCTOR',1280,130,96,RED,halo=0);x,y=D['R'];p.pg((x-60,y-90),(x+40,y-90),(x+40,y+20),(x-60,y+20),fill=WHT);p.ln((x-10,y-70),(x-10,y),w=9,col=RED);p.ln((x-44,y-35),(x+24,y-35),w=9,col=RED)
-    else: girl(p,1240,900,1,G,am=1.3,f=.4,d=-1,m='grin');LAKK(p,G,620,140,160,'LAKK LAKK')
+    if q: mk(p,560,640,30,pi,5,.5,60,8);T_(p,'MY LAKK!',560,130,170,t,1.3);LAKK(p,G,220,420,125,'LAKK');LAKK(p,G+BP,1700,420,125,'LAKK',RED,.06);D=fig(p,1240,900,1,t=t,d=-1,f=.8,hair='boss',m='flat',br='up',R=(170,10),L=(-40,205));p.pg((1180,470),(1300,470),(1330,730),(1150,730),fill=WHT) if 0 else None;p.pg((1080,190),(1080,70),(1480,70),(1480,190),fill=WHT,w=5);p.tx('DOCTOR',1280,130,96,RED,halo=0);x,y=D['R'];p.pg((x-60,y-90),(x+40,y-90),(x+40,y+20),(x-60,y+20),fill=WHT);p.ln((x-10,y-70),(x-10,y),w=9,col=RED);p.ln((x-44,y-35),(x+24,y-35),w=9,col=RED)
+    else: girl(p,1240,900,1,G,am=1.3,f=.4,d=-1,m='grin');T_(p,'EASY!',620,140,150,t,.3,K);LAKK(p,G,220,420,125,'LAKK');LAKK(p,G+BP,1700,420,125,'LAKK',RED,.06)
 @S(93)
 def a(p,t,T,G):
     gl(p,40,1880);x0=300+90*t;W=t*1.33
     for i in range(5):
         x=x0+i*260;q=dict(f=1,wk=W+i*.5,m='grin',t=t+i);b=dict(R=(200,-6),L=(180,20)) if i<4 else dict(R=(150,-130),L=(110,-160))
         (guy(p,x,900,.9,G,**q,**b) if i in(1,) else girl(p,x,900,.9,G,dance=0,shades=1,**q,**b) if i==4 else kaaki(p,x,900,.9,G,**q,**b) if i==3 else dada(p,x,900,.9,G,**q,**b) if i==2 else guy(p,x,900,.9,G,tie=0,**q,**b))
-    LAKK(p,G,960,140,170,'LAKK LAKK')
+    LAKK(p,G,960,140,170,'LAKK EXPRESS')
 # ================= break
 @S(96)
 def a(p,t,T,G):
     gl(p,240,1680);q=t>1.85;p.pg((700,900),(700,820),(1220,820),(1220,900),fill=RED);P=guy(p,960,820,.85,G,f=.3,m='open',br='up',R=(60,20),L=(-120,-120),hR='f',over=1) if not q else None
-    if not q: x,y=P['R'];p.ln((x,y),(x-20,y-50),w=13);p.el(x-24,y-64,20,fill=GRY);musy(p,1300,520,t)
+    if not q: x,y=P['R'];p.ln((x,y),(x-20,y-50),w=13);p.el(x-24,y-64,20,fill=GRY);musy(p,1300,520,t);T_(p,'LISTEN UP!',960,150,150,t,.7,K)
     else: [girl(p,x,900 if x!=960 else 820,.9,G,dance=0,col=c,f=.2,m='grin',R=(70,-190),L=(-60,120),hR='pt',aR=-1.57) for x,c in((480,GLD),(960,PNK),(1440,BLU))];T_(p,'1x' if t<2.75 else '1x LADIES!',400,150,150,t,1.9,(.85,.25,.45))
 @S(99.4) 
 def a(p,t,T,G):
@@ -360,9 +360,9 @@ def a(p,t,T,G):
     gl(p,240,1680);spk(p,330,900,1.25,G);spk(p,1590,900,1.25,G);P=guy(p,960,900,1.05,G,am=1.2,f=.3,m='grin' if t<1.7 else 'open',shades=1,L=(-130,-110),R=(130,-110));phones(p,P,1.05)
     T_(p,'KAATIL',470,150,170,t,1.25);T_(p,'ON THE BEAT',1490,150,140,t,1.86,K);T_(p,'BOI!',1265,480,175*(1+.12*hit(G)),t,2.5)
 @S(108)
-def a(p,t,T,G): rays(p,G,960,560,.5);conf(p,t,60);girl(p,960,980,1.3,G,am=1.6,f=.35*sw(G),m='grin',shades=1,col=RED)
+def a(p,t,T,G): rays(p,G,960,560,.5);conf(p,t,60);girl(p,960,980,1.3,G,am=1.6,f=.35*sw(G),m='grin',shades=1,col=RED);LAKK(p,G,360,420,290,'OHH');LAKK(p,G+BP,1570,420,290,'LAKK',RED,.06)
 @S(111)
-def a(p,t,T,G): gl(p,200,1720);[p.ln((1500+i*34,900),(1500+i*34+10*sw(G),840),w=6,col=DGR) for i in range(6)];buf(p,820,900,1.25,G,t);girl(p,1500,900,.8,G,am=1.3,d=-1,f=.5,m='grin') if 0 else dada(p,1460,900,.85,G,am=1.3,d=-1,f=.5,m='grin',L=(-130,-120),R=(130,-120));musy(p,1700,560,t)
+def a(p,t,T,G): gl(p,200,1720);[p.ln((1500+i*34,900),(1500+i*34+10*sw(G),840),w=6,col=DGR) for i in range(6)];buf(p,820,900,1.25,G,t);girl(p,1500,900,.8,G,am=1.3,d=-1,f=.5,m='grin') if 0 else dada(p,1460,900,.85,G,am=1.3,d=-1,f=.5,m='grin',L=(-130,-120),R=(130,-120));LAKK(p,G,430,170,145,'BHAINS TOO!',K);musy(p,1700,560,t)
 @S(114)
 def a(p,t,T,G):
     p.ln((60,900),(1860,900),w=4);x=420+190*t;y=900-16*hit(G);a_=t*4
@@ -370,11 +370,11 @@ def a(p,t,T,G):
         p.pg((40,-170),(40,-300),(330,-290),(350,-170),(330,-110),(40,-110),fill=RED,w=5);p.ln((280,-290),(280,-400),w=13);[p.el(290-i*30-((t*70)%30),-430-i*36,16+9*i,fill=GRY,w=3) for i in range(3)];p.pg((-190,-110),(-190,-230),(50,-230),(50,-110),fill=RED,w=5);[p.ln((q,-230),(q,-560),w=8) for q in(-180,40)];p.pg((-220,-560),(80,-560),(80,-590),(-220,-590),fill=GLD)
         head(p,-70,-440,.8,'grin',None,'man',t,.72,shades=1);p.ln((-70,-388),(-70,-230),w=6);p.ln((-70,-360),(30,-300),w=5)
         for X,r in((-110,130),(280,78)): p.el(X,-r+0,r,fill=K,w=5);p.el(X,-r,r*.55,fill=GLD);[p.ln((X,-r),(X+r*.5*cos(a_+j*1.05),-r+r*.5*sin(a_+j*1.05)),w=5) for j in range(6)]
-    [spk(p,x-420+i*0,900-60,.85,G)for i in(0,)];p.ln((x-300,820),(x-210,820),w=10);[p.el(x-420+q,870,32,fill=K) for q in(-70,70)];waves(p,x-520,640,t,-1,3,40)
+    [spk(p,x-420+i*0,900-60,.85,G)for i in(0,)];p.ln((x-300,820),(x-210,820),w=10);[p.el(x-420+q,870,32,fill=K) for q in(-70,70)];waves(p,x-520,640,t,-1,3,40);LAKK(p,G,1330,160,170,'DESI DJ!')
 @S(117)
 def a(p,t,T,G):
     gl(p,240,1680);q=t>1.5;s=sw(G);P=fig(p,1240,900,1,t=t,d=-1,f=.8 if not q else .2,hair='boss',m='yell' if not q else 'grin',br='ang' if not q else 'up',hx=0 if not q else 34*s,lean=0 if not q else -.13*s,R=(170,-60) if not q else (130,-120-40*s),L=(-40,200) if not q else (-130,-120+40*s),hR='pt' if not q else 'o');x,y=P['H'];p.bl((x-94,y-36),(x-84,y-92),(x,y-122),(x+84,y-92),(x+90,y-36),(x,y-52),fill=(.75,.62,.42),w=5);p.pg((x-104,y-40),(x-10,y-54),(x-10,y-34),(x-100,y-22),fill=K);star(p,x-6,y-84) if 0 else p.el(x-6,y-82,13,fill=RED)
-    girl(p,600,900,1,G,am=1.3 if q else 0,f=.8,m='grin' if q else 'o',br='up');None
+    girl(p,600,900,1,G,am=1.3 if q else 0,f=.8,m='grin' if q else 'o',br='up');T_(p,'POLICE: STOP!',1100,90,130,t,.2,K) if not q else T_(p,'POLICE: OK, LAKK!',940,85,130,t,1.55)
 @S(120)
 def a(p,t,T,G):
     bg(p,NIT);[p.dot(rn(i)*1920,rn(i,3.3)*900,2.5+2*rn(i,9),col=(1,.95,.75)) for i in range(50)];p.el(960,1330,900,420,fill=GRY,w=6);[p.el(x,y,r,r*.5,fill=(.68,.69,.70),w=4) for x,y,r in((560,1010,50),(1330,1000,70))]
@@ -383,17 +383,18 @@ def a(p,t,T,G):
     for i,x in enumerate((850,1070)):
         s=sw(G,i*pi)
         with p.at(x,930,.62): p.ln((-30,0),(30*s,-200),w=9);p.ln((30,0),(30*s,-200),w=9);p.ln((30*s,-200),(0,-380),w=9);p.ln((0,-360),(-200,-440-60*s),w=8);p.ln((0,-360),(200,-440+60*s),w=8);p.bl((-90,-480),(-70,-560),(0,-590),(70,-560),(90,-480),(30,-390),(-30,-390),fill=GRN,w=6);[p.dot(q,-485,17,28,r=-.4*(1 if q>0 else -1)) for q in(-36,36)];p.cv((-22,-430),(0,-420),(22,-430),w=5)
-    p.dark=1
+    p.dark=1;p.tx('ALIEN LAKK!',340,440,125*pop(t,.4),GLD,-.04,halo=0) if t>.4 else None;p.tx('LAKK?',1560,440,130*(1+.15*hit(G)),PNK,.05,halo=0)
 @S(123)
 def a(p,t,T,G):
     b=-60*abs(sw(G));x=560+260*t;girl(p,x+40,760+b,.62,G,dance=0,f=.3,m='grin',shades=1,hip=60,feet=[(-190,-10),(-150,-6)],kn=[1,1],L=(-120,-120),R=(130,-110)) if 0 else None
     with p.at(x,560+b,1,-1.45): girl(p,0,300,.8,G,dance=0,f=.4,m='grin',shades=1,L=(-140,-90),R=(140,-90))
     for i in range(9): X=140+i*205;yy=1080+18*sin(pi*G/BP+i);p.ln((X-20,yy-120),(X-46,690+b*.6+30*rn(i)),w=6);p.ln((X+20,yy-120),(X+46,690+b*.6+30*rn(i,3)),w=6);hand(p,X-46,686+b*.6+30*rn(i),-1.57);hand(p,X+46,686+b*.6+30*rn(i,3),-1.57);head(p,X,yy-170,.2,('open','grin')[i%2],'up',('man','kid','none')[i%3],t+i,.9)
+    LAKK(p,G,960,150,190,'CROWD SURF!')
 @S(126)
 def a(p,t,T,G):
-    rays(p,G,960,500,.33);floor(p,G,900);L=lambda s=0:dict(L=(-125,-120-40*sw(G)),R=(125,-120+40*sw(G)));kaaki(p,250,905,.82,G,am=1.4,f=.3,m='grin',**L());dada(p,560,905,.82,G,am=1.4,f=.3,m='grin',**L());guy(p,1360,905,.82,G,am=1.4,f=.3,m='grin',shades=1,**L());kaaki(p,1670,905,.82,G,am=1.4,col=GRN,f=.3,m='open',**L());girl(p,960,915,.95,G,am=1.5,f=.3*sw(G),m='grin',shades=1);conf(p,t,24)
+    rays(p,G,960,500,.33);floor(p,G,900);L=lambda s=0:dict(L=(-125,-120-40*sw(G)),R=(125,-120+40*sw(G)));kaaki(p,250,905,.82,G,am=1.4,f=.3,m='grin',**L());dada(p,560,905,.82,G,am=1.4,f=.3,m='grin',**L());guy(p,1360,905,.82,G,am=1.4,f=.3,m='grin',shades=1,**L());kaaki(p,1670,905,.82,G,am=1.4,col=GRN,f=.3,m='open',**L());girl(p,960,915,.95,G,am=1.5,f=.3*sw(G),m='grin',shades=1);LAKK(p,G,960,110,190,'OHH LAKK!');conf(p,t,24)
 @S(129)
 def a(p,t,T,G):
     gl(p,120,1800);q=G<132.2;p.el(1600,250,110,fill=ORG,w=5);[p.ln((1600+140*cos(a_),250+140*sin(a_)),(1600+180*cos(a_),250+180*sin(a_)),w=5) for a_ in[i*pi/6 for i in range(12)]]
     for i,(x,hr) in enumerate(((330,'man'),(640,'none'),(1400,'man'),(1690,'boss'))): head(p,x-120*(1 if x<900 else -1),848,.2,'o',None,hr,t+i,.62,-1.4 if x<900 else 1.4,0,1);s=1 if x<900 else -1;p.ln((x-72*s,856),(x+60*s,866),w=6);p.ln((x+60*s,866),(x+170*s,888),w=6);p.ln((x+60*s,866),(x+160*s,868),w=6);[T for T in (p.tx('z',x-120*s+30+j*28,770-((t*60+j*46)%130),44+j*10,K,halo=0) for j in range(2))]
-    girl(p,980,900,1.05,G,am=1.2 if q else 0,f=.3,m='grin',shades=1,**({} if q else dict(L=(-40,205),R=(60,130))));T_(p,'5 AM',1330,500,120,t,.3,K)
+    girl(p,980,900,1.05,G,am=1.2 if q else 0,f=.3,m='grin',shades=1,**({} if q else dict(L=(-40,205),R=(60,130))));T_(p,'5 AM',1330,500,120,t,.3,K);LAKK(p,G if q else 0.6,440,300,150,'STILL LAKK!') if t<2.9 else T_(p,'OHH LAKK!',450,300,180,t,2.9)
